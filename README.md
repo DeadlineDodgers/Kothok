@@ -72,3 +72,4 @@ benchmark/  Bangla benchmark
 deploy/     Production Compose, Caddy, LiveKit config
 docs/       All documentation (SRS, architecture, ADRs, designs…)
 ```
+# Kothok
