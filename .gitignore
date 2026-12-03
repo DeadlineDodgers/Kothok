@@ -1,0 +1,59 @@
+# --- Secrets: never commit ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# --- Node / frontend / widget ---
+node_modules/
+.next/
+out/
+dist/
+.pnpm-store/
+*.tsbuildinfo
+.vercel/
+coverage/
+playwright-report/
+test-results/
+
+# --- Models and large data (download, don't commit) ---
+models/
+*.onnx
+*.gguf
+*.bin
+benchmark/audio/
+benchmark/results/raw/
+
+# --- Local data volumes ---
+data/
+.docker-data/
+
+# --- Docs build output ---
+docs/_build/
+
+# --- Editors / OS ---
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+*.swp
+.DS_Store
+Thumbs.db
+
+# --- Personal AI assistant settings ---
+.claude/settings.local.json
+CLAUDE.local.md

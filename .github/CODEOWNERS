@@ -1,0 +1,41 @@
+# Code owners are auto-requested as reviewers for PRs touching these paths.
+# A = @jamil (Md Hasan Jamil): data pipeline, infrastructure
+# B = @cmidul (Md Samidul Islam): conversation runtime, security
+# C = @islamrahat (Muhammad Rahatul Islam): agent & verification
+# See docs/00-overview/team-plan.md.
+
+# Default: everyone shares ownership of anything not listed below
+*                                       @jamil @cmidul @islamrahat
+
+# Rules and governance: changes need awareness from all three
+/AGENTS.md                              @jamil @cmidul @islamrahat
+/CONTRIBUTING.md                        @jamil @cmidul @islamrahat
+/.github/                               @jamil @cmidul @islamrahat
+/docs/03-decisions/                     @jamil @cmidul @islamrahat
+
+# A: data pipeline, infrastructure
+/docker-compose*.yml                    @jamil
+/deploy/                                @jamil
+/Makefile                               @jamil
+/backend/alembic/                       @jamil
+/backend/app/modules/sources/           @jamil
+/backend/app/modules/facts/             @jamil
+/backend/app/modules/conversations/     @jamil
+/backend/app/modules/handoffs/          @jamil
+
+# B: conversation runtime, security
+/backend/app/core/                      @cmidul
+/backend/app/modules/auth/              @cmidul
+/backend/app/modules/workspaces/        @cmidul
+/backend/app/modules/answer_engine/     @cmidul
+/backend/app/modules/widgets/           @cmidul
+/backend/app/voice.py                   @cmidul
+/widget/                                @cmidul
+
+# C: agent & verification, providers, UI kit
+/backend/app/providers/                 @islamrahat
+/backend/app/verticals/                 @islamrahat
+/backend/app/modules/agents/            @islamrahat
+/backend/app/modules/verification/      @islamrahat
+/benchmark/                             @islamrahat
+/frontend/src/components/ui/            @islamrahat

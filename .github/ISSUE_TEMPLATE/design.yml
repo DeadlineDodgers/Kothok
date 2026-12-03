@@ -1,0 +1,37 @@
+name: Design proposal / decision
+description: Propose a feature design or a decision that needs an ADR
+title: "[Design] "
+labels: ["design"]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options:
+        - Feature design doc (docs/04-design)
+        - Architecture decision (ADR)
+        - Change to a shared interface
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / context
+    validations:
+      required: true
+  - type: textarea
+    id: options
+    attributes:
+      label: Options considered
+      description: At least two, with pros and cons.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed decision
+  - type: textarea
+    id: impact
+    attributes:
+      label: Impact
+      description: Latency, tenant isolation, security, cost, other members' work.

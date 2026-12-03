@@ -1,0 +1,43 @@
+name: Bug
+description: Something doesn't work as designed
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should happen
+      description: Link the requirement or design doc if possible.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      value: |
+        1.
+        2.
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      placeholder: branch / commit, workspace (demo shop/bank/islamic), browser
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs, screenshots, Langfuse trace link
+  - type: checkboxes
+    id: security
+    attributes:
+      label: Security
+      options:
+        - label: This is NOT a security issue (data leak, auth bypass, secret exposure). Security issues go through SECURITY.md instead.
+          required: true
