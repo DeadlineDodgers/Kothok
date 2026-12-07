@@ -8,7 +8,7 @@ Rules for writing every document in `docs/`. They exist so three people (and AI 
 
 - **Language:** English. Bangla only inside examples of customer speech (e.g. `"ঢাকার ভিতরে ডেলিভারি চার্জ কত?"`).
 - **Format:** Markdown (GitHub-flavoured). One `#` title per file. Headings numbered in long documents (`## 3.`, `### 3.2`).
-- **Diagrams:** **Mermaid only**, inside the Markdown file. No screenshots of diagrams, no external diagram files.
+- **Diagrams:** **Mermaid only**, inside the Markdown file. No screenshots of diagrams, no external diagram files, no diagrams drawn with text characters. Folder trees in code blocks are fine.
 - **Header** on every document (except templates and indexes):
   ```markdown
   **Version:** 1.0 · **Date:** 2026-12-03 · **Owner:** <member> · **Status:** Draft | In review | Accepted
@@ -93,7 +93,7 @@ sequenceDiagram
     participant A as api
     participant E as answer_engine
     W->>A: message (WebSocket)
-    A->>E: answer(workspace_id, messages)
+    A->>E: answer(workspace_id, agent_version_id, messages, channel)
     E-->>A: token stream + sources
     A-->>W: streamed reply
 ```

@@ -1,7 +1,7 @@
 # ADR-0019: Langfuse Cloud for tracing
 
 **Status:** Proposed (team review pending) · **Date:** 2026-12-02  
-**Deciders:** Md Hasan Jamil (proposer); to be accepted by `@jamil`, `@cmidul`, `@islamrahat`  
+**Deciders:** Md Hasan Jamil (proposer); to be accepted by `@j-ami-l`, `@cmidul`, `@islamrahat`  
 **Related:** SRS NFR-P-01..05; supersedes the earlier choice of self-hosted Langfuse
 
 ## Context

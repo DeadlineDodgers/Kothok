@@ -28,15 +28,15 @@ Every rule here is **mandatory**. "Must" and "never" mean exactly that.
 | Git, PRs, reviews | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | How docs are written | [docs/CONVENTIONS.md](docs/CONVENTIONS.md) |
 
-**Order of authority:** accepted ADRs → SRS → architecture.md → feature design doc → code. Code that contradicts an accepted ADR is a bug.
+**Order of authority:** accepted ADRs → SRS → architecture.md → feature design doc → code. Code that contradicts an accepted ADR is a bug. The blueprint and the plans come after these; for tasks and dates, follow [task-list.md](docs/00-overview/task-list.md).
 
 ---
 
 ## 3. Never do these
 
-1. **Never commit or push to `main` or `dev`.** Work only on a `feature/`, `fix/`, `chore/`, or `docs/` branch. Never force-push a shared branch.
+1. **Never commit or push to `main` or `dev`.** Work only on a `feature/`, `fix/`, `chore/`, `docs/`, or (urgent fix to `main`) `hotfix/` branch. Never force-push a shared branch.
 2. **Never commit secrets:** no keys, tokens, passwords, `.env`, or real customer data. Use `.env.example` for variable names only.
-3. **Never bypass tenant isolation.** Every business table has `workspace_id` and an RLS policy. Never use the admin/migration role in application code, never disable RLS, never query business data outside a tenant-scoped session.
+3. **Never bypass tenant isolation.** Every business table has `workspace_id` and an RLS policy. Never use the admin/migration role in application code, never disable RLS, never query business data outside a tenant-scoped session. The only exceptions are the workspace lookups listed in [ADR-0007](docs/03-decisions/adr/0007-tenant-isolation-rls.md).
 4. **Never call a model provider (LLM, embedding, reranker, STT, TTS) outside `backend/app/providers/`.** Use the provider interfaces.
 5. **Never block the event loop** in `api` or `voice-agent`. No CPU-heavy work (PDF parsing, crawling, batch embedding) there; it belongs in `worker` jobs.
 6. **Never make the agent invent facts.** Answers come only from approved, retrieved content; otherwise the "not sure + handoff" path. Never weaken this to make a test pass.
@@ -45,7 +45,7 @@ Every rule here is **mandatory**. "Must" and "never" mean exactly that.
 9. **Never hand-write frontend API types.** Regenerate the client from OpenAPI (`make api-client`).
 10. **Never edit generated files** (API client, lockfiles by hand, migrations already merged to `dev`).
 11. **Never create a second Alembic head.** Rebase and re-point `down_revision`.
-12. **Never hard-code user-facing text** in the frontend or widget. Use next-intl keys with both `bn` and `en` translations.
+12. **Never hard-code user-facing text** in the frontend or widget. Use translation keys with both `bn` and `en` text: next-intl in the frontend, a small typed dictionary in the widget (next-intl needs Next.js).
 13. **Never add a dependency, service, or external API** without a design doc or ADR that justifies it.
 14. **Never delete or skip tests** to make CI pass, and never mark a failing test as expected-to-fail without a linked issue.
 15. **Never send real customer or bank data to free-tier providers** or to any service not listed in the architecture.
@@ -54,6 +54,8 @@ Every rule here is **mandatory**. "Must" and "never" mean exactly that.
 ---
 
 ## 4. Workflow for every task
+
+**Building a feature (`F1`–`F12`), one of its tasks, or a foundation or release task (`F0-…`, `REL-…`)?** Follow the staged workflow in [.claude/skills/feature/SKILL.md](.claude/skills/feature/SKILL.md): map → skeleton → build → debrief, stopping for the human at each stage. In Claude Code, run `/feature F8`. Other agents must read that file and follow it. The steps below still apply.
 
 1. **Find the requirement.** Identify the issue, feature ID (`F1`–`F12`), and requirement IDs (`FR-…`, `NFR-…`). No issue → ask for one.
 2. **Read the feature design doc.** If it doesn't exist or doesn't cover the change, **write or update the design first** (template: [docs/templates/design-doc.md](docs/templates/design-doc.md)) and stop for human review before coding.
@@ -89,6 +91,7 @@ Long work in a request → enqueue an arq job and return a job id.
 ### 5.3 Tenant isolation
 - Every new business table: `workspace_id UUID NOT NULL`, a `(workspace_id, …)` index, and an RLS policy **in the same migration**.
 - Every request and job runs inside `tenant_session` (`SET LOCAL app.workspace_id`).
+- Every query for facts, chunks, or cached answers filters by approval and by the agent version's knowledge release ([ADR-0026](docs/03-decisions/adr/0026-versioned-approved-knowledge.md)).
 - Every feature that touches business data adds an **isolation test** (workspace X cannot read Y).
 
 ### 5.4 Latency (hot path = Answer Engine, chat WebSocket, voice-agent)
@@ -106,7 +109,7 @@ Long work in a request → enqueue an arq job and return a job id.
 ### 5.6 Frontend and widget
 - Next.js App Router, TypeScript strict, Tailwind + shadcn/ui, TanStack Query, react-hook-form + zod, next-intl (`bn`, `en`).
 - Next.js does no auth and no data access; it calls FastAPI through the generated client.
-- Widget: Preact + Shadow DOM; keep the bundle small; LiveKit client lazy-loaded only for voice.
+- Widget: Preact + Shadow DOM; at most 50 KB of gzipped JavaScript before voice (NFR-P-08); LiveKit client lazy-loaded only for voice (NFR-P-09).
 
 ---
 

@@ -1,6 +1,6 @@
 # Glossary
 
-**Version:** 1.0 · **Date:** 2026-12-03 · **Owner:** All · **Status:** Accepted
+**Version:** 1.1 · **Date:** 2026-12-07 · **Owner:** All · **Status:** Accepted
 
 Use these terms exactly, in docs, code, and UI. Add new terms here in the same PR that introduces them.
 
@@ -16,10 +16,12 @@ Use these terms exactly, in docs, code, and UI. Add new terms here in the same P
 | **Chunk** | A piece of cleaned source text, embedded for retrieval. | `knowledge_chunk` |
 | **Fact** | A structured piece of business information extracted from sources, linked to its source, with a review status. | `extracted_fact` |
 | **Approved fact** | A fact accepted by the owner/reviewer; only approved facts are used by agents. | `review_status = approved` |
+| **Approved content** | Approved facts plus source text (chunks) that an owner or reviewer approved. The only material agents may use. | `review_status = approved` |
+| **Knowledge release** | A numbered set of approved content in a workspace. Each agent version is pinned to one release. | `knowledge_release` |
 | **Missing fact / conflict** | An expected fact not found / two sources disagreeing. Both become test scenarios. | flags on facts |
 | **Vocabulary** | Business-specific terms (product names, banking or Arabic terms) with spellings and pronunciation, used by STT, TTS, and search. | `vocabulary_term` |
 | **Agent** | A business's AI assistant; its behaviour is defined by an agent version. | `agent` |
-| **Agent version** | An immutable, versioned agent configuration with its own test results. | `agent_version` |
+| **Agent version** | An immutable agent configuration plus the knowledge release it uses, with its own test results. | `agent_version` |
 | **Answer Engine** | The shared module that answers a question: cache → fact lookup → hybrid retrieval → rerank → LLM. Used by chat, voice, and tests. | `modules/answer_engine` |
 | **Answer cache** | Pre-verified question/answer pairs returned without calling the LLM. | `answer_cache` |
 | **Hybrid retrieval** | Vector search + trigram keyword search merged with RRF. | `retrieval.sql` |
@@ -35,7 +37,7 @@ Use these terms exactly, in docs, code, and UI. Add new terms here in the same P
 | **Critical scenario** | A scenario that must pass for the agent to be "Ready". | `is_critical` |
 | **Readiness Score** | 0–100 score from a test run, with gates; status Ready / Needs fixes / Not ready. | `test_run.readiness_score` |
 | **Reviewer gate** | Required approval by a domain reviewer (scholar, compliance officer) before "Ready". | `reviewer_approved` |
-| **Regression run** | Re-running the test suite after a fact or configuration change. | `trigger = fact_change` |
+| **Regression run** | Running the test suite on the new agent version created by a knowledge or configuration change. | `trigger = fact_change` |
 | **Widget** | The embeddable `agent.js` (voice + chat) placed on a business's website. | `widget` |
 | **Channel** | Where a conversation happens: `widget_chat`, `widget_voice`, `api`, `test`. | `conversation.channel` |
 | **Banglish** | Mixed Bangla and English speech or text, in either script. | `language_mode = mixed` |

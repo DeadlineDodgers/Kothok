@@ -1,7 +1,7 @@
 # ADR-0002: Sell directly to businesses; three verticals
 
 **Status:** Proposed (team review pending) · **Date:** 2026-12-01  
-**Deciders:** Md Hasan Jamil (proposer); to be accepted by `@jamil`, `@cmidul`, `@islamrahat`  
+**Deciders:** Md Hasan Jamil (proposer); to be accepted by `@j-ami-l`, `@cmidul`, `@islamrahat`  
 **Related:** Blueprint v3.0 §1, §4; SRS §1.2
 
 ## Context

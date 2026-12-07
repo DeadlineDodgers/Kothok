@@ -1,7 +1,7 @@
 # ADR-0012: Reranker in chat and voice, with skip rule and timeout
 
 **Status:** Proposed (team review pending) · **Date:** 2026-12-02  
-**Deciders:** Md Hasan Jamil (proposer); to be accepted by `@jamil`, `@cmidul`, `@islamrahat`  
+**Deciders:** Md Hasan Jamil (proposer); to be accepted by `@j-ami-l`, `@cmidul`, `@islamrahat`  
 **Related:** SRS FR-4.05, NFR-P-01
 
 ## Context

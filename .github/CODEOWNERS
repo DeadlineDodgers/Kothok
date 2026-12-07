@@ -1,27 +1,27 @@
 # Code owners are auto-requested as reviewers for PRs touching these paths.
-# A = @jamil (Md Hasan Jamil): data pipeline, infrastructure
+# A = @j-ami-l (Md Hasan Jamil): data pipeline, infrastructure
 # B = @cmidul (Md Samidul Islam): conversation runtime, security
 # C = @islamrahat (Muhammad Rahatul Islam): agent & verification
 # See docs/00-overview/team-plan.md.
 
 # Default: everyone shares ownership of anything not listed below
-*                                       @jamil @cmidul @islamrahat
+*                                       @j-ami-l @cmidul @islamrahat
 
 # Rules and governance: changes need awareness from all three
-/AGENTS.md                              @jamil @cmidul @islamrahat
-/CONTRIBUTING.md                        @jamil @cmidul @islamrahat
-/.github/                               @jamil @cmidul @islamrahat
-/docs/03-decisions/                     @jamil @cmidul @islamrahat
+/AGENTS.md                              @j-ami-l @cmidul @islamrahat
+/CONTRIBUTING.md                        @j-ami-l @cmidul @islamrahat
+/.github/                               @j-ami-l @cmidul @islamrahat
+/docs/03-decisions/                     @j-ami-l @cmidul @islamrahat
 
 # A: data pipeline, infrastructure
-/docker-compose*.yml                    @jamil
-/deploy/                                @jamil
-/Makefile                               @jamil
-/backend/alembic/                       @jamil
-/backend/app/modules/sources/           @jamil
-/backend/app/modules/facts/             @jamil
-/backend/app/modules/conversations/     @jamil
-/backend/app/modules/handoffs/          @jamil
+/docker-compose*.yml                    @j-ami-l
+/deploy/                                @j-ami-l
+/Makefile                               @j-ami-l
+/backend/alembic/                       @j-ami-l
+/backend/app/modules/sources/           @j-ami-l
+/backend/app/modules/facts/             @j-ami-l
+/backend/app/modules/conversations/     @j-ami-l
+/backend/app/modules/handoffs/          @j-ami-l
 
 # B: conversation runtime, security
 /backend/app/core/                      @cmidul
@@ -30,7 +30,7 @@
 /backend/app/modules/answer_engine/     @cmidul
 /backend/app/modules/widgets/           @cmidul
 /backend/app/voice.py                   @cmidul
-/widget/                                @cmidul
+/widget/                                @cmidul @islamrahat
 
 # C: agent & verification, providers, UI kit
 /backend/app/providers/                 @islamrahat

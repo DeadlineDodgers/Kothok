@@ -1,7 +1,7 @@
 # ADR-0008: Modular monolith organised by domain module; four process types
 
 **Status:** Proposed (team review pending) · **Date:** 2026-12-02  
-**Deciders:** Md Hasan Jamil (proposer); to be accepted by `@jamil`, `@cmidul`, `@islamrahat`  
+**Deciders:** Md Hasan Jamil (proposer); to be accepted by `@j-ami-l`, `@cmidul`, `@islamrahat`  
 **Related:** SRS NFR-M-01; architecture §6.1–6.2
 
 ## Context

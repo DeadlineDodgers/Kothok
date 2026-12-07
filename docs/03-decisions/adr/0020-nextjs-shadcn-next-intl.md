@@ -1,7 +1,7 @@
 # ADR-0020: Next.js single app; Tailwind + shadcn/ui; next-intl (bn/en)
 
 **Status:** Proposed (team review pending) · **Date:** 2026-12-01  
-**Deciders:** Md Hasan Jamil (proposer); to be accepted by `@jamil`, `@cmidul`, `@islamrahat`  
+**Deciders:** Md Hasan Jamil (proposer); to be accepted by `@j-ami-l`, `@cmidul`, `@islamrahat`  
 **Related:** SRS UI-02, NFR-L-03
 
 ## Context

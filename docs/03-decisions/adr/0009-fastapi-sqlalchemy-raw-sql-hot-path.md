@@ -1,7 +1,7 @@
 # ADR-0009: FastAPI + SQLAlchemy 2.0 async; raw SQL on the retrieval hot path
 
 **Status:** Proposed (team review pending) · **Date:** 2026-12-02  
-**Deciders:** Md Hasan Jamil (proposer); to be accepted by `@jamil`, `@cmidul`, `@islamrahat`  
+**Deciders:** Md Hasan Jamil (proposer); to be accepted by `@j-ami-l`, `@cmidul`, `@islamrahat`  
 **Related:** SRS C-1, NFR-P-03
 
 ## Context

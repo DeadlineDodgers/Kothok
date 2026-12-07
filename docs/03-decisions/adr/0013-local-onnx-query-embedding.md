@@ -1,7 +1,7 @@
 # ADR-0013: Local ONNX model for query embedding
 
 **Status:** Proposed (team review pending) · **Date:** 2026-12-02  
-**Deciders:** Md Hasan Jamil (proposer); to be accepted by `@jamil`, `@cmidul`, `@islamrahat`  
+**Deciders:** Md Hasan Jamil (proposer); to be accepted by `@j-ami-l`, `@cmidul`, `@islamrahat`  
 **Related:** SRS NFR-P-03; ADR-0003
 
 ## Context

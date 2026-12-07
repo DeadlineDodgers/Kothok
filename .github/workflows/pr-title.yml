@@ -1,0 +1,22 @@
+# PR titles become the squash-commit message on `dev`, so they must follow
+# the same rules as commits (CONTRIBUTING.md §4).
+name: PR title
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  check-title:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check PR title follows Conventional Commits
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          printf '%s\n' "$TITLE" > "$RUNNER_TEMP/title.txt"
+          bash scripts/check-commit-msg.sh "$RUNNER_TEMP/title.txt"

@@ -1,7 +1,7 @@
 # ADR-0014: arq for background jobs
 
 **Status:** Proposed (team review pending) · **Date:** 2026-12-01  
-**Deciders:** Md Hasan Jamil (proposer); to be accepted by `@jamil`, `@cmidul`, `@islamrahat`  
+**Deciders:** Md Hasan Jamil (proposer); to be accepted by `@j-ami-l`, `@cmidul`, `@islamrahat`  
 **Related:** SRS NFR-R-02; architecture §6.8
 
 ## Context
@@ -19,7 +19,7 @@ Use **arq** (asyncio, Redis-based) with separate queues (`ingest`, `extract`, `e
 
 ## Consequences
 - **Positive:** same async code style everywhere.
-- **Negative:** fewer built-in monitoring tools; progress tracked in Redis ourselves.
+- **Negative:** fewer built-in monitoring tools; progress tracked in Redis ourselves. arq is in **maintenance-only mode** (checked 2026-12-07): acceptable for the course, reviewed before real pilots (R-16).
 
 ## Verification
 Jobs survive worker restarts without duplicate results (NFR-R-02 test).

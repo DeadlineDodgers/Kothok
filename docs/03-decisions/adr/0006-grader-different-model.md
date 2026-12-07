@@ -1,7 +1,7 @@
 # ADR-0006: Grader uses a different model from the agent
 
 **Status:** Proposed (team review pending) · **Date:** 2026-12-01  
-**Deciders:** Md Hasan Jamil (proposer); to be accepted by `@jamil`, `@cmidul`, `@islamrahat`  
+**Deciders:** Md Hasan Jamil (proposer); to be accepted by `@j-ami-l`, `@cmidul`, `@islamrahat`  
 **Related:** SRS FR-7.02, NFR-A-04
 
 ## Context

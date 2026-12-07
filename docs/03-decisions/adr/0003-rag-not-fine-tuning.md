@@ -1,7 +1,7 @@
 # ADR-0003: Business knowledge via retrieval (RAG), not fine-tuning
 
 **Status:** Proposed (team review pending) · **Date:** 2026-12-01  
-**Deciders:** Md Hasan Jamil (proposer); to be accepted by `@jamil`, `@cmidul`, `@islamrahat`  
+**Deciders:** Md Hasan Jamil (proposer); to be accepted by `@j-ami-l`, `@cmidul`, `@islamrahat`  
 **Related:** SRS FR-4.01, NFR-S-01; ADR-0013
 
 ## Context

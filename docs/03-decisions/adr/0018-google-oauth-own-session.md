@@ -1,7 +1,7 @@
 # ADR-0018: Google OAuth in FastAPI with our own session cookie
 
 **Status:** Proposed (team review pending) · **Date:** 2026-12-01  
-**Deciders:** Md Hasan Jamil (proposer); to be accepted by `@jamil`, `@cmidul`, `@islamrahat`  
+**Deciders:** Md Hasan Jamil (proposer); to be accepted by `@j-ami-l`, `@cmidul`, `@islamrahat`  
 **Related:** SRS FR-1.01, FR-1.02, NFR-S-02
 
 ## Context

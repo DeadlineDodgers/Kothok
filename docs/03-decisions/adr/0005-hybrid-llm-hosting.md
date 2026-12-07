@@ -1,25 +1,30 @@
-# ADR-0005: Hybrid LLM hosting: hosted for live, Ollama for batch
+# ADR-0005: Hybrid LLM hosting: hosted for live, Ollama for local batch work
 
 **Status:** Proposed (team review pending) · **Date:** 2026-12-01  
-**Deciders:** Md Hasan Jamil (proposer); to be accepted by `@jamil`, `@cmidul`, `@islamrahat`  
-**Related:** SRS C-3, C-4; ADR-0006
+**Deciders:** Md Hasan Jamil (proposer); to be accepted by `@j-ami-l`, `@cmidul`, `@islamrahat`  
+**Related:** SRS C-3, C-4, FR-6.05, NFR-R-01; ADR-0006, ADR-0022
 
 ## Context
-Live answers need low latency and good Bangla. Batch work (test simulation, development) runs thousands of calls. Budget is $0; laptops are CPU-only.
+Live answers need low latency and good Bangla. Batch work (test simulation, development) runs thousands of calls. Budget is $0; laptops are CPU-only. The free server has only 12 GB of memory (ADR-0022), so it has no room for a local LLM. A test is only meaningful if it exercises the model that customers will get.
 
 ## Decision
-Live conversations use a **hosted LLM API** (free tier during the course). Development and batch jobs, especially simulated callers, use **Ollama** locally. All calls go through the provider abstraction, so the provider is chosen by configuration.
+Live conversations use a **hosted LLM API** (free tier during the course). 
+- **Agent under test:** a test run that sets a Readiness Score always uses the **same LLM and settings as the live agent**. Development runs may use Ollama or fake providers, but they never set a Readiness Score.
+- **Simulated callers:** Ollama on laptops; a hosted free-tier model, through the rate-limited `tests` queue, on the server.
+- **Server:** Ollama does not run there.
+
+Default test suites stay small enough for the free quotas. All calls go through the provider abstraction, so the provider is chosen by configuration.
 
 ## Alternatives considered
 | Option | Pros | Cons |
 |---|---|---|
-| **Hybrid** | Fast live answers; unlimited free batch work | Two kinds of providers to test |
+| **Hybrid** | Fast live answers; free local development; tests match production | Two kinds of providers to test |
 | Hosted only | Best quality, simplest | Test runs hit rate limits and cost money |
 | Local only | Free | Multi-second replies on our hardware; weak Bangla |
 
 ## Consequences
-- **Positive:** demos are fast; verification is affordable.
-- **Negative:** free tiers have rate limits and may use data for training, so they're for **demo data only** (SRS C-4).
+- **Positive:** demos are fast; what we verify is what customers get.
+- **Negative:** test runs use the live model's quota, so large suites wait in the queue. Free tiers have rate limits and may use data for training, so they're for **demo data only** (SRS C-4).
 - **Follow-up:** paid tiers with no-training terms before real pilots.
 
 ## Verification

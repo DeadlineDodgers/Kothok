@@ -22,8 +22,9 @@ A multi-tenant platform for **e-commerce shops, banks, and Islamic knowledge sit
 | If you want to… | Read |
 |---|---|
 | Understand the product | [docs/00-overview/blueprint.md](docs/00-overview/blueprint.md) |
-| See the features and 3-week plan | [docs/00-overview/feature-plan.md](docs/00-overview/feature-plan.md) |
+| See the features | [docs/00-overview/feature-plan.md](docs/00-overview/feature-plan.md) |
 | Understand the system design | [docs/02-architecture/architecture.md](docs/02-architecture/architecture.md) |
+| See the tasks and dates | [docs/00-overview/task-list.md](docs/00-overview/task-list.md) |
 | Know who does what | [docs/00-overview/team-plan.md](docs/00-overview/team-plan.md) |
 | Contribute (branches, commits, PRs) | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | Use an AI coding assistant here | [AGENTS.md](AGENTS.md) |
@@ -39,9 +40,9 @@ A multi-tenant platform for **e-commerce shops, banks, and Islamic knowledge sit
 | Frontend | Next.js, TypeScript, Tailwind, shadcn/ui, TanStack Query, next-intl (Bangla/English) |
 | Widget | Preact + Shadow DOM (`agent.js`) |
 | Backend | Python 3.12, FastAPI, SQLAlchemy 2.0 async, arq, uv |
-| Data | PostgreSQL + pgvector + pg_trgm (RLS), Redis, MinIO |
+| Data | PostgreSQL + pgvector + pg_trgm (RLS), Redis, SeaweedFS (S3 API) |
 | Voice | LiveKit (WebRTC) + streaming Bangla STT / TTS |
-| AI | Hosted LLMs (free tiers) + Ollama for batch work; local ONNX embeddings |
+| AI | Hosted LLMs (free tiers) + Ollama on laptops; local ONNX embeddings |
 | Observability | Langfuse |
 | Deployment | Docker Compose on Oracle Cloud Always Free (ARM) + Vercel |
 
@@ -49,7 +50,13 @@ A multi-tenant platform for **e-commerce shops, banks, and Islamic knowledge sit
 
 ## Quick start
 
-*Available once the code skeleton is merged.*
+**First, after cloning (every member, once):**
+
+```bash
+bash scripts/setup-git.sh   # commit template + commit-message checker
+```
+
+*Available once the code skeleton is merged:*
 
 ```bash
 cp .env.example .env   # fill in values; never commit .env

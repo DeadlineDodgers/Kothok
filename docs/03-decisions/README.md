@@ -2,7 +2,7 @@
 
 One file per decision in [adr/](adr/), using [the template](../templates/adr.md). Rules: [CONVENTIONS.md §5](../CONVENTIONS.md).
 
-All ADRs below record decisions made during planning (2026-11-29 to 2026-12-02). They are **Proposed** until the team reviews them in the first docs PR. When `@jamil`, `@cmidul`, and `@islamrahat` approve, change each status to **Accepted**.
+All ADRs below record decisions made during planning (2026-11-29 to 2026-12-07). They are **Proposed** until the team reviews them in the first docs PR. When `@j-ami-l`, `@cmidul`, and `@islamrahat` approve, change each status to **Accepted**.
 
 | ADR | Decision | Status |
 |---|---|---|
@@ -10,7 +10,7 @@ All ADRs below record decisions made during planning (2026-11-29 to 2026-12-02).
 | [0002](adr/0002-direct-to-business-three-verticals.md) | Sell directly to businesses; three verticals | Proposed |
 | [0003](adr/0003-rag-not-fine-tuning.md) | Business knowledge via retrieval (RAG), not fine-tuning | Proposed |
 | [0004](adr/0004-cascaded-voice-pipeline-livekit.md) | Cascaded voice pipeline (STT → LLM → TTS) on LiveKit | Proposed |
-| [0005](adr/0005-hybrid-llm-hosting.md) | Hybrid LLM hosting: hosted for live, Ollama for batch | Proposed |
+| [0005](adr/0005-hybrid-llm-hosting.md) | Hybrid LLM hosting: hosted for live, Ollama for local batch work | Proposed |
 | [0006](adr/0006-grader-different-model.md) | Grader uses a different model from the agent | Proposed |
 | [0007](adr/0007-tenant-isolation-rls.md) | Tenant isolation: shared tables + workspace_id + PostgreSQL RLS | Proposed |
 | [0008](adr/0008-modular-monolith-domain-modules.md) | Modular monolith organised by domain module; four process types | Proposed |
@@ -22,7 +22,7 @@ All ADRs below record decisions made during planning (2026-11-29 to 2026-12-02).
 | [0014](adr/0014-arq-background-jobs.md) | arq for background jobs | Proposed |
 | [0015](adr/0015-websocket-chat-transport.md) | WebSocket for chat streaming | Proposed |
 | [0016](adr/0016-crawler-httpx-trafilatura-playwright.md) | Crawler: httpx + trafilatura first, Playwright fallback | Proposed |
-| [0017](adr/0017-minio-s3-storage.md) | MinIO (S3 API) for file storage | Proposed |
+| [0017](adr/0017-s3-storage-seaweedfs.md) | SeaweedFS (S3 API) for file storage | Proposed |
 | [0018](adr/0018-google-oauth-own-session.md) | Google OAuth in FastAPI with our own session cookie | Proposed |
 | [0019](adr/0019-langfuse-cloud-tracing.md) | Langfuse Cloud for tracing | Proposed |
 | [0020](adr/0020-nextjs-shadcn-next-intl.md) | Next.js single app; Tailwind + shadcn/ui; next-intl (bn/en) | Proposed |
@@ -31,3 +31,4 @@ All ADRs below record decisions made during planning (2026-11-29 to 2026-12-02).
 | [0023](adr/0023-tooling-uv-ruff-pnpm.md) | Tooling: uv, ruff, mypy, pytest; pnpm, ESLint, Vitest, Playwright | Proposed |
 | [0024](adr/0024-docs-as-code-mermaid-ieee-srs.md) | Docs as code; Mermaid only; IEEE-style SRS | Proposed |
 | [0025](adr/0025-git-flow-main-dev-feature.md) | Git flow: main ← dev ← feature branches; squash merge | Proposed |
+| [0026](adr/0026-versioned-approved-knowledge.md) | Approve source text and pin knowledge to agent versions | Proposed |

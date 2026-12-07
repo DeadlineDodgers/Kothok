@@ -2,9 +2,9 @@
 ## Product Concept, Verification Engine, Vertical Packs, Technical Architecture, Prototype Plan & Roadmap
 
 **Document status:** Revised product blueprint (direct-to-business, three verticals, Bangla-first)
-**Version:** 3.0 (v2.0 archived outside the repo, in the project's `archive/` folder)
-**Date:** 1 December 2026
-**Feature-level plan and 3-week course build:** [feature-plan.md](feature-plan.md)
+**Version:** 3.1 (v2.0 archived outside the repo, in the project's `archive/` folder) · **Date:** 2026-12-07 · **Owner:** All · **Status:** In review
+**Changes in v3.1:** scope, data model, and stack aligned with the SRS, ADRs, and architecture. If they disagree with this document, they win.
+**Feature-level plan:** [feature-plan.md](feature-plan.md) · **3-week course build:** [task-list.md](task-list.md)
 **System architecture (decisions, flows, latency budget):** [architecture.md](../02-architecture/architecture.md)
 
 ### What changed from v2.0
@@ -166,7 +166,7 @@ An LLM converts the material into a structured profile, per category, with schem
 }
 ```
 
-**The model must not invent** prices, charges, policies, eligibility rules, or religious rulings. Unknown fields stay unknown and go to review. **Every unknown and conflict becomes a test case** (Step 8).
+**The model must not invent** prices, charges, policies, eligibility rules, or religious rulings. Unknown fields stay unknown and go to review. **Every unknown and conflict becomes a test case** (Step 8). The owner or reviewer also approves the source text itself before the agent may use it.
 
 ### Step 5: Apply the vertical pack
 
@@ -243,9 +243,9 @@ Phone numbers, WhatsApp, and Messenger come later.
 
 - **Human handoff**: when the customer asks for a person, is upset, raises an urgent or sensitive issue, or the agent repeatedly does not know. First version: capture name, phone, and issue as a ticket and notify staff. Later: live transfer of the chat to staff, and callback requests for voice.
 - **Conversation history**: transcripts, sources used, language, handoff status; audio recordings only with consent.
-- **Unanswered-question loop**: questions the agent could not answer appear in the dashboard; one click turns an answer into an approved fact **and a new test scenario**.
+- **Unanswered-question loop**: questions the agent could not answer appear in the dashboard; one click turns an answer into a new fact **and a new test scenario**. The fact is used only after an owner or reviewer approves it.
 - **Knowledge sync**: scheduled re-crawl, fact diff, change review ("Delivery charge changed from ৳60 to ৳70 on /delivery. Approve?").
-- **Regression testing**: any approved change re-runs the suite; if the score drops or a critical test fails, the new version is not promoted and the owner is alerted.
+- **Regression testing**: any approved change creates a new agent version and re-runs the suite on it; the live version keeps its old knowledge until the new one is Ready and published. If the score drops or a critical test fails, the new version is not promoted and the owner is alerted.
 
 Changes never reach the live agent until reviewed.
 
@@ -257,7 +257,7 @@ Changes never reach the live agent until reviewed.
 Agent status and **Readiness Score**, conversations (voice / chat), most common questions, languages used, unanswered questions, handoffs, usage and bill, review tasks (fact changes, failed tests).
 
 ### 6.2 Workspace (tenant)
-One per business: profile, sources, vocabulary, facts, agent versions, tests and runs, integrations, conversations, handoffs, API keys, reports. Isolated in authorization and, where appropriate, by database row policies.
+One per business: profile, sources, vocabulary, facts, agent versions, tests and runs, integrations, conversations, handoffs, API keys, reports. Isolated in authorization and by PostgreSQL row-level security.
 
 ### 6.3 Website Crawler
 Domain-limited discovery, main-content extraction, JavaScript rendering when needed, duplicate removal, limits, source references, and **content hashes per page**.
@@ -301,7 +301,7 @@ Chunking, multilingual embeddings, workspace-scoped retrieval with source attrib
 ### 6.9 Verification Engine (core)
 - **Scenario generator**: from facts, unknowns, conflicts, workflows, restrictions, vertical templates, and personas, in three language modes.
 - **Caller simulator**: personas with goals, moods, and languages; text first, voice later.
-- **Grader**: deterministic fact matching plus an LLM judge with a fixed rubric (separate model or prompt from the agent); stored evidence per verdict.
+- **Grader**: deterministic fact matching plus an LLM judge with a fixed rubric (a different model from the agent); stored evidence per verdict.
 - **Scoring and gates**: Readiness Score, category scores, critical tests, reviewer-approval gates, comparison with the previous version.
 - **Report generator**: HTML/PDF for owners and reviewers.
 - **Grader calibration**: a hand-labelled set (including Bangla conversations) to measure agreement with human reviewers.
@@ -345,12 +345,12 @@ Conversations, answered vs. handed-off, unknown-answer rate, language mix, avera
 | Backend API | Python + FastAPI, Pydantic | API, business logic, schemas |
 | Database | PostgreSQL + SQLAlchemy + Alembic | Application data |
 | Vector search | pgvector | Retrieval in the same database |
-| Background jobs | Redis + arq / RQ / Celery | Crawling, extraction, test runs, re-crawls |
-| Crawling / parsing | Crawl4AI or Playwright, PyMuPDF, python-docx | Ingestion |
-| LLM | Hosted LLM and/or Ollama (local) | Extraction, agent, simulated callers, grading |
+| Background jobs | Redis + arq | Crawling, extraction, test runs, re-crawls |
+| Crawling / parsing | httpx + trafilatura, Playwright fallback (through Crawl4AI), PyMuPDF, python-docx | Ingestion |
+| LLM | Hosted LLM for live answers and test runs; Ollama on laptops | Extraction, agent, simulated callers, grading |
 | Embeddings | Multilingual embedding model | Bangla + English retrieval |
 | Voice | LiveKit Agents + Bangla STT and TTS providers | Browser voice |
-| Widget | Vanilla JS / TypeScript bundle | Works on any website |
+| Widget | Preact + TypeScript in a Shadow DOM | Small bundle that works on any website |
 | Dev environment | Git + GitHub, Docker Compose | Team workflow |
 
 ### Bangla benchmark (first technical task)
@@ -369,7 +369,7 @@ Before choosing providers, run one Bangla / English / Banglish test set (with do
 - **Knowledge → retrieval (RAG), never fine-tuning.**
 - **Fine-tuning only where the benchmark shows a real gap**, most likely speech-to-text on domain vocabulary, and only after custom vocabulary / phrase hints are tried. This is a later-phase task.
 - JSON-schema-constrained output and per-category extraction so smaller models stay reliable.
-- A **different model or prompt for the grader** than for the agent.
+- A **different model for the grader** than for the agent.
 - Provider abstraction so any layer can be swapped when a better Bangla model appears.
 
 ---
@@ -423,7 +423,7 @@ Recommended approach:
 ## 10. Data Model: Initial Entities
 
 ### User
-id, name, email, password_hash
+id, name, email
 
 ### Workspace (tenant)
 id, name, slug, **vertical**, plan, owner_id, languages, timezone, **data_region**, created_at
@@ -441,34 +441,37 @@ id, workspace_id, term, spelling_variants, pronunciation, category
 id, workspace_id, started_at, finished_at, page_count, page_hashes_reference
 
 ### ExtractedFact
-id, workspace_id, category, fact_key, fact_value, source_id, confidence, review_status, approved_by, superseded_by_fact_id
+id, workspace_id, category, fact_key, fact_value, source_id, confidence, review_status, approved_by, superseded_by_fact_id, release_from, release_to
 
 ### FactChange
 id, workspace_id, fact_key, old_value, new_value, source_id, detected_at, review_status, reviewed_by
 
 ### KnowledgeChunk
-id, workspace_id, source_id, content, language, embedding, metadata
+id, workspace_id, source_id, content, language, embedding, embedding_model, metadata, review_status, approved_by, release_from, release_to
+
+### KnowledgeRelease *(new)*
+id, workspace_id, number, created_by, created_at
 
 ### Agent
 id, workspace_id, name, status, current_version_id, runtime_provider
 
 ### AgentVersion
-id, agent_id, configuration_json, generated_at, approved_by, approved_at, readiness_score
+id, workspace_id, agent_id, knowledge_release_id, configuration_json, status, generated_at, approved_by, approved_at, readiness_score
 
 ### TestScenario
 id, workspace_id, agent_id, type, language_mode (bn / en / mixed), persona_json, goal, expected_behaviour_json, related_fact_ids, is_critical, origin (generated / vertical_template / custom / from_live_conversation), active
 
 ### TestRun
-id, agent_version_id, mode (text / voice), trigger (manual / config_change / fact_change / scheduled), started_at, finished_at, readiness_score, passed_critical, reviewer_approved
+id, workspace_id, agent_version_id, status, mode (text / voice), trigger (manual / config_change / fact_change / scheduled), started_at, finished_at, readiness_score, passed_critical, reviewer_approved
 
 ### TestResult
-id, test_run_id, scenario_id, transcript_reference, verdict (pass / fail / needs_review), scores_json, failure_reasons_json, evidence_json, latency_ms_p50, latency_ms_p95
+id, workspace_id, test_run_id, scenario_id, transcript_reference, verdict (pass / fail / needs_review), scores_json, failure_reasons_json, evidence_json, latency_ms_p50, latency_ms_p95
 
 ### ReadinessReport
 id, test_run_id, workspace_id, format, file_reference, created_at
 
 ### Widget *(new)*
-id, agent_version_id, public_key, allowed_domains, modes (voice / chat), settings_json
+id, workspace_id, agent_version_id, public_key, allowed_domains, modes (voice / chat), settings_json
 
 ### ApiKey *(new)*
 id, workspace_id, hashed_key, scopes, created_at, revoked_at
@@ -477,13 +480,13 @@ id, workspace_id, hashed_key, scopes, created_at, revoked_at
 id, workspace_id, type (order_system / bank_identity / …), encrypted_credentials_reference, status, last_tested_at
 
 ### Conversation
-id, workspace_id, agent_version_id, channel (widget_voice / widget_chat / api), language, started_at, ended_at, outcome, transcript_reference, recording_reference, sources_used, grader_verdict
+id, workspace_id, agent_version_id, channel (widget_voice / widget_chat / api / test), language, started_at, ended_at, outcome, transcript_reference, recording_reference, sources_used, grader_verdict
 
 ### UnansweredQuestion *(new)*
-id, conversation_id, question, resolved_fact_id, status
+id, workspace_id, conversation_id, question, resolved_fact_id, status
 
 ### Handoff *(new)*
-id, conversation_id, reason, contact_name, contact_phone, status, assigned_to, created_at
+id, workspace_id, conversation_id, reason, contact_name, contact_phone, status, assigned_to, created_at
 
 ### AuditLog *(new)*
 id, workspace_id, actor, action, target, timestamp
@@ -491,7 +494,7 @@ id, workspace_id, actor, action, target, timestamp
 ### UsageRecord
 id, workspace_id, agent_id, usage_type (voice_minutes / chat_messages / test_runs / llm_tokens / pages), quantity, estimated_cost, created_at
 
-Every business-owned record carries `workspace_id`. Enforce isolation in backend authorization and, where appropriate, database row-level security, and **test it** in every verification run.
+Every business-owned record carries its own `workspace_id`. Enforce isolation in backend authorization and database row-level security, and **test it** in every verification run.
 
 ---
 
@@ -507,7 +510,7 @@ The agent never invents prices, stock, charges, eligibility, policies, account i
 No agent version becomes "Ready" without a passing test run, passed critical tests, and any reviewer approval its vertical requires.
 
 ### 11.4 Independent grading
-Deterministic checks first, a separate judge model or prompt, stored evidence, and calibration against human review (including Bangla). Report the grader's agreement rate honestly.
+Deterministic checks first, a separate judge model, stored evidence, and calibration against human review (including Bangla). Report the grader's agreement rate honestly.
 
 ### 11.5 Domain review
 Scholars approve Islamic agents; compliance officers approve bank agents. The platform enforces this as a gate, not a suggestion.
@@ -586,6 +589,8 @@ WhatsApp and Messenger channels, phone numbers, more verticals as new packs, and
 
 ## 15. MVP Scope
 
+The first list is the course build (P1 in the [SRS](../01-requirements/srs.md)). If time runs short, the [team lead guide](team-lead-guide.md) §8 says what to cut first.
+
 ### Must-have
 - [ ] Sign-up, login, workspaces with vertical selection and tenant isolation
 - [ ] Website URL + PDF, DOCX, TXT, CSV upload; Bangla-safe extraction
@@ -600,12 +605,14 @@ WhatsApp and Messenger channels, phone numbers, more verticals as new packs, and
 - [ ] **Readiness Score with critical and reviewer gates; failures with evidence and fixes**
 - [ ] Embed widget (chat) on allowed domains
 - [ ] Basic handoff tickets, transcripts, unanswered questions, basic dashboard
+- [ ] Browser voice (LiveKit + Bangla STT/TTS), basic
+- [ ] Downloadable readiness report
+- [ ] On-demand re-crawl, fact diff, change review, regression runs
 - [ ] Bangla benchmark report
 
 ### Next
-- [ ] Browser voice (LiveKit + Bangla STT/TTS) and voice-mode tests
-- [ ] Downloadable readiness report
-- [ ] Scheduled re-crawl, fact diff, change review, regression runs
+- [ ] Voice-mode tests
+- [ ] Scheduled re-crawl and score-drop alerts
 - [ ] Public API, API keys, webhooks
 - [ ] Live handoff; recordings with consent
 - [ ] E-commerce integrations (order status, COD confirmation)
@@ -625,7 +632,7 @@ WhatsApp and Messenger channels, phone numbers, more verticals as new packs, and
 
 ## 16. Development Roadmap
 
-The 3-week course build is detailed in [feature-plan.md](feature-plan.md). The longer roadmap:
+The 3-week course build is detailed in the [task list](task-list.md). The longer roadmap:
 
 ### Phase 1: Foundation and Bangla benchmark
 Repository, Docker Compose, auth, workspaces, vertical selection, tenant isolation; Bangla benchmark and provider choice.
@@ -743,6 +750,6 @@ The differentiator is not that the agent can speak, or that it can be built from
 
 ### Recommended first build
 
-**Bangla benchmark → Workspace + vertical → Website/PDF → Source-linked profile → Agent configuration → Knowledge base → Bangla text chatbot → Generated test scenarios → Simulated conversations → Readiness Score → Approval → Chat widget with handoff.**
+**Bangla benchmark → Workspace + vertical → Website/PDF → Source-linked profile → Agent configuration → Knowledge base → Bangla text chatbot → Generated test scenarios → Simulated conversations → Readiness Score → Approval → Chat widget with handoff → Basic browser voice → On-demand change detection and retest.**
 
-Then add browser voice, change monitoring and regression testing, the API, and vertical integrations. Add phone, WhatsApp, and Messenger only after pilots.
+Then add scheduled monitoring, the API, and vertical integrations. Add phone, WhatsApp, and Messenger only after pilots.

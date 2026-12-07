@@ -21,6 +21,7 @@ body:
         - F10 Conversations, handoff & dashboard
         - F11 Bangla benchmark
         - F12 Change detection & retest
+        - REL Release and deployment
     validations:
       required: true
   - type: textarea
@@ -49,7 +50,7 @@ body:
     id: design
     attributes:
       label: Design doc / API contract
-      placeholder: docs/04-design/F2-sources.md
+      placeholder: docs/04-design/F02-sources-ingestion.md
   - type: input
     id: depends
     attributes:

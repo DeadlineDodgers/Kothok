@@ -17,3 +17,6 @@
 frontend/src/api/schema.d.ts linguist-generated=true
 backend/uv.lock linguist-generated=true
 pnpm-lock.yaml linguist-generated=true
+
+# Git hooks have no extension; keep them LF
+.githooks/* text eol=lf

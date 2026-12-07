@@ -20,7 +20,7 @@ These rules apply to **every team member and every AI agent** (agents also follo
 
 | Branch | Purpose | Who merges | Protection |
 |---|---|---|---|
-| `main` | Released, demo-ready code. Tagged `v0.1`, `v0.2`, `v1.0`… | Weekly release PR from `dev` | PR + 1 approval + CI; no direct push; no force-push |
+| `main` | Released, demo-ready code. Tagged `v0.1`, `v0.2`, `v1.0`… | Weekly release PR from `dev`, or an urgent `hotfix/` PR | PR + 2 approvals + CI; no direct push; no force-push |
 | `dev` | Integration branch | Squash-merge of reviewed PRs | PR + 1 approval + CI + up to date; no direct push; no force-push |
 | `feature/F<id>-<short-name>` | A piece of a feature | Author, after approval | — |
 | `fix/<short-name>` | Bug fix | Author, after approval | — |
@@ -62,15 +62,41 @@ git push -u origin feature/F2-pdf-parser
 
 ## 4. Commit messages
 
-Use [Conventional Commits](https://www.conventionalcommits.org/):
+Use [Conventional Commits](https://www.conventionalcommits.org/). The rules are **enforced automatically**: a Git hook checks every commit on your machine, and CI checks every PR title (the PR title becomes the squash commit on `dev`).
+
+### 4.1 One-time setup (every member, after cloning)
+
+```bash
+bash scripts/setup-git.sh
+```
+
+This turns on:
+- the **commit template** ([.gitmessage](.gitmessage)): `git commit` (without `-m`) opens your editor with the format, types, scopes, and examples;
+- the **commit-msg hook** ([.githooks/commit-msg](.githooks/commit-msg)): rejects a bad message with an explanation;
+- `pull.rebase`, `fetch.prune`, and `push.autoSetupRemote`.
+
+The checker itself is [scripts/check-commit-msg.sh](scripts/check-commit-msg.sh); the CI check is [.github/workflows/pr-title.yml](.github/workflows/pr-title.yml). Both use the same rules.
+
+### 4.2 Format
 
 ```
-<type>(<scope>): <summary in imperative, ≤ 72 chars>
+<type>(<scope>): <subject>
 
-<optional body: what and why, not how>
+<optional body: what changed and why, not how; wrap at 72>
 
 Refs: #<issue>
+BREAKING CHANGE: <only if an API or shared interface breaks>
 ```
+
+**Header rules (checked):**
+- at most **72 characters**;
+- `type` from the list below; `scope` optional but, if present, from the list below;
+- `subject` in **imperative mood** ("add", not "added"/"adds"), starts **lowercase**, **no period** at the end;
+- `!` after the type/scope marks a breaking change: `feat(answer-engine)!: change answer() signature`.
+
+Messages Git creates itself (`Merge …`, `Revert "…"`, `fixup! …`, `squash! …`) are allowed.
+
+### 4.3 Types
 
 | Type | Use for |
 |---|---|
@@ -80,18 +106,48 @@ Refs: #<issue>
 | `test` | Tests only |
 | `refactor` | Code change without behaviour change |
 | `perf` | Performance / latency improvement |
-| `chore` | Tooling, dependencies, CI |
+| `chore` | Tooling, dependencies, housekeeping |
 | `build` | Docker, build system |
+| `ci` | GitHub Actions workflows |
+| `revert` | Undo an earlier commit |
 
-**Scopes:** module or area names: `auth`, `workspaces`, `sources`, `facts`, `agents`, `answer-engine`, `verification`, `conversations`, `handoffs`, `widgets`, `voice`, `providers`, `core`, `frontend`, `widget`, `docker`, `ci`, `docs`.
+### 4.4 Scopes
 
-**Examples:**
+| Area | Scopes |
+|---|---|
+| Backend modules | `auth`, `workspaces`, `sources`, `facts`, `agents`, `answer-engine`, `verification`, `conversations`, `handoffs`, `widgets`, `voice` |
+| Backend shared | `providers`, `verticals`, `core`, `db` |
+| Frontend | `frontend`, `widget` |
+| Infrastructure | `docker`, `ci`, `deploy`, `deps` |
+| Docs | `docs`, `adr`, `srs` |
+| Other | `benchmark` |
+
+Need a new scope? Add it to `scripts/check-commit-msg.sh`, [.gitmessage](.gitmessage), and this table in one `chore` PR.
+
+### 4.5 Examples
+
 ```
 feat(answer-engine): run cache, fact lookup and retrieval in parallel
 fix(auth): reject expired session cookie
-docs(adr): add ADR-0007 tenant isolation with RLS
-perf(retrieval): merge vector and trigram search into one query
+docs(adr): record the email login decision
+test(sources): cover legacy Bangla font detection
+perf(answer-engine): merge vector and trigram search into one query
+build(docker): add healthcheck for seaweedfs
+ci: build multi-arch images on main
+chore(deps): bump fastapi
 ```
+
+| ❌ Rejected | Why | ✅ Instead |
+|---|---|---|
+| `Added login page` | no type; past tense | `feat(frontend): add login page` |
+| `fix: Fixed the bug.` | past tense, capital, period | `fix(widgets): reconnect after socket drop` |
+| `feat(login): add google sign-in` | unknown scope | `feat(auth): add google sign-in` |
+| `update stuff` | no type, vague | `docs(srs): clarify voice latency requirement` |
+
+### 4.6 Good habits
+- One logical change per commit; commit small and often on your branch.
+- Your branch commits may be messy during work (`fixup!` is fine). The **PR title** is what lands on `dev`, so make it a perfect header.
+- Link the issue in the body (`Refs: #12`) or the PR (`Closes #12`).
 
 ---
 
@@ -158,8 +214,8 @@ Templates: [docs/templates/](docs/templates/).
 ## 8. Releases (every Friday)
 
 1. Integration check passes on `dev` (`make reset-db`, full flow).
-2. Open PR `dev → main` titled `release: v0.X`, listing the features and known issues.
-3. All three members approve after the demo.
+2. Open PR `dev → main` titled `chore: release v0.X`, listing the features and known issues.
+3. All three members agree after the demo: the author opens the PR and the other two approve it.
 4. Merge, tag `v0.X`, deployment runs from `main`.
 
 ---
@@ -202,5 +258,6 @@ Decisions made in chat or calls are not real until they're written down (issue c
 
 Team members may use AI assistants. The member who opens the PR is **fully responsible** for every line, as if they wrote it:
 - The assistant must follow [AGENTS.md](AGENTS.md); Claude Code loads it automatically through `CLAUDE.md`.
-- Read and understand all generated code before committing it.
+- Build features with the staged workflow (`/feature F8` in Claude Code; other assistants follow [the same file](.claude/skills/feature/SKILL.md)). Don't skip its stops.
+- Read and understand all generated code before opening a PR.
 - Never paste secrets or real customer data into an assistant.

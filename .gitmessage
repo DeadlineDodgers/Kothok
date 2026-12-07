@@ -1,0 +1,36 @@
+
+
+# ─────────────────────────────────────────────────────────────────────
+# Kothok commit message template. Lines starting with # are ignored.
+#
+# FORMAT (first line, max 72 characters, no period at the end):
+#   <type>(<scope>): <what this commit does, imperative mood>
+#
+# EXAMPLES:
+#   feat(sources): parse Bangla PDFs with PyMuPDF
+#   fix(auth): reject expired session cookie
+#   docs(adr): record the email login decision
+#   test(answer-engine): add tenant isolation test
+#   perf(answer-engine): merge vector and trigram search
+#
+# TYPE (pick one):
+#   feat      new behaviour             fix       bug fix
+#   docs      documentation only        test      tests only
+#   refactor  no behaviour change       perf      faster / lower latency
+#   chore     tooling, dependencies     build     Docker, build system
+#   ci        GitHub Actions            revert    undo an earlier commit
+#
+# SCOPE (optional, pick one):
+#   auth workspaces sources facts agents answer-engine verification
+#   conversations handoffs widgets voice providers verticals core db
+#   frontend widget docker ci docs adr srs deps benchmark deploy
+#
+# SUBJECT: imperative ("add", not "added"/"adds"), lowercase start.
+#
+# BODY (optional, after one blank line): WHAT changed and WHY, not how.
+#   Wrap lines at 72 characters.
+#
+# FOOTER (after one blank line):
+#   Refs: #<issue>                  link the issue
+#   BREAKING CHANGE: <description>  if it breaks an API or interface
+# ─────────────────────────────────────────────────────────────────────

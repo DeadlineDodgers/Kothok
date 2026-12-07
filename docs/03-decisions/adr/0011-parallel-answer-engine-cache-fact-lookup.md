@@ -1,7 +1,7 @@
 # ADR-0011: Parallel answer path with answer cache and fact lookup
 
 **Status:** Proposed (team review pending) · **Date:** 2026-12-02  
-**Deciders:** Md Hasan Jamil (proposer); to be accepted by `@jamil`, `@cmidul`, `@islamrahat`  
+**Deciders:** Md Hasan Jamil (proposer); to be accepted by `@j-ami-l`, `@cmidul`, `@islamrahat`  
 **Related:** SRS FR-4.02, FR-4.03, NFR-P-01, NFR-P-04
 
 ## Context

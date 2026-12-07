@@ -1,7 +1,7 @@
 # Team Workflow Plan: 3 Members, Feature-Wise, Full-Stack
 
-**Version:** 1.0 · 1 December 2026
-**Based on:** [architecture.md](../02-architecture/architecture.md) (v1.1), [feature-plan.md](feature-plan.md), [blueprint.md](blueprint.md) v3.0 · **Rules:** [CONTRIBUTING.md](../../CONTRIBUTING.md) and [AGENTS.md](../../AGENTS.md) take precedence over this plan
+**Version:** 1.1 · **Date:** 2026-12-07 · **Owner:** Md Hasan Jamil (A) · **Status:** In review
+**Based on:** [architecture.md](../02-architecture/architecture.md) (v1.2), [feature-plan.md](feature-plan.md), [blueprint.md](blueprint.md) v3.1 · **Rules:** [CONTRIBUTING.md](../../CONTRIBUTING.md) and [AGENTS.md](../../AGENTS.md) take precedence over this plan
 **Team:** Md Hasan Jamil (C243029) · Muhammad Rahatul Islam (C243007) · Md Samidul Islam (C243008)
 
 ---
@@ -23,9 +23,9 @@ Members are labelled **A, B, C** below. Each member owns one *track*, but every 
 
 | Member | Track | Features owned (full-stack) | Also responsible for |
 |---|---|---|---|
-| **A**: Md Hasan Jamil (`@jamil`) | **Data pipeline** | F2 Sources & ingestion · F3 Facts & approval · F10 Conversations, handoff & dashboard · F12 Change detection & retest | Docker Compose, CI pipeline, database migrations rules |
-| **B**: Md Samidul Islam (`@cmidul`) | **Conversation runtime** | F1 Auth, workspaces & RLS · F4 Answer Engine & test chat · F8 Chat widget · F9 Voice | Security review, Langfuse tracing setup |
-| **C**: Muhammad Rahatul Islam (`@islamrahat`) | **Agent & verification** | F11 Bangla benchmark · F5 Agent builder & vertical packs · F6 Test generation & simulation · F7 Grading, Readiness Score & report | Frontend shell & design system, provider abstraction |
+| **A**: Md Hasan Jamil (`@j-ami-l`) | **Data pipeline** | F2 Sources & ingestion · F3 Facts & approval · F10 Conversations, handoff & dashboard · F12 Change detection & retest | Docker Compose, CI pipeline, database migrations rules |
+| **B**: Md Samidul Islam (`@cmidul`) | **Conversation runtime** | F1 Auth, workspaces & RLS · F4 Answer Engine & test chat · F8 Chat widget (server side) · F9 Voice | Security review, Langfuse tracing setup |
+| **C**: Muhammad Rahatul Islam (`@islamrahat`) | **Agent & verification** | F11 Bangla benchmark · F5 Agent builder & vertical packs · F6 Test generation & simulation · F7 Grading, Readiness Score & report · F8 widget bundle (task F8-3) | Frontend shell & design system, provider abstraction |
 
 Every member also does: code reviews, writing tests for their features, and documentation for their features.
 
@@ -37,13 +37,13 @@ Every member also does: code reviews, writing tests for their features, and docu
 |---|---|---|---|---|---|---|
 | F0 | Foundation | **All** | Repo, Compose, DB base, CI, provider interfaces | Next.js shell, layout, API client | — | — |
 | F1 | Auth (Google OAuth), workspaces, roles, RLS | B | OAuth, session JWT, membership, RLS policies, `SET LOCAL` middleware | Sign-in, workspace create (vertical, languages), members page | F0 | Dev login stub (Day 2) |
-| F2 | Sources & ingestion + vocabulary | A | Source CRUD, MinIO upload, crawler (httpx → Playwright), parsers, chunker, `ingest` jobs | Sources page, upload, status list, vocabulary page | F0, F1 | Dev login stub |
-| F3 | Facts & approval | A | Extraction jobs, missing/conflict detection, approve/edit API | Fact review page, reviewer view | F2 | **Seed chunks** fixture |
+| F2 | Sources & ingestion + vocabulary | A | Source CRUD, S3 upload, crawler (httpx → Playwright), parsers, chunker, `ingest` jobs | Sources page, upload, status list, vocabulary page | F0, F1 | Dev login stub |
+| F3 | Facts & approval | A | Extraction jobs, missing/conflict detection, approve/edit API for facts and source text, knowledge releases | Fact and text review page, reviewer view | F2 | **Seed chunks** fixture |
 | F4 | Answer Engine & test chat | B | Cache, fact lookup, hybrid search, rerank, generation, `embed` jobs, chat API | Dashboard test chat with sources | F0, F3 | **Seed facts + chunks** fixture |
 | F5 | Agent builder & vertical packs | C | Agent versions, config schema, 3 vertical packs | Agent settings page (name, tone, voice, languages, greeting) | F1 | Seed workspace |
 | F6 | Test generation & simulation | C | Scenario generator, simulated caller, `tests` jobs | Scenario list, run tests button, progress | F4, F5 | **Answer Engine stub** |
 | F7 | Grading, Readiness Score & report | C | Grader, scoring, gates, report file, `grade` jobs | Readiness page, failure details, report download | F6 | Fake test results fixture |
-| F8 | Chat widget | B | Widget config, allowed domains, WebSocket chat | `agent.js` bundle, embed code page, widget settings | F4 | Answer Engine stub |
+| F8 | Chat widget | B (bundle: C) | Widget config, allowed domains, WebSocket chat | `agent.js` bundle, embed code page, widget settings | F4, F7 | Answer Engine stub; seed agent version marked Ready |
 | F9 | Voice | B | LiveKit agent worker, token endpoint, STT/TTS providers | Voice mode in widget | F4, F8, F11 | Hosted STT/TTS default |
 | F10 | Conversations, handoff & dashboard | A | Conversation storage, handoff tickets, email notify, unanswered questions, stats API | Conversations page, handoff list, analytics cards | F4, F8 | Seed conversations fixture |
 | F11 | Bangla benchmark | C | Benchmark scripts, test set, results | Results table in `docs/` | F0 | — |
@@ -51,12 +51,19 @@ Every member also does: code reviews, writing tests for their features, and docu
 
 ### Dependency picture
 
-```
-F0 ─► F1 ─► F2 ─► F3 ─► F4 ─┬─► F6 ─► F7
-          │                 ├─► F8 ─► F9
-          └─► F5 ───────────┘    └─► F10
-F11 (benchmark) ─► provider choice for F4 / F9
-F2 + F3 + F6 ─► F12
+*Figure 1: Which feature needs which.*
+
+```mermaid
+flowchart LR
+    F0 --> F1 --> F2 --> F3 --> F4
+    F1 --> F5 --> F6
+    F4 --> F6 --> F7
+    F4 --> F8 --> F9
+    F7 -- Ready status --> F8
+    F8 --> F10
+    F0 --> F11[F11 benchmark] -- provider choice --> F4
+    F11 --> F9
+    F2 & F3 & F6 --> F12
 ```
 
 Stubs and fixtures break the chain so all three can work from Day 3 (Section 6).
@@ -69,7 +76,7 @@ Stubs and fixtures break the chain so all three can work from Day 3 (Section 6).
 
 | Branch | Purpose | Rules |
 |---|---|---|
-| `main` | Always demo-ready; only tested releases | Protected. Only receives PRs from `dev`. Tagged `v0.1`, `v0.2`, … |
+| `main` | Always demo-ready; only tested releases | Protected. Only receives release PRs from `dev` and urgent `hotfix/` PRs. Tagged `v0.1`, `v0.2`, … |
 | `dev` | Integration branch; everyone's work meets here | Protected. PR required, 1 approval, CI green, branch up to date |
 | `feature/F<id>-<short-name>` | One piece of a feature | Created from `dev`, merged back to `dev`. e.g. `feature/F2-pdf-parser` |
 | `fix/<short-name>` | Bug fixes | Same rules as feature |
@@ -93,38 +100,18 @@ git push -u origin feature/F2-pdf-parser       # then open a PR into dev
 ### 4.3 Commit messages (Conventional Commits)
 
 ```
-feat(ingestion): parse Bangla PDFs with PyMuPDF
+feat(sources): parse Bangla PDFs with PyMuPDF
 fix(auth): reject expired session cookie
 test(answer-engine): add tenant isolation test
-chore(docker): add healthcheck for minio
-docs(architecture): update latency budget
+build(docker): add healthcheck for seaweedfs
+docs: update latency budget
 ```
 
 ### 4.4 Pull requests
 
 **Open a PR when:** the piece works, has tests, CI passes locally, and it's rebased on `dev`. Open a **Draft PR** early if you want feedback.
 
-**PR template** (`.github/pull_request_template.md`):
-
-```markdown
-## What
-<one-paragraph summary>  Closes #<issue>
-
-## Feature
-F<id> – <name>
-
-## How to test
-1. `docker compose up`
-2. ...
-
-## Checklist
-- [ ] Tests added/updated and passing
-- [ ] Migration included (if DB changed) and only one new Alembic head
-- [ ] API schema changed? → frontend client regenerated
-- [ ] Every new table has workspace_id + RLS policy
-- [ ] Screenshots for UI changes
-- [ ] No secrets, .env, or large files committed
-```
+The PR template is [.github/pull_request_template.md](../../.github/pull_request_template.md).
 
 **Review rules:**
 - Reviewer rotation: **A's PRs → B, B's PRs → C, C's PRs → A**, switched every week so everyone reviews everyone.
@@ -135,19 +122,8 @@ F<id> – <name>
 **Merge:** **Squash and merge** into `dev` (one clean commit per PR). `dev` → `main` uses a normal **merge commit** at each weekly release.
 
 ### 4.5 GitHub repository settings
-- Branch protection on `main` and `dev`: require PR, 1 approval, passing CI, up-to-date branch, no force-push, no deletion.
-- `CODEOWNERS` so the right person is auto-requested for shared areas:
-  ```
-  /docker-compose*.yml                    @member-A
-  /deploy/                                @member-A
-  /backend/alembic/                       @member-A
-  /backend/app/core/                      @member-B
-  /backend/app/modules/answer_engine/     @member-B
-  /backend/app/providers/                 @member-C
-  /backend/app/verticals/                 @member-C
-  /frontend/src/components/ui/            @member-C
-  /widget/                                @member-B
-  ```
+- Branch protection on `main` and `dev`: require PR, 1 approval, passing CI, up-to-date branch, no force-push, no deletion. `main` needs 2 approvals, so all three members agree to a release. GitHub's free plan does not protect branches in a private repository: make the repository public or use GitHub Pro (free for students).
+- [CODEOWNERS](../../.github/CODEOWNERS) requests the right reviewer for each area.
 - Labels: `F1`…`F12`, `frontend`, `backend`, `worker`, `bug`, `blocked`, `needs-contract`.
 - GitHub Projects board: **Backlog → This week → In progress → In review → Done**.
 
@@ -173,7 +149,7 @@ Makefile                     # short commands for the whole team
 
 | Profile | Services | When to use |
 |---|---|---|
-| *(default)* | frontend, api, worker, db, redis, minio | Most daily work |
+| *(default)* | frontend, api, worker, db, redis, seaweedfs | Most daily work |
 | `ai` | + ollama | Local LLM / embeddings, test runs |
 | `voice` | + livekit, voice-agent | F9 voice work |
 
@@ -220,7 +196,7 @@ Shared modules have a fixed interface from **Day 2**, with a stub implementation
 
 | Interface | Owner | Used by | Stub |
 |---|---|---|---|
-| `answer_engine.answer(workspace_id, messages, channel) -> AsyncIterator[Chunk]` | B | F6, F8, F9 | Returns a canned answer with a fake source |
+| `answer_engine.answer(workspace_id, agent_version_id, messages, channel) -> AsyncIterator[Chunk]` | B | F6, F8, F9 | Returns a canned answer with a fake source |
 | `providers.LLM / Embedder / Reranker / STT / TTS` | C | Everyone | Fake provider returning fixed outputs (also used in unit tests) |
 | `ingestion.ingest_source(source_id)` | A | F12 | No-op that marks the source "done" |
 | `verification.run_tests(agent_version_id) -> test_run_id` | C | F12 | Creates a run with fixed results |
@@ -266,63 +242,33 @@ On every PR to `dev` and `main`:
 1. **Backend:** ruff, mypy, pytest (with a PostgreSQL + pgvector service container).
 2. **Migrations:** single-head check; upgrade + downgrade on a fresh DB.
 3. **RLS isolation tests:** workspace X cannot read workspace Y's rows.
-4. **Frontend:** eslint, `tsc --noEmit`, unit tests, `next build`.
-5. **API client check:** regenerate and fail on diff.
-6. **Docker build** of each image (cached). On `main`, images are built **multi-arch (amd64 + arm64)** and pushed to GitHub Container Registry, because the Oracle server is ARM64 (see [architecture.md](../02-architecture/architecture.md) §11).
-7. *(Week 3)* **Smoke test:** Compose up, seed, run a 5-scenario text test run against the stub/fake providers.
+4. **Frontend:** eslint, `tsc --noEmit`, unit tests, `next build`. Report the dashboard's bundle size; there is no limit until a baseline is measured.
+5. **Widget:** eslint, `tsc --noEmit`, unit tests, production build. Fail if the JavaScript loaded before voice exceeds 50 KB gzipped (NFR-P-08).
+6. **API client check:** regenerate and fail on diff.
+7. **Docker build** of each image (cached). On `main`, images are built **multi-arch (amd64 + arm64)** and pushed to GitHub Container Registry, because the Oracle server is ARM64 (see [architecture.md](../02-architecture/architecture.md) §11).
+8. *(Week 3)* **Smoke test:** Compose up, seed, run a 5-scenario text test run against the stub/fake providers.
 
 ---
 
 ## 8. Three-Week Schedule
 
-### Week 0 / Days 1–2: Foundation (everyone together)
+The [task list](task-list.md) is the only detailed schedule. This table is a summary.
 
-| Member | Foundation task |
-|---|---|
-| **A** | GitHub repo, branch protection, labels, board, templates, CODEOWNERS; `docker-compose.yml` + override + profiles + healthchecks; Makefile; CI workflow; Alembic setup |
-| **B** | FastAPI skeleton (`core/` config, DB session with `SET LOCAL app.workspace_id`), base models (`workspace`, `membership`), RLS policy pattern + isolation test, **dev login stub**; `answer_engine` interface + stub |
-| **C** | Next.js shell (layout, navigation, workspace switcher, UI kit), `make api-client` pipeline; `providers/` interfaces + fake providers + Ollama provider; seed script skeleton |
+| When | A | B | C | Finished when | Release |
+|---|---|---|---|---|---|
+| **Days 1–3** Foundation | Repo, Docker, CI, Alembic, Oracle VM | FastAPI skeleton, tenant session, RLS, dev login, Answer Engine stub | Next.js shell, API client, providers and fakes, seed data | A fake chat reply appears on all three laptops | — |
+| **Days 4–7** Week 1 | F2 | F1, start F4 | F11, F5 | Sign in, create a shop, upload a PDF, see its chunks; providers chosen | `v0.1` |
+| **Days 8–14** Week 2 | F3 | Finish F4 | Connect providers, F6, start F7 | Approved facts give a correct Bangla answer with its source; a test run shows results | `v0.2` |
+| **Days 15–21** Week 3 | F10, F12 | F8 server side, F9 | Finish F7, F8 widget bundle | The full demo works twice in a row on the server | `v1.0` |
 
-**Done when:** all three run `make up && make seed`, open the dashboard, "log in" with the dev stub, and see a demo workspace; CI is green on `dev`.
-
-### Week 1: Core slices start (Days 3–7)
-
-| Member | Work | Contract PRs needed first |
-|---|---|---|
-| **A** | F2: source model, upload to MinIO, sources page, crawler (httpx → trafilatura → Playwright), PDF/DOCX parsing (Bangla check), chunker, vocabulary page | Sources API |
-| **B** | F1: Google OAuth, session cookie, roles, members page, workspace creation with vertical. F4 start: embeddings job, hybrid search (pgvector + pg_trgm, RRF) on seed chunks | Auth API, Workspace API |
-| **C** | F11: Bangla benchmark (STT, LLM, TTS, embeddings) → results in `docs/09-quality/benchmark.md`. F5: agent version model, config schema, vertical packs, agent settings page | Agent API |
-
-**Integration milestone (Fri):** real Google sign-in → create a shop workspace → upload a PDF → see chunks; benchmark results chosen; agent settings saved.
-**Release:** `v0.1`
-
-### Week 2: The verified agent (Days 8–14)
-
-| Member | Work |
-|---|---|
-| **A** | F3: fact extraction jobs, missing/conflict flags, fact review page, reviewer approval; keep seed facts updated |
-| **B** | F4 finish: answer cache, fact lookup, reranker (time-limited), generation with sources, "I don't know" path, test chat page; Langfuse tracing |
-| **C** | F6: scenario generator (Bangla / English / Banglish, vertical templates, isolation probes), simulated caller, tests page with progress. F7 start: grader + scoring |
-
-**Integration milestone (Fri):** shop sources → approved facts → agent → test chat answers in Bangla with sources → test run produces results.
-**Release:** `v0.2`
-
-### Week 3: Channels, operations, demo (Days 15–21)
-
-| Member | Work |
-|---|---|
-| **A** | F10: conversation storage, handoff tickets + email, unanswered questions, dashboard stats. F12: re-crawl, page/fact diff, change review page, trigger retest |
-| **B** | F8: widget config, allowed domains, WebSocket chat, `agent.js`, embed code page. F9: LiveKit agent worker, voice token, voice mode in widget, latency check |
-| **C** | F7 finish: Readiness Score, critical + reviewer gates, failure details page, downloadable report. Polish UI, demo data for bank and Islamic site |
-| **All** | Days 19–21: deployment to the Oracle VM + Vercel (HTTPS, domain, firewall, backups), end-to-end testing, bug fixes, documentation, demo rehearsal |
+New features stop on Day 18. Days 19–21 are for deployment, bugs, documentation, and rehearsal.
 
 **Do earlier (Week 1, Member A):** create the Oracle account (home region Singapore or Mumbai), provision the ARM VM, and deploy a "hello world" API there. Free capacity can take days to obtain, so this must not wait until Week 3.
 
-**Final milestone:** the full demo from [feature-plan.md](feature-plan.md): shop agent answers in Bangla on a demo site → unknown question → handoff → change a price → retest catches it → bank and Islamic agents refuse restricted questions → Readiness reports.
-**Release:** `v1.0`
+**Final milestone:** the full demo from [feature-plan.md §8](feature-plan.md).
 
 ### Workload balance check
-Each member owns about 4 features, with frontend and backend work in every week. Voice (B) and verification (C) are the riskiest, so A's Week 3 features (F10, F12) are the first to be simplified if time runs short.
+Each member owns about 4 features, with frontend and backend work in every week. Voice (B) and verification (C) are the riskiest, so C builds the widget bundle (F8-3) in Week 3. If time runs short, cut in the order given in the [team lead guide](team-lead-guide.md) §8; that is the only cut list.
 
 ---
 
@@ -347,7 +293,7 @@ All documentation lives in `docs/`. The map and the rules for writing docs are i
 
 ## 11. To Decide as a Team
 
-- [x] Members: **A** = Md Hasan Jamil (`@jamil`), **B** = Md Samidul Islam (`@cmidul`), **C** = Muhammad Rahatul Islam (`@islamrahat`). Decided 2026-12-03.
-- [ ] GitHub organization or personal account for the repo, and repo name.
+- [x] Members: **A** = Md Hasan Jamil (`@j-ami-l`), **B** = Md Samidul Islam (`@cmidul`), **C** = Muhammad Rahatul Islam (`@islamrahat`). Decided 2026-12-03.
+- [x] Repository: `j-ami-l/Kothok` on GitHub, a personal account.
 - [ ] Stand-up time and channel (call vs. group chat).
 - [ ] Start date of Day 1.

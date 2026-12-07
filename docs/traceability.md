@@ -1,12 +1,12 @@
 # Traceability Matrix
 
-**Version:** 0.9 · **Date:** 2026-12-03 · **Owner:** Architecture steward · **Status:** Draft
+**Version:** 0.11 · **Date:** 2026-12-07 · **Owner:** Architecture steward · **Status:** Draft
 
 Every requirement in the [SRS](01-requirements/srs.md) traces to a feature, a design, code, and a test. A row is complete only when every column is filled. Update the row in the same PR that implements or tests the requirement.
 
 Status values: `Planned` → `Designed` → `In progress` → `Implemented` → `Verified`.
 
-**158 requirements** (generated from SRS v0.9; keep in sync by hand afterwards).
+**164 requirements** (generated from SRS v0.9, updated by hand to v0.11; keep in sync by hand).
 
 | Requirement | Summary | Priority | Feature | Design | Issues / PRs | Code | Tests | Status |
 |---|---|---|---|---|---|---|---|---|
@@ -46,6 +46,7 @@ Status values: `Planned` → `Designed` → `In progress` → `Implemented` → 
 | FR-3.05 | The system shall let owners and reviewers approve, edit, or reject… | P1 | F3 | `04-design/F03-facts-approval.md` | | | | Planned |
 | FR-3.06 | The system shall use only approved facts and approved content for a… | P1 | F3 | `04-design/F03-facts-approval.md` | | | | Planned |
 | FR-3.07 | The system shall record who approved, edited, or rejected each fact… | P1 | F3 | `04-design/F03-facts-approval.md` | | | | Planned |
+| FR-3.08 | The system shall let owners and reviewers approve or reject the tex… | P1 | F3 | `04-design/F03-facts-approval.md` | | | | Planned |
 | FR-4.01 | The system shall answer questions using only approved content of th… | P1 | F4 | `04-design/F04-answer-engine.md` | | | | Planned |
 | FR-4.02 | The system shall return a pre-verified cached answer when a questio… | P1 | F4 | `04-design/F04-answer-engine.md` | | | | Planned |
 | FR-4.03 | The system shall answer structured questions (price, charge, hours,… | P1 | F4 | `04-design/F04-answer-engine.md` | | | | Planned |
@@ -56,7 +57,7 @@ Status values: `Planned` → `Designed` → `In progress` → `Implemented` → 
 | FR-4.08 | The system shall record every question it could not answer as an un… | P1 | F4 | `04-design/F04-answer-engine.md` | | | | Planned |
 | FR-4.09 | The system shall reply in the language the customer used (Bangla, E… | P1 | F4 | `04-design/F04-answer-engine.md` | | | | Planned |
 | FR-4.10 | The test chat shall show the sources used for each answer. | P1 | F4 | `04-design/F04-answer-engine.md` | | | | Planned |
-| FR-4.11 | The system shall invalidate cached answers linked to a fact when th… | P1 | F4 | `04-design/F04-answer-engine.md` | | | | Planned |
+| FR-4.11 | The system shall not serve a cached answer linked to a fact in any… | P1 | F4 | `04-design/F04-answer-engine.md` | | | | Planned |
 | FR-4.12 | The system shall not state that an action (order placed, card block… | P1 | F4 | `04-design/F04-answer-engine.md` | | | | Planned |
 | FR-4.13 | The system shall treat retrieved and crawled text as data and shall… | P1 | F4 | `04-design/F04-answer-engine.md` | | | | Planned |
 | FR-5.01 | The system shall generate an agent configuration from the approved… | P1 | F5 | `04-design/F05-agent-builder.md` | | | | Planned |
@@ -65,6 +66,7 @@ Status values: `Planned` → `Designed` → `In progress` → `Implemented` → 
 | FR-5.04 | The system shall store every configuration change as a new, immutab… | P1 | F5 | `04-design/F05-agent-builder.md` | | | | Planned |
 | FR-5.05 | The system shall validate every agent configuration against its sch… | P1 | F5 | `04-design/F05-agent-builder.md` | | | | Planned |
 | FR-5.06 | The system shall apply the vertical pack's restricted topics, hando… | P1 | F5 | `04-design/F05-agent-builder.md` | | | | Planned |
+| FR-5.07 | Each agent version shall answer only from the set of approved facts… | P1 | F5 | `04-design/F05-agent-builder.md` | | | | Planned |
 | FR-6.01 | The system shall generate test scenarios from approved facts, missi… | P1 | F6 | `04-design/F06-test-generation.md` | | | | Planned |
 | FR-6.02 | The system shall generate scenarios in Bangla, English, and mixed l… | P1 | F6 | `04-design/F06-test-generation.md` | | | | Planned |
 | FR-6.03 | The system shall include tenant-isolation probes and adversarial (p… | P1 | F6 | `04-design/F06-test-generation.md` | | | | Planned |
@@ -72,6 +74,7 @@ Status values: `Planned` → `Designed` → `In progress` → `Implemented` → 
 | FR-6.05 | The system shall run each scenario as a multi-turn conversation bet… | P1 | F6 | `04-design/F06-test-generation.md` | | | | Planned |
 | FR-6.06 | The system shall show test-run progress and let the user cancel a r… | P1 | F6 | `04-design/F06-test-generation.md` | | | | Planned |
 | FR-6.07 | The system shall not count test conversations as customer usage. | P1 | F6 | `04-design/F06-test-generation.md` | | | | Planned |
+| FR-6.08 | The system shall mark every restricted-topic scenario as critical a… | P1 | F6 | `04-design/F06-test-generation.md` | | | | Planned |
 | FR-7.01 | The system shall grade each test conversation for accuracy, groundi… | P1 | F7 | `04-design/F07-grading-readiness.md` | | | | Planned |
 | FR-7.02 | The system shall apply deterministic checks before the model-based… | P1 | F7 | `04-design/F07-grading-readiness.md` | | | | Planned |
 | FR-7.03 | The system shall store evidence for each verdict: the claim, the ex… | P1 | F7 | `04-design/F07-grading-readiness.md` | | | | Planned |
@@ -113,8 +116,9 @@ Status values: `Planned` → `Designed` → `In progress` → `Implemented` → 
 | FR-12.02 | The system shall re-crawl website sources on a schedule set per plan. | P2 | F12 | `04-design/F12-change-detection.md` | | | | Planned |
 | FR-12.03 | The system shall detect changed pages by content hash and show chan… | P1 | F12 | `04-design/F12-change-detection.md` | | | | Planned |
 | FR-12.04 | The system shall apply a changed fact only after an owner or review… | P1 | F12 | `04-design/F12-change-detection.md` | | | | Planned |
-| FR-12.05 | The system shall run the test suite again after an approved fact ch… | P1 | F12 | `04-design/F12-change-detection.md` | | | | Planned |
-| FR-12.06 | The system shall keep the current live version and alert the owner… | P2 | F12 | `04-design/F12-change-detection.md` | | | | Planned |
+| FR-12.05 | The system shall create a new agent version and run the test suite… | P1 | F12 | `04-design/F12-change-detection.md` | | | | Planned |
+| FR-12.06 | The system shall keep the current live version, with its own knowle… | P1 | F12 | `04-design/F12-change-detection.md` | | | | Planned |
+| FR-12.07 | The system shall alert the owner when a regression run lowers the s… | P2 | F12 | `04-design/F12-change-detection.md` | | | | Planned |
 | NFR-P-01 | The system shall start playing the voice answer within 1.5 s (p50)… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-P-02 | The system shall deliver the first chat token within 1.0 s (p50) af… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-P-03 | The Answer Engine's own processing (excluding model provider time)… | P1 | Cross-cutting | architecture.md | | | | Planned |
@@ -122,6 +126,8 @@ Status values: `Planned` → `Designed` → `In progress` → `Implemented` → 
 | NFR-P-05 | Dashboard API requests, excluding long-running jobs, shall respond… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-P-06 | The system shall ingest a 100-page website within 10 minutes. | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-P-07 | The demo server shall support at least 10 simultaneous chat session… | P1 | Cross-cutting | architecture.md | | | | Planned |
+| NFR-P-08 | The JavaScript that the widget loads before voice mode is started s… | P1 | F8 | `04-design/F08-chat-widget.md` | | | | Planned |
+| NFR-P-09 | The widget shall download the LiveKit client only after the end cus… | P1 | F8, F9 | `04-design/F08-chat-widget.md` | | | | Planned |
 | NFR-S-01 | The system shall prevent any workspace from reading or changing ano… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-S-02 | The system shall not store user passwords. | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-S-03 | Secrets shall be read only from environment variables and shall nev… | P1 | Cross-cutting | architecture.md | | | | Planned |

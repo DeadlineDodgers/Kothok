@@ -3,7 +3,7 @@
 **Course:** [CSE-3532] Tools & Technologies for Internet Programming
 **Team:** Md Hasan Jamil (C243029) · Muhammad Rahatul Islam (C243007) · Md Samidul Islam (C243008)
 **Instructor:** Timam Bin Saif Tahmid, Lecturer, Dept of CSE, IIUC
-**Version:** 2.0 · 1 December 2026
+**Version:** 2.1 · **Date:** 2026-12-07 · **Owner:** All · **Status:** In review
 **Replaces:** the v1.0 feature plan (29 November 2026)
 
 ---
@@ -56,20 +56,17 @@ We do not compete on voice technology. We sell **trust**: correct answers with s
 
 ## 3. How It Works (User Flow)
 
-```
-1.  Business owner signs up → chooses vertical (e-commerce / bank / Islamic)
-2.  Adds sources: website URL, documents (PDF, DOCX), manual facts, custom vocabulary
-3.  Platform builds a separate context environment (tenant) for this business:
-      crawl → extract → facts with sources → knowledge base
-4.  Owner (and Reviewer, where required) approves facts
-5.  Platform builds the agent from the vertical pack (rules, tone, handoff, integrations)
-6.  Verification: auto-generated test callers in Bangla, English, Banglish → Readiness Score
-7.  Owner fixes issues → retests → reaches "Ready"
-8.  Owner gets the embed script (voice + chat widget) or an API key
-9.  Customers talk to the agent; hard cases go to a human (handoff)
+1. Business owner signs up → chooses vertical (e-commerce / bank / Islamic)
+2. Adds sources: website URL, documents (PDF, DOCX), manual facts, custom vocabulary
+3. Platform builds a separate context environment (tenant) for this business: crawl → extract → facts with sources → knowledge base
+4. Owner (and Reviewer, where required) approves facts and source text
+5. Platform builds the agent from the vertical pack (rules, tone, handoff, integrations)
+6. Verification: auto-generated test callers in Bangla, English, Banglish → Readiness Score
+7. Owner fixes issues → retests → reaches "Ready"
+8. Owner gets the embed script (voice + chat widget) or an API key
+9. Customers talk to the agent; hard cases go to a human (handoff)
 10. Owner watches the dashboard: conversations, unanswered questions, usage
 11. Website or documents change → platform detects it → approval → automatic retest
-```
 
 ---
 
@@ -80,7 +77,7 @@ Priority: **P1** = course project build · **P2** = MVP for real pilots · **P3*
 ### A. Core platform
 
 #### 4.1 Accounts, Workspaces, and Tenant Isolation (P1)
-- Sign up / log in (hashed passwords, JWT or session auth).
+- Sign up / log in with Google (OAuth); our own session JWT in an httpOnly cookie. No passwords stored.
 - One workspace per business. Each one is a **separate context environment**: its own sources, facts, knowledge base, agents, tests, and conversations.
 - Strict isolation: every query is filtered by tenant. **Cross-tenant leakage tests** are part of the verification suite.
 - Roles and permissions checked on every API route.
@@ -97,7 +94,7 @@ Priority: **P1** = course project build · **P2** = MVP for real pilots · **P3*
 - AI extracts structured facts: products/services, prices, hours, branches, policies, FAQs.
 - **Every fact links to its source** (page URL or document + snippet).
 - Flags for **missing** facts and **conflicting** facts.
-- Owner/Reviewer approves, edits, or rejects each fact. Only approved facts are used.
+- Owner/Reviewer approves, edits, or rejects each fact, and approves the text of each source. Only approved facts and text are used.
 
 #### 4.4 Knowledge Base and RAG (P1)
 - Chunk approved content, create multilingual embeddings (must work for Bangla), store in PostgreSQL + pgvector.
@@ -145,10 +142,10 @@ Generated automatically from approved facts and the vertical pack, **in Bangla, 
 - Vertical-specific gates: e.g. Islamic and bank agents cannot be "Ready" without Reviewer approval and 100% on restricted-topic tests.
 - Downloadable report (HTML/PDF) a non-technical owner can understand; history over time.
 
-#### 4.9 Change Monitoring and Automatic Retesting (P2)
-- Scheduled re-crawl; fact diff (old → new, with source).
-- After approval, the agent updates and the full test suite reruns.
-- Alert when the Readiness Score drops.
+#### 4.9 Change Monitoring and Retesting (P1 on demand, P2 scheduled)
+- P1: re-crawl on demand; fact diff (old → new, with source).
+- P1: after approval, a new agent version is created and the full test suite runs on it. The live version keeps its old knowledge until the new one is Ready and published.
+- P2: scheduled re-crawl; alert when the Readiness Score drops.
 
 ### C. Channels and Integration
 
@@ -235,7 +232,7 @@ Before choosing providers, run the same Bangla test set through candidates and m
 
 #### 4.22 Analytics (P1 basic, P2 full)
 - Number of conversations (voice / chat), most common questions, languages used.
-- **Unanswered questions list** → one click to add a new fact.
+- **Unanswered questions list** → one click to add a new fact, which then waits for approval.
 - Handoff count and reasons; Readiness Score trend.
 
 #### 4.23 Agent Settings (P1)
@@ -257,107 +254,43 @@ Before choosing providers, run the same Bangla test set through candidates and m
 
 | Priority | Features |
 |---|---|
-| **P1 (course build)** | Accounts + tenant isolation, ingestion, facts with sources, RAG, agent builder, test generation + grading, Readiness Score + report, chat widget + basic voice, text chatbot, "I don't know", basic handoff, transcripts, Bangla support + benchmark, three vertical packs (knowledge level), basic dashboard |
-| **P2 (MVP pilots)** | Change monitoring + retest, full voice, public API + webhooks, live handoff, recordings, e-commerce integrations (order status, COD), bank identity + audit log, regional accents, full analytics, usage + billing |
+| **P1 (course build)** | Accounts + tenant isolation, ingestion, facts with sources, RAG, agent builder, test generation + grading, Readiness Score + report, chat widget + basic voice, text chatbot, "I don't know", basic handoff, transcripts, Bangla support + benchmark, three vertical packs (knowledge level), basic dashboard, on-demand change detection + retest |
+| **P2 (MVP pilots)** | Scheduled change monitoring + alerts, full voice, public API + webhooks, live handoff, recordings, e-commerce integrations (order status, COD), bank identity + audit log, regional accents, full analytics, usage + billing |
 | **P3 (later)** | WhatsApp / Messenger, phone numbers, booking, data residency, fine-tuned Bangla ASR, verify external agents |
 
 ---
 
 ## 6. System Architecture
 
-```
-                         ┌──────────────────────────────┐
-  Business owner  ─────► │  Frontend: Next.js + TS      │  dashboard, reviews, reports
-                         └──────────────┬───────────────┘
-                                        │ REST (OpenAPI)
-  Business's own app ── API key ───────►│
-                         ┌──────────────▼───────────────┐
-                         │  Backend: Python + FastAPI    │  auth, tenants, facts, agents,
-                         │  (tenant filter on every call)│  tests, handoffs, API
-                         └───┬───────────┬───────────┬───┘
-                             │           │           │
-              ┌──────────────▼─┐  ┌──────▼──────┐  ┌─▼──────────────────┐
-              │ PostgreSQL +   │  │ Redis       │  │ Worker (Python)     │
-              │ pgvector       │  │ job queue   │  │ crawl, extract,     │
-              │ (per-tenant)   │  │             │  │ embed, run tests    │
-              └────────────────┘  └─────────────┘  └─┬──────────────────┘
-                                                     │
-                                              ┌──────▼──────┐
-                                              │ LLM +       │  hosted or Ollama
-                                              │ embeddings  │
-                                              └─────────────┘
-                         ┌──────────────────────────────┐
-  End user ──────────►   │ Widget (agent.js)            │── chat ──► Backend
-                         │ voice + chat                 │── WebRTC ─► LiveKit server
-                         └──────────────────────────────┘                  │
-                                                         ┌─────────────────▼─┐
-                                                         │ LiveKit Agent      │ Bangla STT → LLM+RAG → TTS
-                                                         └───────────────────┘
-       Vertical integrations (P2): shop order API · bank identity API  ◄── Backend (tool calls)
-```
+The diagrams and all technical decisions are in [architecture.md](../02-architecture/architecture.md).
 
 ### Technology stack
 | Component | Technology |
 |---|---|
 | Frontend | Next.js, TypeScript |
 | Backend | Python, FastAPI |
-| Database + vectors | PostgreSQL, pgvector |
-| Background jobs | Redis + Celery / RQ / arq |
-| Extraction | Crawl4AI or Playwright, PyMuPDF, python-docx |
+| Database + vectors | PostgreSQL, pgvector, pg_trgm |
+| File storage | SeaweedFS (S3 API) |
+| Background jobs | Redis + arq |
+| Extraction | httpx + trafilatura, Playwright fallback (through Crawl4AI), PyMuPDF, python-docx |
 | AI models | Chosen by the Bangla benchmark (hosted + Ollama options) |
 | Voice | LiveKit Agents |
-| Widget | Vanilla JS / TypeScript bundle |
+| Widget | Preact + TypeScript in a Shadow DOM |
 | Dev environment | Git + GitHub, Docker Compose |
 
 ---
 
 ## 7. Main Data Entities
 
-| Entity | Key fields |
-|---|---|
-| User | id, name, email, password_hash |
-| Workspace (tenant) | id, name, **vertical**, plan, owner_id, data_region |
-| Membership | user_id, workspace_id, role (owner/staff/reviewer) |
-| Source | id, workspace_id, type (url/pdf/docx/manual), location, status |
-| VocabularyTerm | id, workspace_id, term, spelling, pronunciation |
-| Fact | id, workspace_id, category, key, value, status, source_refs, approved_by |
-| DocumentChunk | id, source_id, workspace_id, content, embedding, language |
-| AgentVersion | id, workspace_id, version, config_json, voice, tone, approved_at |
-| TestCase | id, workspace_id, type, language, question, expected_behaviour |
-| TestRun / TestResult | score, grade, reason, transcript, overridden_by |
-| ReadinessReport | id, test_run_id, score, breakdown_json, reviewer_approved |
-| Widget | id, agent_version_id, public_key, allowed_domains, modes (voice/chat) |
-| ApiKey | id, workspace_id, hashed_key, scopes, created_at |
-| Conversation | id, workspace_id, channel, language, transcript, sources_used, recording_url |
-| UnansweredQuestion | id, conversation_id, question, resolved_fact_id |
-| Handoff | id, conversation_id, reason, contact, status, assigned_to |
-| Integration | id, workspace_id, type (shop/bank), config (encrypted) |
-| AuditLog | id, workspace_id, actor, action, timestamp |
-| UsageRecord | id, workspace_id, type, amount, date |
+The entity list is in [blueprint.md §10](blueprint.md), with the additions in [architecture.md §9.2](../02-architecture/architecture.md).
 
 ---
 
 ## 8. Build Plan (Course Project: 3 Weeks)
 
-Team workflow, repository layout, Docker Compose services, and Git rules stay as in v1 (section 8).
+The schedule lives in one place: the [task list](task-list.md). Roles and workflow are in the [team plan](team-plan.md).
 
-### Week 1: Research, Bangla benchmark, foundation
-- Bangla benchmark (STT, LLM, TTS, embeddings) on a small Bangla/Banglish test set → pick providers.
-- Repository, branch protection, Docker Compose, database schema, auth, workspaces with vertical selection and tenant isolation.
-- **Done when:** everyone runs the stack with `docker compose up`, can create a workspace, and the benchmark result is written down.
-
-### Week 2: Knowledge, agent, verification
-- Sources + ingestion (Bangla-safe), facts with sources, approval UI, custom vocabulary.
-- RAG + agent builder + text chatbot (test chat with sources).
-- Three vertical packs at knowledge level, with demo data for one shop, one bank, one Islamic site.
-- Test generation (Bangla/English/Banglish) + grading + Readiness Score.
-- **Done when:** all three demo businesses go from sources → approved facts → agent → Readiness Score, fully separated.
-
-### Week 3: Channels, handoff, dashboard, demo
-- Embed widget (chat + basic voice), "I don't know" + basic handoff, transcripts.
-- Dashboard: conversations, unanswered questions, agent settings.
-- Downloadable report; tests; deployment; documentation.
-- **Done when:** the live demo works: shop agent answers in Bangla on a demo site → unknown question triggers handoff → change a price → retest catches it → bank and Islamic agents refuse restricted questions.
+**Final demo:** the shop agent answers in Bangla on a demo site → an unknown question triggers a handoff → a price changes and the retest catches it → the bank and Islamic agents refuse restricted questions.
 
 ---
 
@@ -404,7 +337,7 @@ Usage fees: voice minutes, chat messages, and extra test runs above the plan.
 
 - [ ] Providers after the Bangla benchmark (STT, TTS, LLM, embeddings).
 - [ ] Demo businesses / data for each vertical.
-- [ ] Background job library: Celery, RQ, or arq.
-- [ ] Deployment server for the final demo.
-- [ ] Team role assignment.
-- [x] Update the blueprint to match v2 (done: [blueprint.md](blueprint.md) v3.0).
+- [x] Background job library: arq ([ADR-0014](../03-decisions/adr/0014-arq-background-jobs.md), proposed).
+- [x] Deployment: Oracle + Vercel ([ADR-0022](../03-decisions/adr/0022-deployment-oracle-always-free-vercel.md), proposed).
+- [x] Team roles: [team-plan.md §2](team-plan.md).
+- [x] Update the blueprint to match v2 (done: [blueprint.md](blueprint.md)).

@@ -1,14 +1,21 @@
 # ADR-0007: Tenant isolation: shared tables + workspace_id + PostgreSQL RLS
 
 **Status:** Proposed (team review pending) · **Date:** 2026-12-01  
-**Deciders:** Md Hasan Jamil (proposer); to be accepted by `@jamil`, `@cmidul`, `@islamrahat`  
-**Related:** SRS NFR-S-01, FR-6.03
+**Deciders:** Md Hasan Jamil (proposer); to be accepted by `@j-ami-l`, `@cmidul`, `@islamrahat`  
+**Related:** SRS NFR-S-01, FR-6.03; architecture §9.1
 
 ## Context
 Many businesses share one database. A bank's data reaching a shop's agent would be unacceptable. A single missing `WHERE workspace_id = …` in code must not cause a leak.
 
 ## Decision
-All business tables have `workspace_id`. PostgreSQL **Row-Level Security** with `FORCE ROW LEVEL SECURITY` filters rows by `current_setting('app.workspace_id')`, set with `SET LOCAL` in every request and job transaction. The application role has no `BYPASSRLS`; migrations use a separate admin role.
+All business tables have `workspace_id`. PostgreSQL **Row-Level Security** with `FORCE ROW LEVEL SECURITY` filters rows by `current_setting('app.workspace_id')`, set with `SET LOCAL` in every request and job transaction. The application role has no `BYPASSRLS`; migrations use a separate admin role. This includes child tables (`agent_version`, `test_run`, `test_result`, `widget`, `handoff`, `unanswered_question`): they store their own `workspace_id` and do not rely on a parent's. `workspace` itself is filtered by its `id`. If `app.workspace_id` is not set, policies match no rows.
+
+**Finding the workspace before it is known** uses only these narrow paths:
+- **Signed-in users:** `app.user_id` is set from the session. An extra read-only policy lets users see their own `membership` rows and the `workspace` rows they belong to.
+- **Widgets:** the database function `resolve_widget(public_key)` returns only the widget id, workspace id, and allowed domains.
+- **Scheduled jobs:** the database function `list_workspace_ids()` returns only ids; each workspace is then processed in its own tenant session.
+
+Both functions are `SECURITY DEFINER` with a fixed `search_path`, and are owned by a role that cannot log in and has `BYPASSRLS`. The app role may only execute them.
 
 ## Alternatives considered
 | Option | Pros | Cons |
@@ -23,4 +30,4 @@ All business tables have `workspace_id`. PostgreSQL **Row-Level Security** with 
 - **Follow-up:** CI isolation tests; isolation scenarios in every verification run.
 
 ## Verification
-CI test: workspace X reads zero rows of workspace Y on every table.
+CI tests: workspace X reads zero rows of workspace Y on every table; with no workspace set, every business table returns zero rows except a user's own memberships and workspaces; the lookup functions return only the listed columns.

@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Git hook: rejects commit messages that don't follow CONTRIBUTING.md §4.
+# Enabled by scripts/setup-git.sh (git config core.hooksPath .githooks).
+exec "$(git rev-parse --show-toplevel)/scripts/check-commit-msg.sh" "$1"

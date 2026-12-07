@@ -1,7 +1,7 @@
 # ADR-0001: Record architecture decisions as ADRs
 
 **Status:** Proposed (team review pending) · **Date:** 2026-12-02  
-**Deciders:** Md Hasan Jamil (proposer); to be accepted by `@jamil`, `@cmidul`, `@islamrahat`  
+**Deciders:** Md Hasan Jamil (proposer); to be accepted by `@j-ami-l`, `@cmidul`, `@islamrahat`  
 **Related:** CONVENTIONS.md §5, ADR-0024
 
 ## Context

@@ -1,8 +1,10 @@
 # System Architecture: Kothok
 
-**Version:** 1.1 · 2 December 2026 (v1.0: 1 December 2026)
-**Based on:** [blueprint.md](../00-overview/blueprint.md) (v3.0) and [feature-plan.md](../00-overview/feature-plan.md)
+**Version:** 1.2 · **Date:** 2026-12-07 · **Owner:** Architecture steward · **Status:** In review
+**Based on:** [blueprint.md](../00-overview/blueprint.md) (v3.1) and [feature-plan.md](../00-overview/feature-plan.md)
 **Scope:** Course build (3 weeks) and the MVP that follows it. Items marked *(later)* are designed for but not built in the course.
+
+**Changes in v1.2:** server resized to 2 OCPU / 12 GB without Ollama; SeaweedFS replaces MinIO; source text needs approval and knowledge is pinned to agent versions (ADR-0026); test runs use the live model; workspace lookup before the tenant is known; diagrams in Mermaid.
 
 **Changes in v1.1:** frontend stack decided; full backend design (Section 6); latency reasoning; deployment on **Oracle Cloud Always Free + Vercel** (Section 11); repository layout by domain module; Langfuse moved to its cloud free tier by default.
 
@@ -17,10 +19,10 @@
 | Correctness | Answers only from approved, workspace-scoped content; "I don't know" + handoff otherwise |
 | Isolation | Zero cross-business data access, enforced in code **and** in the database |
 | Language | Bangla, English, Banglish, both in conversations and in the dashboard UI |
-| Cost | **$0/month** for the course: free tiers, Oracle Always Free, local models |
+| Cost | **$0/month** for the course: free tiers, Oracle Always Free, local models (a domain name may cost a little) |
 | Portability | Same Docker Compose on laptops and the server; managed services swappable by configuration |
 
-**Constraints:** a 3-person team, 3 weeks, laptops with 16 GB RAM and a 4 GB AMD GPU (CPU inference), users in Bangladesh, production server on **ARM64** (Oracle Ampere).
+**Constraints:** a 3-person team, 3 weeks, laptops with 16 GB RAM and a 4 GB AMD GPU (CPU inference), users in Bangladesh, production server on **ARM64** (Oracle Ampere, 2 OCPU / 12 GB).
 
 ---
 
@@ -30,7 +32,7 @@
 |---|---|---|---|
 | Voice pipeline | **Cascaded:** streaming STT → LLM → streaming TTS | Best Bangla provider per layer; every answer can be grounded and verified | Speech-to-speech realtime models |
 | Voice runtime | **LiveKit** server + LiveKit Agents (Python) | WebRTC, VAD, barge-in, self-hostable | Own audio stack |
-| LLM hosting | **Hybrid:** hosted API (free tier first) for live conversations; **Ollama** for development and batch | Fast live answers; free unlimited batch work | Local-only, hosted-only |
+| LLM hosting | **Hybrid:** hosted API (free tier first) for live conversations; **Ollama** on laptops for development and simulated callers; test runs use the live LLM | Fast live answers; tests match production | Local-only, hosted-only |
 | Grader | **Different hosted model** from the agent, rate-limited queue | Agent doesn't grade its own homework | Same model; local judge |
 | Backend shape | **Modular monolith**, one Python package, **organised by domain module**, run as 4 process types | No network hops between parts; matches feature ownership | Microservices; layer-based folders |
 | Backend framework | **FastAPI** (async), uvloop, orjson | Same language as AI code; OpenAPI | — |
@@ -39,13 +41,14 @@
 | Query embedding | **Local quantized multilingual model (ONNX, CPU)** in `api` and `voice-agent` | ~10–30 ms vs ~80–200 ms for a hosted call | Hosted embedding API on the hot path |
 | Python tooling | **uv + ruff + mypy + pytest** | Fast builds, lockfile, one lint tool | Poetry, pip |
 | Database | **PostgreSQL + pgvector + pg_trgm** | Data, vectors, Bangla-tolerant keyword search in one place | Qdrant |
+| Knowledge versions | **Numbered knowledge releases pinned to agent versions**; facts and source text both need approval | Tested knowledge = live knowledge | One shared set of facts; a full copy per version |
 | Tenant isolation | **Shared tables + `workspace_id` + Row-Level Security** | Simple; a code bug still can't leak data | Schema/database per tenant *(DB per tenant: possible Enterprise option later)* |
 | Jobs | **arq** on Redis (+ arq cron as scheduler) | Async, small | Celery, RQ |
 | Chat transport | **WebSocket** | Streaming; live staff takeover later | SSE |
 | Crawler | **httpx + trafilatura first, Playwright fallback** (Crawl4AI) | ~10× faster for normal pages | Selenium |
 | Retrieval | **Exact cache + semantic cache + fact lookup + hybrid search, run in parallel** → reranker → LLM | Fastest correct answer wins | Sequential pipeline; vector-only |
 | Reranker | **Chat and voice**, skipped on a clear winner, hard ~120 ms timeout | Accuracy without breaking the voice budget | Chat only; never |
-| File storage | **MinIO** (S3 API) on the server; backups to Oracle Object Storage | Co-located and free; S3 API keeps us portable | Local disk |
+| File storage | **SeaweedFS** (S3 API) on the server; backups to Oracle Object Storage | Co-located and free; S3 API keeps us portable | MinIO (archived); local disk |
 | Tracing | **Langfuse Cloud (free tier)** by default; self-host on the server optional | Self-hosted Langfuse needs ClickHouse and more, too heavy for laptops | Prometheus only; logs only |
 | Auth | **Google OAuth** (Authlib) in FastAPI → our session JWT in an httpOnly cookie; our own roles | No passwords stored; roles stay ours | Clerk/Auth0, Auth.js |
 | Frontend | **Next.js (one app)** + TypeScript, Tailwind + shadcn/ui, TanStack Query, react-hook-form + zod, next-intl (Bangla/English) | SEO public pages + dashboard in one codebase | Vite SPA; separate landing site |
@@ -79,25 +82,38 @@ Our own code is only about 3–5% of the turn. Optimization priority is therefor
 
 ## 4. System Overview
 
-```
-                    ┌───────────────── Vercel (free) ──────────────────┐
- Owner / staff ────►│ Next.js: public site (SSR) + dashboard (client)   │
- (Google sign-in)   │ agent.js widget served from the CDN               │
-                    └───────────────────────────────────────────────────┘
-                           │ REST /api/v1          ▲
- End customer on ──────────┼── WebSocket chat ─────┘ (widget)
- business website          │                         WebRTC voice (UDP)
-                           ▼                               │
- ┌──────────── Oracle Always Free VM (ARM, Singapore/Mumbai), Docker Compose ────────────┐
- │ Caddy (HTTPS) ─► api (FastAPI)        worker (arq)       scheduler (arq cron)          │
- │                  REST, WebSocket,     crawl, parse,      re-crawl, cleanup,            │
- │                  Answer Engine        extract, embed,    backups                       │
- │                                       tests, grading                                   │
- │   livekit-server ◄──► voice-agent (LiveKit Agents + Answer Engine in-process)          │
- │   PostgreSQL (pgvector, pg_trgm, RLS) · Redis · MinIO · Ollama (batch only)            │
- └───────────────────────────────┬──────────────────────────────────────────────────────┘
-                                 ▼
-        Hosted LLM / grader / STT / TTS (free tiers) · Langfuse Cloud · Oracle Object Storage (backups)
+*Figure 1: Where each part runs.*
+
+```mermaid
+flowchart TB
+    owner([Owner, staff, reviewer])
+    customer([End customer on a business website])
+    subgraph V[Vercel]
+        web[Next.js public site and dashboard]
+        cdn[agent.js widget]
+    end
+    subgraph O[Oracle VM, ARM64, Docker Compose]
+        caddy[Caddy, HTTPS]
+        api[api: REST, chat WebSocket, Answer Engine]
+        voice[voice-agent: LiveKit Agents, Answer Engine]
+        livekit[livekit-server]
+        worker[worker: crawl, extract, embed, tests, grading]
+        scheduler[scheduler: cleanup, backups]
+        data[(PostgreSQL, Redis, SeaweedFS)]
+    end
+    ext[Hosted LLM, grader, STT, TTS, Langfuse Cloud]
+    backup[(Oracle Object Storage, backups)]
+
+    owner --> web
+    customer --> cdn
+    web -- REST --> caddy
+    cdn -- WebSocket chat --> caddy
+    cdn -- WebRTC voice, UDP --> livekit
+    caddy --> api
+    livekit <--> voice
+    api & voice & worker & scheduler --> data
+    api & voice & worker --> ext
+    scheduler --> backup
 ```
 
 ---
@@ -128,7 +144,7 @@ frontend/src/app/
 ├── [locale]/(public)/      landing, pricing, sign-in        (SSR)
 └── [locale]/(dashboard)/   sources, facts, agent, tests,    (client, behind login)
                             conversations, handoffs, settings
-widget/                     Preact + Shadow DOM → agent.js (target < ~50 KB before voice)
+widget/                     Preact + Shadow DOM → agent.js (≤ 50 KB gzipped JS before voice, NFR-P-08)
 ```
 
 The Next.js server does **not** handle auth or data; FastAPI owns both. The dashboard calls `api.<domain>` directly (no proxy through Vercel, which would add a hop to a distant region).
@@ -178,14 +194,17 @@ A module may import another module's **service**, never its models or SQL direct
 
 ### 6.3 Request path
 
-```
-HTTP request
- → middleware: request id → session cookie → user → workspace membership
-               → DB transaction with SET LOCAL app.workspace_id (RLS active)
- → router   (HTTP only: Pydantic validation, status codes)
- → service  (business rules: approved facts only, reviewer gates, versioning)
- → database (SQLAlchemy async; RLS guarantees isolation)
- → long work? enqueue arq job with workspace_id → return job id
+*Figure 2: One dashboard request.*
+
+```mermaid
+flowchart TB
+    A[HTTP request] --> B[Middleware: request id, session cookie, user]
+    B --> C[Check workspace membership and role]
+    C --> D[Open transaction, SET LOCAL app.workspace_id]
+    D --> E[Router: validation and status codes]
+    E --> F[Service: business rules]
+    F --> G[(Database, RLS active)]
+    F -->|long work| H[Enqueue arq job with workspace_id, return job id]
 ```
 
 - Routers hold no business logic; services know nothing about HTTP.
@@ -196,16 +215,21 @@ HTTP request
 
 ### 6.4 Answer Engine: parallel, not sequential
 
-```
-question (chat text, or interim/final STT text)
-  ├─ exact cache: hash(normalized text) in Redis                    ~1 ms   ─┐
-  ├─ embed question with the local ONNX model                       ~10–30 ms │
-  │    ├─ semantic cache (answer_cache, pgvector)                   ~5 ms     ├─ first sufficient result wins;
-  │    └─ hybrid retrieval: ONE SQL query (vector ∥ trigram → RRF)  ~10–20 ms │  the rest are cancelled
-  └─ fact intent match → SQL on approved facts                      ~5 ms   ─┘
-then (only for retrieval results):
-  rerank (skip if clear winner; hard timeout ~120 ms) → LLM stream with sources
-no grounding → "আমি নিশ্চিত না…" + handoff + UnansweredQuestion
+*Figure 3: The answer path. Every lookup uses the agent version's knowledge release.*
+
+```mermaid
+flowchart TB
+    Q[Question: chat text or STT text] --> X[Exact cache in Redis, ~1 ms]
+    Q --> M[Embed with local ONNX model, ~10-30 ms]
+    Q --> K[Fact intent match, SQL on approved facts, ~5 ms]
+    M --> SC[Semantic cache, pgvector, ~5 ms]
+    M --> H[Hybrid retrieval, one SQL query, ~10-20 ms]
+    X & SC & K --> W{First sufficient result wins}
+    W -->|cache or fact hit| ANS[Answer with sources]
+    H --> R[Rerank: skip if clear winner, ~120 ms limit]
+    R --> G{Grounded in approved content?}
+    G -->|yes| L[LLM stream with sources] --> ANS
+    G -->|no| N[Not sure, offer handoff, record unanswered question]
 ```
 
 - Implemented with `asyncio` tasks; cache hits short-circuit everything else.
@@ -221,6 +245,7 @@ no grounding → "আমি নিশ্চিত না…" + handoff + Unanswe
   - Tenants with fewer than ~20k chunks (typical shop or Islamic site): **exact cosine search** over their rows via a B-tree on `workspace_id`. Under ~10 ms and 100% recall.
   - Larger tenants (bank archives): HNSW with pgvector **iterative index scans**.
   - The threshold is chosen automatically per workspace from its chunk count.
+- **Knowledge release filter:** every fact, chunk, and cache query also filters by review status and by the agent version's release (§9.2). It is part of the same single query.
 - **RLS:** `SET LOCAL` per transaction; policies compare the indexed `workspace_id`; app role has no `BYPASSRLS`.
 - **Pools:** asyncpg pool per process (small warm pool for `voice-agent`); statement timeouts on hot-path queries.
 - **Migrations:** Alembic only, RLS policies inside migrations.
@@ -233,7 +258,7 @@ no grounding → "আমি নিশ্চিত না…" + handoff + Unanswe
 | Redis | Exact-match answer hashes, answer-cache hot copy, rate limits, job progress | ~1 ms |
 | PostgreSQL | Source of truth, including `answer_cache` | ~2–10 ms |
 
-Cache entries link to fact ids; approving a fact change invalidates linked entries.
+Cache entries link to fact ids and carry the same release range as facts. A changed fact ends its linked entries in the new release; the live version keeps its own entries until the new version is published. Redis keys include `workspace_id` and the release number.
 
 ### 6.7 Connections and runtime
 
@@ -249,7 +274,7 @@ Cache entries link to fact ids; approving a fact change invalidates linked entri
 | `ingest` | Crawl, parse, clean, chunk | 2–4 |
 | `extract` | Per-category fact extraction, missing/conflict detection | 2 |
 | `embed` | Embed chunks and cache entries (same ONNX model) | 1–2 |
-| `tests` | Generate scenarios, run simulated conversations | 2 |
+| `tests` | Generate scenarios, run simulated conversations | 1–2, matched to the live model's rate limit |
 | `grade` | Grader model calls, scoring, reports | Matched to the free-tier rate limit |
 | cron | Re-crawl *(later)*, cleanup, nightly backup | 1 |
 
@@ -291,37 +316,59 @@ class TTS(Protocol): ...   # streaming, sentence-level input
 
 ### 7.1 Ingestion (offline)
 
+*Figure 4: From source to approved knowledge.*
+
+```mermaid
+flowchart TB
+    A[Owner adds URL or files] --> B[api stores source, enqueues ingest]
+    B --> C[httpx fetch: robots.txt, same domain, limits, SSRF guard]
+    C --> D[trafilatura, or Playwright for JS-only pages]
+    B --> E[PyMuPDF or python-docx, warn on non-Unicode Bangla]
+    D & E --> F[Page hashes and structure-aware chunks, status: pending review]
+    F --> G[extract: facts, missing and conflict flags]
+    F --> H[embed: vectors and trigram index]
+    G & H --> I[Owner or reviewer approves facts and source text]
+    I --> J[New knowledge release]
+    J --> K[New agent version and test run]
+    J --> L[Answer-cache entries from approved Q and A]
 ```
-Owner adds URL/files → API stores Source rows → enqueue ingest
-ingest:  httpx fetch (robots.txt, same domain, limits, SSRF guard) → trafilatura
-         → Playwright fallback for JS-only pages → PyMuPDF / python-docx
-         (detect non-Unicode Bangla fonts → warn) → page hashes → structure-aware chunks
-→ extract: per-category facts (JSON schema) + missing/conflict flags
-→ embed:   chunk vectors (ONNX model) + trigram index
-Owner / reviewer approves facts → answer-cache entries built from approved Q/A
-```
+
+Text that is not approved is stored and embedded, but never retrieved ([ADR-0026](../03-decisions/adr/0026-versioned-approved-knowledge.md)).
 
 ### 7.2 Chat turn
 Widget → WebSocket → `api` → Answer Engine → tokens streamed back → message stored with sources. Live staff takeover *(later)* uses the same socket.
 
 ### 7.3 Voice turn
 
-```
-customer speaks → VAD end-of-turn (tuned for Bangla pauses)
-interim STT text → Answer Engine starts in parallel (speculative)
-final STT text   → confirm or re-run → rerank → LLM stream
-first sentence   → TTS streams while the LLM continues
-customer interrupts → stop TTS, cancel LLM (barge-in)
+*Figure 5: One voice turn.*
+
+```mermaid
+flowchart TB
+    A[Customer speaks] --> B[Interim STT text]
+    B --> C[Answer Engine starts early]
+    A --> D[VAD end of turn, tuned for Bangla pauses]
+    D --> E[Final STT text]
+    C & E --> F{Same meaning?}
+    F -->|yes| G[Rerank, LLM stream]
+    F -->|no| H[Run again with final text] --> G
+    G --> I[TTS speaks the first sentence while the LLM continues]
+    I -->|customer interrupts| J[Stop TTS, cancel LLM]
 ```
 
 ### 7.4 Test run
 
+*Figure 6: One test run.*
+
+```mermaid
+flowchart TB
+    A[Run tests, or a new version after a change] --> B[Generate scenarios in bn, en, mixed]
+    B --> C[Simulated caller talks to the Answer Engine, several turns]
+    C --> D[grade queue: fixed checks, then grader model]
+    D --> E[Readiness Score, critical and reviewer gates]
+    E --> F[Report stored in SeaweedFS]
 ```
-"Run tests" → enqueue tests → scenarios (facts, unknowns, conflicts, vertical templates,
-isolation probes, bn/en/mixed) → simulated caller (Ollama) ⇄ Answer Engine, multi-turn
-→ enqueue grade (rate-limited): deterministic checks → grader model
-→ Readiness Score + critical/reviewer gates → report in MinIO
-```
+
+A run that sets a Readiness Score uses the **live LLM and settings** for the agent. The simulated caller uses Ollama on laptops and a hosted free-tier model on the server ([ADR-0005](../03-decisions/adr/0005-hybrid-llm-hosting.md)).
 
 ### 7.5 Handoff
 Trigger (request, frustration, sensitive/urgent topic, repeated "unknown") → collect name, phone, issue → `Handoff` row → email to staff → dashboard list. *(Later: live takeover; voice callback.)*
@@ -354,22 +401,29 @@ ALTER TABLE knowledge_chunk ENABLE ROW LEVEL SECURITY;
 ALTER TABLE knowledge_chunk FORCE ROW LEVEL SECURITY;
 
 CREATE POLICY tenant_isolation ON knowledge_chunk
-  USING (workspace_id = current_setting('app.workspace_id')::uuid)
-  WITH CHECK (workspace_id = current_setting('app.workspace_id')::uuid);
+  USING (workspace_id = NULLIF(current_setting('app.workspace_id', true), '')::uuid)
+  WITH CHECK (workspace_id = NULLIF(current_setting('app.workspace_id', true), '')::uuid);
 ```
 
 - The app role has no `BYPASSRLS`; each request/job runs `SET LOCAL app.workspace_id`.
+- If no workspace is set, the policy matches no rows.
+- Child tables (`agent_version`, `test_run`, `widget`, `handoff`, …) store their own `workspace_id`; `workspace` is filtered by its `id`.
+- **Before the workspace is known:** users read only their own memberships through `app.user_id`; widgets use `resolve_widget(public_key)`; the scheduler uses `list_workspace_ids()`. Details: [ADR-0007](../03-decisions/adr/0007-tenant-isolation-rls.md).
 - Admin and migration tasks use a separate role.
 - CI tests and verification isolation scenarios both prove cross-tenant reads return nothing.
 
 ### 9.2 Tables
-As in the blueprint, Section 10, plus `answer_cache` (id, workspace_id, question, question_hash, question_embedding, answer, linked_fact_ids, approved_by, test_result_id, valid).
+As in the blueprint, Section 10, plus:
+- `answer_cache` (id, workspace_id, question, question_hash, question_embedding, answer, linked_fact_ids, approved_by, test_result_id, release_from, release_to).
+- `knowledge_release` (id, workspace_id, number, created_by, created_at).
+
+`extracted_fact`, `knowledge_chunk`, and `answer_cache` rows are valid in release `R` when `release_from <= R AND (release_to IS NULL OR release_to > R)`. Each `agent_version` points to one release ([ADR-0026](../03-decisions/adr/0026-versioned-approved-knowledge.md)).
 
 ### 9.3 Indexes
 - B-tree `(workspace_id, …)` on every tenant table.
 - `knowledge_chunk.embedding` and `answer_cache.question_embedding`: HNSW (cosine), used only for large tenants.
 - `knowledge_chunk.content`: GIN `gin_trgm_ops`.
-- `answer_cache.question_hash`: unique per workspace.
+- `answer_cache (workspace_id, question_hash, release_from)`: unique.
 
 ---
 
@@ -400,7 +454,7 @@ As in the blueprint, Section 10, plus `answer_cache` (id, workspace_id, question
 | Cost | $0 | $0 (Hobby: non-commercial) | $0 but unusable for voice |
 
 ### 11.2 Oracle VM
-- **Shape:** Ampere A1 (ARM64), Always Free allowance of up to **4 OCPU / 24 GB RAM** (one VM using all of it), with boot/block storage within the free limit.
+- **Shape:** Ampere A1 (ARM64), Always Free allowance of **2 OCPU / 12 GB RAM** (one VM using all of it; checked 2026-12-07, it was 4 OCPU / 24 GB before June 2026), with boot/block storage within the free limit.
 - **Home region:** pick **Singapore or Mumbai at sign-up**. Always Free resources exist only in the home region, and it cannot be changed later. Measure latency from Chattogram/Dhaka to both before deciding if possible.
 - **OS:** Ubuntu LTS (ARM64) + Docker Engine + Compose plugin.
 
@@ -409,21 +463,20 @@ As in the blueprint, Section 10, plus `answer_cache` (id, workspace_id, question
 | Service | Memory limit (approx.) | Notes |
 |---|---:|---|
 | `caddy` | 128 MB | HTTPS (Let's Encrypt) for `api.<domain>` and `livekit.<domain>` |
-| `api` | 1.5 GB | Includes the ONNX embedding model |
-| `voice-agent` | 2 GB | ONNX model + VAD; highest CPU priority |
-| `worker` | 3 GB | Playwright/Chromium, parsing, batch embedding |
-| `scheduler` | 256 MB | arq cron |
-| `db` (PostgreSQL + pgvector) | 4 GB | Tuned `shared_buffers`, `work_mem` |
-| `redis` | 512 MB | AOF persistence on |
-| `minio` | 512 MB | Documents, recordings, reports |
-| `livekit` | 1 GB | Self-hosted; embedded TURN for strict networks |
-| `ollama` | 6 GB | Optional; batch simulation only, small models |
+| `api` | 1.25 GB | Includes the ONNX embedding model |
+| `voice-agent` | 1.5 GB | ONNX model + VAD; highest CPU priority |
+| `worker` | 2 GB | One Chromium page at a time, parsing, batch embedding |
+| `scheduler` | 128 MB | arq cron |
+| `db` (PostgreSQL + pgvector) | 2 GB | Tuned `shared_buffers`, `work_mem` |
+| `redis` | 256 MB | AOF persistence on |
+| `seaweedfs` | 512 MB | Documents, recordings, reports |
+| `livekit` | 512 MB | Self-hosted; embedded TURN for strict networks |
 
-Total ≈ 19 GB of 24 GB, leaving headroom. `voice-agent` and `api` get CPU priority (Compose `cpus` / `cpu_shares`).
+Total ≈ 8.3 GB of 12 GB. The rest is for the operating system, file cache, and short peaks. These are starting values: measure and adjust them in F0-11 and REL-2. Ollama does not run on the server. With only 2 OCPUs, don't start large crawls or test runs during a live demo. `voice-agent` and `api` get CPU priority (Compose `cpus` / `cpu_shares`).
 
 ### 11.4 ARM64 implications
 - Laptops are x86-64, the server is ARM64, so **images are built multi-arch** (`docker buildx`, `linux/amd64,linux/arm64`) in GitHub Actions and pushed to GitHub Container Registry. The VM only pulls images.
-- Every third-party image we use publishes ARM64 builds (verify each pinned tag once when setting up): pgvector, Redis, MinIO, LiveKit server, Caddy, Ollama.
+- Every third-party image we use publishes ARM64 builds (verify each pinned tag once when setting up): pgvector, Redis, SeaweedFS, LiveKit server, Caddy.
 - Python wheels: onnxruntime, asyncpg, and Playwright's Chromium all support Linux ARM64; caught early by the CI ARM build.
 
 ### 11.5 Networking
@@ -436,20 +489,28 @@ Total ≈ 19 GB of 24 GB, leaving headroom. `voice-agent` and `api` get CPU prio
 - Ports: 80/443 (TCP), LiveKit signalling over 443 via Caddy, LiveKit RTC UDP range and TURN ports as configured; SSH 22 restricted.
 
 ### 11.6 Deployment flow
-```
-PR merged to main → GitHub Actions:
-  lint + tests → build multi-arch images → push to ghcr.io (tag = git sha)
-  → SSH to VM → docker compose pull && docker compose up -d → alembic upgrade head
-  → health checks; on failure, redeploy the previous tag
-Frontend: Vercel deploys main automatically (preview deployments for every PR).
+*Figure 7: Deployment.*
+
+```mermaid
+flowchart TB
+    A[PR merged to main] --> B[GitHub Actions: lint and tests]
+    B --> C[Build multi-arch images, push to ghcr.io, tag = git sha]
+    C --> D[SSH to VM: docker compose pull]
+    D --> E[docker compose up -d, then alembic upgrade head]
+    E --> F{Health checks pass?}
+    F -->|no| G[Redeploy the previous tag]
+    F -->|yes| H[Done]
+    A --> I[Vercel deploys the frontend]
 ```
 
+Vercel also makes a preview deployment for every PR.
+
 ### 11.7 Backups and resilience
-- Nightly `pg_dump` and MinIO sync (scheduler job) to **Oracle Object Storage** (S3-compatible, within the free allowance) or Cloudflare R2; keep 7 daily + 4 weekly.
+- Nightly `pg_dump` and SeaweedFS sync (scheduler job) to **Oracle Object Storage** (S3-compatible, within the free allowance) or Cloudflare R2; keep 7 daily + 4 weekly.
 - Restore tested once before the demo.
 - **Risks specific to Always Free:**
   - *No capacity* for A1 in the home region at sign-up: retry at different times or availability domains. Fallback: the same Compose file on a student-credit VPS (DigitalOcean via the GitHub Student Developer Pack, or Azure for Students).
-  - *Idle reclamation:* Oracle may reclaim Always Free VMs with very low usage. Upgrading the account to Pay-As-You-Go (still $0 within Always Free limits, card required) avoids it. Otherwise, normal use plus nightly jobs keeps it active.
+  - *Idle reclamation:* Oracle may reclaim Always Free VMs with very low usage. Upgrading the account to Pay-As-You-Go (still $0 within Always Free limits, card required) is reported to avoid it, but Oracle's page does not say so. Otherwise, normal use plus nightly jobs keeps it active.
   - *Single machine:* acceptable for the course and early pilots; the 12-factor design lets us split DB/Redis/LiveKit onto managed services later without code changes.
 
 ### 11.8 Environments
@@ -458,7 +519,7 @@ Frontend: Vercel deploys main automatically (preview deployments for every PR).
 |---|---|---|---|
 | Local | Laptops, Docker Compose (x86-64) | Ollama + fake providers; hosted free tier for quality checks | Langfuse Cloud (dev project) |
 | CI | GitHub Actions | Fake providers | Test reports |
-| Demo / production | Oracle VM (ARM64) + Vercel | Hosted free tiers for live; Ollama for batch | Langfuse Cloud (prod project) |
+| Demo / production | Oracle VM (ARM64) + Vercel | Hosted free tiers for live, tests, and grading | Langfuse Cloud (prod project) |
 
 ---
 
@@ -495,9 +556,11 @@ One backend image runs all four process types; only the start command differs. T
 | Risk | Mitigation |
 |---|---|
 | Oracle A1 capacity unavailable | Retry; fallback to student-credit VPS with the same Compose |
-| Oracle reclaims an idle VM | Pay-As-You-Go upgrade ($0 within limits) or steady activity; nightly backups |
+| Oracle reclaims an idle VM | Pay-As-You-Go upgrade (reported to help) or steady activity; nightly backups |
 | x86 laptop vs ARM server differences | Multi-arch CI builds; ARM image tested in CI |
-| Free-tier rate limits stall test runs | Ollama for simulated callers; rate-limited `grade` queue; small default suites |
+| Free-tier rate limits stall test runs | Ollama for simulated callers on laptops; rate-limited `tests` and `grade` queues; small default suites |
+| 2 OCPU / 12 GB is too small under load | No Ollama on the server; CPU priority for live processes; load test (REL-2); fallback VPS |
+| arq is in maintenance-only mode | Acceptable for the course; review before pilots |
 | VAD cuts off Bangla speakers | Tune with real recordings; measure false end-of-turn rate |
 | Reranker too slow on ARM CPU | Skip rule + timeout; measure skip rate; chat-only if voice rarely benefits |
 | Local embedding model weak in Bangla | Benchmark picks the model; fall back to a hosted embedding for documents and accept slower queries |

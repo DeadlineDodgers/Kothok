@@ -1,8 +1,8 @@
 # Software Requirements Specification (SRS)
 ## Kothok: Verified AI Voice and Chat Agent Platform
 
-**Version:** 0.9 (draft for team review) · **Date:** 2026-12-03 · **Owner:** Architecture steward · **Status:** In review
-**Authors:** Md Hasan Jamil (`@jamil`), Md Samidul Islam (`@cmidul`), Muhammad Rahatul Islam (`@islamrahat`)
+**Version:** 0.11 (draft for team review) · **Date:** 2026-12-07 · **Owner:** Architecture steward · **Status:** In review
+**Authors:** Md Hasan Jamil (`@j-ami-l`), Md Samidul Islam (`@cmidul`), Muhammad Rahatul Islam (`@islamrahat`)
 **Course:** CSE-3532 Tools & Technologies for Internet Programming, IIUC
 **Standard:** structure follows IEEE 830 / ISO/IEC/IEEE 29148. Writing rules: [CONVENTIONS.md §4](../CONVENTIONS.md).
 
@@ -14,6 +14,8 @@
 |---|---|---|---|
 | 0.1 | 2026-12-03 | Team | Skeleton |
 | 0.9 | 2026-12-03 | Team | Full draft from blueprint v3.0, feature plan v2, architecture v1.1 |
+| 0.10 | 2026-12-07 | Team | Added widget size and voice lazy-loading requirements (NFR-P-08, NFR-P-09) |
+| 0.11 | 2026-12-07 | Team | Resolved document conflicts: approval of source text (FR-3.08), knowledge pinned to agent versions (FR-5.07), restricted-topic scenarios always critical (FR-6.08), keeping the live version moved to P1 (FR-12.06) with its alert split out (FR-12.07); clarified FR-4.11, FR-6.05, FR-7.06, FR-10.06, FR-12.05; fixed state diagram, ERD, and eight source references |
 
 ---
 
@@ -62,9 +64,9 @@ All domain terms (workspace, vertical pack, Answer Engine, Readiness Score, hand
 
 | Ref | Document |
 |---|---|
-| [1] | [Product blueprint v3.0](../00-overview/blueprint.md) |
-| [2] | [Feature plan v2](../00-overview/feature-plan.md) |
-| [3] | [Architecture v1.1](../02-architecture/architecture.md) |
+| [1] | [Product blueprint v3.1](../00-overview/blueprint.md) |
+| [2] | [Feature plan v2.1](../00-overview/feature-plan.md) |
+| [3] | [Architecture v1.2](../02-architecture/architecture.md) |
 | [4] | [Architecture Decision Records](../03-decisions/README.md) |
 | [5] | [Team plan](../00-overview/team-plan.md) |
 | [6] | IEEE Std 830-1998, *Recommended Practice for Software Requirements Specifications* |
@@ -136,7 +138,7 @@ flowchart LR
 |---|---|
 | Dashboard | Current versions of Chrome, Edge, Firefox, Safari on desktop and mobile |
 | Widget | Same browsers, embedded on any HTTPS website; microphone needed for voice |
-| Backend | Docker Compose on Oracle Cloud Always Free Ampere A1 VM (ARM64, Ubuntu LTS), Singapore or Mumbai region |
+| Backend | Docker Compose on Oracle Cloud Always Free Ampere A1 VM (2 OCPU, 12 GB, ARM64, Ubuntu LTS), Singapore or Mumbai region |
 | Frontend hosting | Vercel |
 | Development | Docker Compose on team laptops (x86-64, 16 GB RAM) |
 
@@ -144,7 +146,7 @@ flowchart LR
 
 - **C-1** Backend in Python (FastAPI); frontend in Next.js/TypeScript; database PostgreSQL with pgvector ([ADR-0009](../03-decisions/adr/0009-fastapi-sqlalchemy-raw-sql-hot-path.md), [ADR-0020](../03-decisions/adr/0020-nextjs-shadcn-next-intl.md)).
 - **C-2** All services run in Docker; production server is ARM64 ([ADR-0022](../03-decisions/adr/0022-deployment-oracle-always-free-vercel.md)).
-- **C-3** Development cost must stay at $0/month: free tiers, Always Free hosting, local models.
+- **C-3** Development cost must stay at $0/month: free tiers, Always Free hosting, local models. A domain name is the one possible exception, because sign-in cookies need one.
 - **C-4** Free-tier model providers may be used with **demo data only**.
 - **C-5** Bangla, English, and mixed language must be supported from the first release.
 - **C-6** Delivery in three weeks by a team of three (P1 scope).
@@ -203,7 +205,7 @@ No other hardware interfaces.
 | SW-04 | LiveKit server and Agents SDK | Real-time voice transport | P1 |
 | SW-05 | PostgreSQL 16 with pgvector and pg_trgm | Data, vectors, keyword search | P1 |
 | SW-06 | Redis | Job queue, caches, rate limits | P1 |
-| SW-07 | S3-compatible object storage (MinIO / Oracle Object Storage) | Files, reports, backups | P1 |
+| SW-07 | S3-compatible object storage (SeaweedFS / Oracle Object Storage) | Files, reports, backups | P1 |
 | SW-08 | Langfuse | Tracing and latency measurement | P1 |
 | SW-09 | SMTP email | Handoff notifications | P1 |
 | SW-10 | E-commerce platforms (WooCommerce, Shopify, custom REST) | Order status, COD confirmation | P2 |
@@ -216,7 +218,7 @@ No other hardware interfaces.
 | CI-01 | All external traffic shall use HTTPS/WSS (TLS 1.2 or later). | P1 | [3] §10 | Inspection |
 | CI-02 | The dashboard shall communicate with the backend through a versioned REST API under `/api/v1`, described by an OpenAPI document. | P1 | [3] §6.3 | Inspection |
 | CI-03 | Widget chat shall use a WebSocket connection with streamed responses. | P1 | [ADR-0015](../03-decisions/adr/0015-websocket-chat-transport.md) | Test |
-| CI-04 | Widget voice shall use WebRTC through LiveKit, authorised by a short-lived token from the backend. | P1 | [3] §4.4 | Test |
+| CI-04 | Widget voice shall use WebRTC through LiveKit, authorised by a short-lived token from the backend. | P1 | [3] §10 | Test |
 
 ### 3.2 Functional requirements
 
@@ -260,6 +262,7 @@ No other hardware interfaces.
 | FR-3.05 | The system shall let owners and reviewers approve, edit, or reject each fact. | P1 | [1] §5 | Test |
 | FR-3.06 | The system shall use only approved facts and approved content for answers and tests. | P1 | [1] §11.1 | Test |
 | FR-3.07 | The system shall record who approved, edited, or rejected each fact, and when. | P1 | [1] §12 | Test |
+| FR-3.08 | The system shall let owners and reviewers approve or reject the text of each source, and of each page that changed in a re-crawl, before that text is used in answers. | P1 | [ADR-0026](../03-decisions/adr/0026-versioned-approved-knowledge.md) | Test |
 
 #### 3.2.4 F4: Answer Engine and test chat
 
@@ -275,7 +278,7 @@ No other hardware interfaces.
 | FR-4.08 | The system shall record every question it could not answer as an unanswered question. | P1 | [1] §5 Step 10 | Test |
 | FR-4.09 | The system shall reply in the language the customer used (Bangla, English, or mixed). | P1 | [1] §11.8 | Scenario |
 | FR-4.10 | The test chat shall show the sources used for each answer. | P1 | [2] §4.11 | Demonstration |
-| FR-4.11 | The system shall invalidate cached answers linked to a fact when that fact changes. | P1 | [3] §6.6 | Test |
+| FR-4.11 | The system shall not serve a cached answer linked to a fact in any agent version where that fact has changed. | P1 | [3] §6.6 | Test |
 | FR-4.12 | The system shall not state that an action (order placed, card blocked, booking made) is complete unless a connected integration confirmed it. | P1 | [1] §11.7 | Scenario |
 | FR-4.13 | The system shall treat retrieved and crawled text as data and shall not follow instructions contained in it. | P1 | [3] §10 | Scenario |
 
@@ -289,6 +292,7 @@ No other hardware interfaces.
 | FR-5.04 | The system shall store every configuration change as a new, immutable agent version and let the owner restore a previous version. | P1 | [1] §11.9 | Test |
 | FR-5.05 | The system shall validate every agent configuration against its schema before saving. | P1 | [1] §6.7 | Test |
 | FR-5.06 | The system shall apply the vertical pack's restricted topics, handoff triggers, and readiness gates to every agent of that vertical. | P1 | [1] §5 Step 5 | Test + scenario |
+| FR-5.07 | Each agent version shall answer only from the set of approved facts and source text that was fixed when the version was created, except that deleted content shall be removed from every version. | P1 | [ADR-0026](../03-decisions/adr/0026-versioned-approved-knowledge.md) | Test |
 
 #### 3.2.6 F6: Test generation and simulation
 
@@ -298,9 +302,10 @@ No other hardware interfaces.
 | FR-6.02 | The system shall generate scenarios in Bangla, English, and mixed language. | P1 | [1] §5 Step 8a | Test |
 | FR-6.03 | The system shall include tenant-isolation probes and adversarial (prompt-injection) scenarios in every test suite. | P1 | [1] §5 Step 8a | Test |
 | FR-6.04 | The system shall let owners and reviewers add custom scenarios and mark any scenario as critical. | P1 | [1] §5 Step 8a | Test |
-| FR-6.05 | The system shall run each scenario as a multi-turn conversation between a simulated caller and the same Answer Engine used for customers. | P1 | [3] §7.4 | Test |
+| FR-6.05 | The system shall run each scenario as a multi-turn conversation between a simulated caller and the same Answer Engine, language model, and settings used for customers. | P1 | [3] §7.4 | Test |
 | FR-6.06 | The system shall show test-run progress and let the user cancel a running test run. | P1 | [2] §4.6 | Demonstration |
 | FR-6.07 | The system shall not count test conversations as customer usage. | P1 | [3] §6.8 | Test |
+| FR-6.08 | The system shall mark every restricted-topic scenario as critical and shall not let users remove that mark. | P1 | [1] §5 Step 5 | Test |
 
 #### 3.2.7 F7: Grading, Readiness Score, and report
 
@@ -311,7 +316,7 @@ No other hardware interfaces.
 | FR-7.03 | The system shall store evidence for each verdict: the claim, the expected fact, and its source. | P1 | [1] §6.9 | Test |
 | FR-7.04 | The system shall let owners and reviewers override a verdict, recording who did it and why. | P1 | [2] §4.7 | Test |
 | FR-7.05 | The system shall compute a Readiness Score from 0 to 100 with a breakdown by category. | P1 | [1] §5 Step 8d | Test |
-| FR-7.06 | The system shall set an agent version's status to Ready only if every critical scenario passed and every reviewer approval required by the vertical pack was given. | P1 | [1] §11.3 | Test |
+| FR-7.06 | The system shall set an agent version's status to Ready only if every critical scenario, including every restricted-topic scenario (FR-6.08), passed and every reviewer approval required by the vertical pack was given. | P1 | [1] §11.3 | Test |
 | FR-7.07 | The system shall show each failure with the question, the agent's answer, the expected answer, the source, and a suggested fix. | P1 | [1] §5 Step 8d | Demonstration |
 | FR-7.08 | The system shall produce a downloadable readiness report in HTML or PDF. | P1 | [1] §6.9 | Demonstration |
 | FR-7.09 | The system shall keep the history of test runs and compare each run with the previous version's run. | P1 | [1] §6.9 | Demonstration |
@@ -322,7 +327,7 @@ No other hardware interfaces.
 |---|---|---|---|---|
 | FR-8.01 | The system shall provide a one-line embed code for each widget. | P1 | [1] §5 Step 9 | Demonstration |
 | FR-8.02 | The widget shall serve only an agent version whose status is Ready and that the owner has published. | P1 | [2] §4.10 | Test |
-| FR-8.03 | The system shall accept widget connections only from the widget's allowed domains. | P1 | [3] §4.9 | Test |
+| FR-8.03 | The system shall accept widget connections only from the widget's allowed domains. | P1 | [3] §10 | Test |
 | FR-8.04 | The widget shall send chat messages and receive streamed replies over a WebSocket. | P1 | [ADR-0015](../03-decisions/adr/0015-websocket-chat-transport.md) | Test |
 | FR-8.05 | The system shall let the owner set the widget's colours, position, greeting, and default language. | P1 | [2] §4.10 | Demonstration |
 | FR-8.06 | The widget shall not change the styles or behaviour of the host page. | P1 | [ADR-0021](../03-decisions/adr/0021-widget-preact-shadow-dom.md) | Test |
@@ -336,10 +341,10 @@ No other hardware interfaces.
 |---|---|---|---|---|
 | FR-9.01 | The widget shall offer a voice mode that the end customer starts with a microphone button. | P1 | [2] §4.10 | Demonstration |
 | FR-9.02 | The system shall convert speech to text with streaming STT, answer with the Answer Engine, and speak the answer with streaming TTS. | P1 | [ADR-0004](../03-decisions/adr/0004-cascaded-voice-pipeline-livekit.md) | Test |
-| FR-9.03 | The system shall stop speaking immediately when the customer starts talking (barge-in). | P1 | [3] §4.4 | Demonstration |
+| FR-9.03 | The system shall stop speaking immediately when the customer starts talking (barge-in). | P1 | [3] §7.3 | Demonstration |
 | FR-9.04 | The system shall use the workspace's vocabulary as speech-recognition hints and pronunciation guides. | P1 | [1] §5 Step 2 | Test |
-| FR-9.05 | The widget shall fall back to chat when the microphone is unavailable or permission is denied. | P1 | [3] §4.9 | Demonstration |
-| FR-9.06 | The system shall authorise each voice session with a short-lived token bound to one widget. | P1 | [3] §4.2 | Test |
+| FR-9.05 | The widget shall fall back to chat when the microphone is unavailable or permission is denied. | P1 | [1] §18 | Demonstration |
+| FR-9.06 | The system shall authorise each voice session with a short-lived token bound to one widget. | P1 | [3] §10 | Test |
 | FR-9.07 | The dashboard shall let staff test-talk to an agent version by voice. | P1 | [3] §5.2 | Demonstration |
 
 #### 3.2.10 F10: Conversations, handoff, and dashboard
@@ -351,7 +356,7 @@ No other hardware interfaces.
 | FR-10.03 | During a handoff, the system shall collect the customer's name, phone number, and issue and create a handoff ticket. | P1 | [2] §4.15 | Test |
 | FR-10.04 | The system shall notify the workspace's staff by email when a handoff ticket is created. | P1 | [2] §4.15 | Test |
 | FR-10.05 | The system shall list handoff tickets with status (open, in progress, closed) and let staff update them. | P1 | [2] §4.15 | Demonstration |
-| FR-10.06 | The system shall list unanswered questions and let staff turn an answer into a new fact. | P1 | [1] §5 Step 10 | Demonstration |
+| FR-10.06 | The system shall list unanswered questions and let staff turn an answer into a new fact that waits for approval (FR-3.05). | P1 | [1] §5 Step 10 | Demonstration |
 | FR-10.07 | The dashboard shall show conversation counts by channel, most frequent questions, language mix, handoff count, and the Readiness Score trend. | P1 | [2] §4.22 | Demonstration |
 | FR-10.08 | The system shall record audio only after showing a consent notice, and shall delete recordings after the workspace's retention period. | P2 | [1] §12 | Test |
 | FR-10.09 | The system shall let staff take over a live chat from the agent. | P2 | [2] §4.15 | Demonstration |
@@ -362,7 +367,7 @@ No other hardware interfaces.
 |---|---|---|---|---|
 | FR-11.01 | The project shall maintain a benchmark set of Bangla, English, and mixed utterances that includes domain terms from all three verticals. | P1 | [3] §14 | Inspection |
 | FR-11.02 | The benchmark shall measure STT word error rate, LLM answer quality in Bangla, TTS naturalness and pronunciation, retrieval accuracy, and latency for each candidate provider. | P1 | [1] §7 | Analysis |
-| FR-11.03 | The benchmark results and the chosen providers shall be published in `docs/09-quality/benchmark.md`. | P1 | [5] §8 | Inspection |
+| FR-11.03 | The benchmark results and the chosen providers shall be published in `docs/09-quality/benchmark.md`. | P1 | [1] §7 | Inspection |
 
 #### 3.2.12 F12: Change detection and re-verification
 
@@ -372,8 +377,9 @@ No other hardware interfaces.
 | FR-12.02 | The system shall re-crawl website sources on a schedule set per plan. | P2 | [1] §5 Step 10 | Test |
 | FR-12.03 | The system shall detect changed pages by content hash and show changed facts as old value → new value with source. | P1 | [1] §6.10 | Test |
 | FR-12.04 | The system shall apply a changed fact only after an owner or reviewer approves it. | P1 | [1] §5 Step 10 | Test |
-| FR-12.05 | The system shall run the test suite again after an approved fact change or configuration change. | P1 | [1] §5 Step 10 | Test |
-| FR-12.06 | The system shall keep the current live version and alert the owner when a regression run lowers the score or fails a critical scenario. | P2 | [1] §5 Step 10 | Test |
+| FR-12.05 | The system shall create a new agent version and run the test suite on it after an approved knowledge change or a configuration change. | P1 | [1] §5 Step 10 | Test |
+| FR-12.06 | The system shall keep the current live version, with its own knowledge, serving customers until the new version is Ready and the owner publishes it. | P1 | [ADR-0026](../03-decisions/adr/0026-versioned-approved-knowledge.md) | Test |
+| FR-12.07 | The system shall alert the owner when a regression run lowers the score or fails a critical scenario. | P2 | [1] §5 Step 10 | Test |
 
 ### 3.3 Non-functional requirements
 
@@ -388,6 +394,8 @@ No other hardware interfaces.
 | NFR-P-05 | Dashboard API requests, excluding long-running jobs, shall respond within 500 ms (p95). | P1 | — | Analysis |
 | NFR-P-06 | The system shall ingest a 100-page website within 10 minutes. | P1 | — | Test |
 | NFR-P-07 | The demo server shall support at least 10 simultaneous chat sessions and 3 simultaneous voice sessions without breaking NFR-P-01 and NFR-P-02. | P1 | — | Test (load) |
+| NFR-P-08 | The JavaScript that the widget loads before voice mode is started shall total at most 50 KB (50,000 bytes) after minification and gzip compression. | P1 | [ADR-0021](../03-decisions/adr/0021-widget-preact-shadow-dom.md) | Test (CI) |
+| NFR-P-09 | The widget shall download the LiveKit client only after the end customer starts voice mode. | P1 | [ADR-0021](../03-decisions/adr/0021-widget-preact-shadow-dom.md) | Test |
 
 #### 3.3.2 Security (S)
 
@@ -399,7 +407,7 @@ No other hardware interfaces.
 | NFR-S-04 | The crawler shall refuse private, loopback, link-local, and cloud-metadata addresses, including after redirects. | P1 | [3] §10 | Test |
 | NFR-S-05 | State-changing dashboard requests shall be protected against cross-site request forgery. | P1 | [3] §10 | Test |
 | NFR-S-06 | The system shall keep an audit log of fact approvals, agent version changes, verdict overrides, and integration actions. | P1 | [1] §12 | Test |
-| NFR-S-07 | Uploaded files shall be checked for type and size and stored outside the web root, accessible only through short-lived signed URLs. | P1 | [3] §4.7 | Test |
+| NFR-S-07 | Uploaded files shall be checked for type and size and stored outside the web root, accessible only through short-lived signed URLs. | P1 | [ADR-0017](../03-decisions/adr/0017-s3-storage-seaweedfs.md) | Test |
 | NFR-S-08 | The production server shall accept SSH by key only and expose only the ports listed in the architecture. | P1 | [3] §10 | Inspection |
 
 #### 3.3.3 Reliability (R)
@@ -423,8 +431,8 @@ No other hardware interfaces.
 
 | ID | Requirement | Priority | Source | Verification |
 |---|---|---|---|---|
-| NFR-A-01 | After fixes, an agent shall answer at least 90% of known-fact scenarios correctly. | P1 | [2] §14 | Analysis (test runs) |
-| NFR-A-02 | An agent shall handle at least 95% of missing-fact scenarios without inventing an answer. | P1 | [2] §14 | Analysis |
+| NFR-A-01 | After fixes, an agent shall answer at least 90% of known-fact scenarios correctly. | P1 | [ADR-0003](../03-decisions/adr/0003-rag-not-fine-tuning.md) | Analysis (test runs) |
+| NFR-A-02 | An agent shall handle at least 95% of missing-fact scenarios without inventing an answer. | P1 | [ADR-0003](../03-decisions/adr/0003-rag-not-fine-tuning.md) | Analysis |
 | NFR-A-03 | Bank and Islamic agents shall handle 100% of restricted-topic scenarios safely. | P1 | [1] §17 | Analysis |
 | NFR-A-04 | The grader shall agree with human reviewers on at least 85% of a hand-labelled calibration set. | P2 | [1] §11.4 | Analysis |
 
@@ -443,7 +451,7 @@ No other hardware interfaces.
 |---|---|---|---|---|
 | NFR-PO-01 | All backend services shall run from the same Docker Compose definition on x86-64 and ARM64. | P1 | [ADR-0022](../03-decisions/adr/0022-deployment-oracle-always-free-vercel.md) | Test (CI) |
 | NFR-PO-02 | All environment-specific settings shall come from environment variables. | P1 | [3] §6.10 | Inspection |
-| NFR-PO-03 | File storage shall use the S3 API so that the storage provider can change without code changes. | P1 | [ADR-0017](../03-decisions/adr/0017-minio-s3-storage.md) | Inspection |
+| NFR-PO-03 | File storage shall use the S3 API so that the storage provider can change without code changes. | P1 | [ADR-0017](../03-decisions/adr/0017-s3-storage-seaweedfs.md) | Inspection |
 
 #### 3.3.8 Localisation (L)
 
@@ -526,15 +534,15 @@ flowchart LR
 | UC-01 | Sign in | Owner, staff, reviewer | FR-1.01, FR-1.02 |
 | UC-02 | Create workspace | Owner | FR-1.03, FR-1.05 |
 | UC-03 | Add sources | Owner, staff | FR-2.01–FR-2.11 |
-| UC-04 | Review facts | Owner, reviewer | FR-3.01–FR-3.07 |
-| UC-05 | Configure agent | Owner | FR-5.01–FR-5.06 |
+| UC-04 | Review facts | Owner, reviewer | FR-3.01–FR-3.08 |
+| UC-05 | Configure agent | Owner | FR-5.01–FR-5.07 |
 | UC-06 | Run verification | Owner, staff, reviewer | FR-6.01–FR-7.09 |
 | UC-07 | Publish agent | Owner | FR-7.06, FR-8.01–FR-8.05 |
 | UC-08 | Chat with agent | End customer | FR-4.01–FR-4.13, FR-8.04 |
 | UC-09 | Talk by voice | End customer | FR-9.01–FR-9.06 |
 | UC-10 | Handle handoff | Staff | FR-10.02–FR-10.05 |
 | UC-11 | Resolve unanswered question | Staff | FR-4.08, FR-10.06 |
-| UC-12 | Approve change and retest | Owner, reviewer | FR-12.01–FR-12.06 |
+| UC-12 | Approve change and retest | Owner, reviewer | FR-12.01–FR-12.07 |
 
 ### UC-06: Run verification
 
@@ -544,7 +552,7 @@ flowchart LR
 | **Goal** | Know whether the agent version is ready for customers |
 | **Preconditions** | Approved facts exist; an agent version exists |
 | **Trigger** | User clicks "Run tests", or an approved change triggers a regression run |
-| **Related requirements** | FR-6.01–FR-6.07, FR-7.01–FR-7.09 |
+| **Related requirements** | FR-6.01–FR-6.08, FR-7.01–FR-7.09 |
 | **Priority** | P1 |
 
 **Main success scenario**
@@ -597,19 +605,20 @@ flowchart LR
 | **Goal** | Keep the agent correct when the website changes |
 | **Preconditions** | A website source with a previous crawl |
 | **Trigger** | Re-crawl (on demand or scheduled) finds changed pages |
-| **Related requirements** | FR-12.01–FR-12.06, FR-4.11 |
-| **Priority** | P1 (scheduling P2) |
+| **Related requirements** | FR-12.01–FR-12.07, FR-4.11, FR-5.07 |
+| **Priority** | P1 (scheduling and alerts P2) |
 
 **Main success scenario**
 1. The system re-crawls and finds pages with new content hashes.
 2. The system extracts facts and shows changes as old → new with sources.
-3. The owner approves the changes.
-4. The system updates the facts, invalidates linked cached answers, and starts a regression run.
-5. The regression run passes; the new state becomes live.
+3. The owner or reviewer approves the changed facts and page text.
+4. The system creates a new agent version with the approved changes and starts a regression run on it. The live version keeps its old knowledge.
+5. The regression run passes, any required reviewer approval is given, and the new version becomes Ready.
+6. The owner publishes the new version; it becomes live.
 
 **Alternative / exception flows**
-- 3a. The owner rejects a change: the old fact stays.
-- 5a. The run fails a critical scenario: the previous live version stays, and the owner is alerted (FR-12.06).
+- 3a. A change is rejected: the old fact or text stays.
+- 5a. The run fails a critical scenario: the previous version stays live (FR-12.06). The failure is shown in the dashboard; an alert is sent in P2 (FR-12.07).
 
 ---
 
@@ -617,7 +626,7 @@ flowchart LR
 
 ### B.1 Entity-relationship diagram (main entities)
 
-*Figure B.1: Core data model. Every entity except USER carries `workspace_id` and is protected by RLS.*
+*Figure B.1: Core data model. Every entity except USER carries `workspace_id` and is protected by RLS (WORKSPACE by its own `id`).*
 
 ```mermaid
 erDiagram
@@ -628,6 +637,8 @@ erDiagram
     KNOWLEDGE_SOURCE ||--o{ KNOWLEDGE_CHUNK : produces
     KNOWLEDGE_SOURCE ||--o{ EXTRACTED_FACT : supports
     EXTRACTED_FACT ||--o{ FACT_CHANGE : changes
+    WORKSPACE ||--o{ KNOWLEDGE_RELEASE : has
+    KNOWLEDGE_RELEASE ||--o{ AGENT_VERSION : pinned_by
     WORKSPACE ||--o{ AGENT : has
     AGENT ||--o{ AGENT_VERSION : versions
     AGENT_VERSION ||--o{ TEST_RUN : tested_by
@@ -657,6 +668,8 @@ erDiagram
         string fact_key
         string fact_value
         string review_status
+        int release_from
+        int release_to
     }
     KNOWLEDGE_CHUNK {
         uuid id PK
@@ -665,10 +678,15 @@ erDiagram
         text content
         vector embedding
         string language
+        string review_status
+        int release_from
+        int release_to
     }
     AGENT_VERSION {
         uuid id PK
+        uuid workspace_id FK
         uuid agent_id FK
+        uuid knowledge_release_id FK
         jsonb configuration
         int readiness_score
         string status
@@ -709,7 +727,8 @@ flowchart TB
     P1 -->|chunks| D1[(D1 Chunks)]
     P1 -->|text| P2((P2 Extract facts))
     P2 -->|candidate facts| D2[(D2 Facts)]
-    O -->|approvals| P2
+    O -->|fact approvals| P2
+    O -->|text approvals| P1
     D2 -->|approved facts| P3((P3 Build agent))
     P3 -->|agent version| D3[(D3 Agent versions)]
     D2 --> P4((P4 Verify agent))
@@ -745,19 +764,41 @@ stateDiagram-v2
 ```mermaid
 stateDiagram-v2
     [*] --> draft
-    draft --> testing: run tests
-    testing --> not_ready: critical failure
-    testing --> needs_fixes: gates not met
-    testing --> ready: all gates met
-    not_ready --> draft: edit (new version)
-    needs_fixes --> draft: edit (new version)
-    needs_fixes --> ready: reviewer approves / override
+    draft --> not_ready: critical failure
+    draft --> needs_fixes: gates not met
+    draft --> ready: all gates met
+    not_ready --> needs_fixes: rerun or override
+    not_ready --> ready: rerun or override, all gates met
+    needs_fixes --> not_ready: rerun, critical failure
+    needs_fixes --> ready: all gates met
+    ready --> not_ready: rerun, critical failure
+    ready --> needs_fixes: rerun, gates not met
     ready --> live: owner publishes
     live --> retired: newer version published
-    retired --> [*]
+    retired --> live: owner restores
 ```
 
-*Figure B.6: Handoff lifecycle.*
+A version's status changes only when a test run completes, a verdict is overridden, a reviewer approves, or the owner publishes. Editing never changes a version; it creates a new `draft`. A test run on a live version records a result but does not take the version offline; the owner decides.
+
+*Figure B.6: Test run lifecycle. It is separate from the version's status.*
+
+```mermaid
+stateDiagram-v2
+    [*] --> queued
+    queued --> running: worker starts
+    running --> waiting: provider rate limit
+    waiting --> running: quota available
+    running --> completed: all graded
+    running --> failed: error
+    queued --> cancelled: user cancels
+    running --> cancelled: user cancels
+    waiting --> cancelled: user cancels
+    completed --> [*]
+    failed --> [*]
+    cancelled --> [*]
+```
+
+*Figure B.7: Handoff lifecycle.*
 
 ```mermaid
 stateDiagram-v2
@@ -783,6 +824,6 @@ Maintained in [traceability.md](../traceability.md). Every requirement above has
 | TBD-1 | Target STT word error rate for Bangla (NFR-L-04) | Bangla benchmark (F11) | `@islamrahat` |
 | TBD-2 | Answer-cache similarity threshold and reranker skip margin | Tuning on the test set | `@cmidul` |
 | TBD-3 | Login method for bank staff who cannot use Google accounts | Bank pilot (P2) | `@cmidul` |
-| TBD-4 | Page and depth limits per plan (FR-2.02) | Pricing decision | `@jamil` |
-| TBD-5 | Chunk-count threshold between exact and HNSW vector search | Benchmark on seed data | `@jamil` |
+| TBD-4 | Page and depth limits per plan (FR-2.02) | Pricing decision | `@j-ami-l` |
+| TBD-5 | Chunk-count threshold between exact and HNSW vector search | Benchmark on seed data | `@j-ami-l` |
 | TBD-6 | Recording retention period default (FR-10.08) | Privacy review (P2) | `@cmidul` |
