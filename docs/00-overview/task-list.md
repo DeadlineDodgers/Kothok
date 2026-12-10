@@ -1,6 +1,6 @@
 # Task List
 
-**Version:** 1.1 · **Date:** 2026-12-07 · **Owner:** Md Hasan Jamil (A) · **Status:** Draft
+**Version:** 1.2 · **Date:** 2026-12-09 · **Owner:** Md Hasan Jamil (A) · **Status:** Draft
 
 This is the full list of tasks, in order, and the only detailed schedule. You don't need to read it all. Open the week you are in and work from top to bottom. To learn how to give out tasks, read the [team lead guide](team-lead-guide.md).
 
@@ -35,11 +35,9 @@ Goal: the project runs on all three laptops, and a fake chat reply appears on th
 | **F0-8** Seed script and generated API client | C | Light | CI-02 | F0-5, F0-6 | Contract-first development |
 | **F0-9** Answer Engine interface with stub; dev login | B | Standard | FR-1.08 | F0-5, F0-7 | Async streams |
 | **F0-10** Thin slice: page → WebSocket → stub → streamed reply | All | Deep | — | F0-8, F0-9 | How the whole system connects |
-| **F0-11** Oracle VM running a hello-world API | A | Standard | CI-01, NFR-S-08 | F0-4 | Servers, HTTPS, network latency |
 
 - Do these tasks one at a time, for example `/feature F0-5`. They have no separate simple version.
 - Build **F0-10** together on one screen. Take turns directing the agent.
-- Start the Oracle sign-up on Day 1. It can take days.
 
 **Finished when:** `make up && make seed` works on every laptop, everyone can open a demo workspace, and a fake reply appears. The automatic checks (CI) pass.
 
@@ -133,17 +131,31 @@ Goal: customers can use it, and the demo works.
 | **F9-2** Voice mode in widget and dashboard, loaded on demand | B | Standard | FR-9.01, FR-9.05, FR-9.07, NFR-P-09, HW-01 | F9-1, F8-3 | Code splitting |
 | **F7-4** Failure details, overrides, run history | C | Light | FR-7.04, FR-7.07, FR-7.09, NFR-S-06 | F7-3 | Explaining results to users |
 | **F7-5** Downloadable report | C | Light | FR-7.08, NFR-U-02 | F7-3 | Document generation |
-| **REL-1** Deploy to Oracle and Vercel; test a backup restore | A | Standard | NFR-R-03 | F0-11 | Operations |
-| **REL-2** Load test: 10 chats and 3 voice sessions | B | Standard | NFR-P-07, NFR-P-05 | REL-1 | Behaviour under load |
-| **REL-3** Demo data, bug fixes, two full rehearsals | All | Deep | UI-01, NFR-U-01, NFR-A-01, NFR-A-02, NFR-A-03 | REL-1 | Presenting and defending decisions |
+| **REL-3** Demo data, bug fixes, memory check with the server's limits, two full rehearsals on a laptop | All | Deep | UI-01, NFR-U-01, NFR-A-01, NFR-A-02, NFR-A-03, NFR-P-05 | F7-5, F9-2, F10-3, F12-2 | Presenting and defending decisions |
 
-- Stop adding features on Day 18. Use Days 19–21 for the server, bugs, and demo practice.
+- Stop adding features on Day 18. Use Days 19–21 for bugs, the memory check, and demo practice. If a feature was cut, REL-3 does not wait for it.
+- Before rehearsing, put the demo websites online as free public pages. The crawler refuses `localhost` for safety. The steps are in [architecture.md](../02-architecture/architecture.md) §11.9.
 - Rahatul does F7-3 first, because the widget only serves a version that is Ready. Then F8-3 (the widget), so Samidul has time for voice.
 - Samidul and Rahatul agree on the chat message format in F8-1. Rahatul can then build the widget against a fake reply.
 
-**Finished when:** the full demo in the [team plan](team-plan.md) works twice in a row on the server. Release `v1.0`.
+**Finished when:** the full demo in the [feature plan](feature-plan.md) §8 works twice in a row on a laptop. Release `v1.0`.
 
-## 6. Teaching sessions
+## 6. After `v1.0`: Put it online
+
+Goal: the same system runs on a Contabo VPS, and people can open it from anywhere. Nothing here blocks the first version. Start at least a week before any online demo.
+
+| Task | Owner | Level | Requirements | Do these first | What you learn |
+|---|---|---|---|---|---|
+| **REL-1** Buy one month of the VPS; deploy to Contabo and Vercel with a domain, HTTPS and a firewall | A | Standard | CI-01, NFR-S-08, NFR-PO-01 | REL-3 | Servers, HTTPS, network latency |
+| **REL-4** Nightly backups outside the server; test a restore | A | Standard | NFR-R-03 | REL-1 | Operations |
+| **REL-2** Load test: 10 chats and 3 voice sessions, including a busy evening hour | B | Standard | NFR-P-07 | REL-1 | Behaviour under load |
+
+- Before buying, do the checks in [ADR-0022](../03-decisions/adr/0022-deployment-contabo-vps-vercel.md): one-month price, fees, cancellation, UDP, and payment card.
+- If REL-2 fails because the server is slow, don't renew it. Move to another VPS with the same Docker Compose setup.
+
+**Finished when:** the full demo works on the server, a backup was restored, and the load test passed. Release `v1.1`.
+
+## 7. Teaching sessions
 
 Each person teaches what they built for 15 minutes, without the agent. Then the other two try something small.
 
@@ -156,9 +168,9 @@ Each person teaches what they built for 15 minutes, without the agent. Then the 
 | Day 12 | Latency | B | Find the slowest span in a trace |
 | Day 14 | Grading | C | Find one verdict the grader got wrong |
 | Day 18 | Bundle size | C | Import LiveKit eagerly and watch the size check fail |
-| Day 20 | Deployment | A | Restore a backup from the runbook alone |
+| After `v1.0` | Deployment | A | Restore a backup from the runbook alone |
 
-## 7. Running two agents at the same time
+## 8. Running two agents at the same time
 
 Do this only when you are comfortable with one agent. The second agent needs its own copy of the project folder, or the two will overwrite each other.
 

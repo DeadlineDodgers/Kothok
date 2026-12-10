@@ -2,7 +2,7 @@
 
 One file per decision in [adr/](adr/), using [the template](../templates/adr.md). Rules: [CONVENTIONS.md §5](../CONVENTIONS.md).
 
-All ADRs below record decisions made during planning (2026-11-29 to 2026-12-07). They are **Proposed** until the team reviews them in the first docs PR. When `@j-ami-l`, `@cmidul`, and `@islamrahat` approve, change each status to **Accepted**.
+All ADRs below record decisions made during planning (2026-11-29 to 2026-12-09). They are **Proposed** until the team reviews them in the first docs PR. When `@j-ami-l`, `@cmidul`, and `@islamrahat` approve, change each status to **Accepted**.
 
 | ADR | Decision | Status |
 |---|---|---|
@@ -27,7 +27,7 @@ All ADRs below record decisions made during planning (2026-11-29 to 2026-12-07).
 | [0019](adr/0019-langfuse-cloud-tracing.md) | Langfuse Cloud for tracing | Proposed |
 | [0020](adr/0020-nextjs-shadcn-next-intl.md) | Next.js single app; Tailwind + shadcn/ui; next-intl (bn/en) | Proposed |
 | [0021](adr/0021-widget-preact-shadow-dom.md) | Widget built with Preact and Shadow DOM | Proposed |
-| [0022](adr/0022-deployment-oracle-always-free-vercel.md) | Deployment on Oracle Cloud Always Free (ARM) + Vercel | Proposed |
+| [0022](adr/0022-deployment-contabo-vps-vercel.md) | Build on laptops first, then deploy to a Contabo VPS + Vercel | Proposed |
 | [0023](adr/0023-tooling-uv-ruff-pnpm.md) | Tooling: uv, ruff, mypy, pytest; pnpm, ESLint, Vitest, Playwright | Proposed |
 | [0024](adr/0024-docs-as-code-mermaid-ieee-srs.md) | Docs as code; Mermaid only; IEEE-style SRS | Proposed |
 | [0025](adr/0025-git-flow-main-dev-feature.md) | Git flow: main ← dev ← feature branches; squash merge | Proposed |

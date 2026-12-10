@@ -1,12 +1,14 @@
 # System Architecture: Kothok
 
-**Version:** 1.2 · **Date:** 2026-12-07 · **Owner:** Architecture steward · **Status:** In review
+**Version:** 1.3 · **Date:** 2026-12-09 · **Owner:** Architecture steward · **Status:** In review
 **Based on:** [blueprint.md](../00-overview/blueprint.md) (v3.1) and [feature-plan.md](../00-overview/feature-plan.md)
 **Scope:** Course build (3 weeks) and the MVP that follows it. Items marked *(later)* are designed for but not built in the course.
 
-**Changes in v1.2:** server resized to 2 OCPU / 12 GB without Ollama; SeaweedFS replaces MinIO; source text needs approval and knowledge is pinned to agent versions (ADR-0026); test runs use the live model; workspace lookup before the tenant is known; diagrams in Mermaid.
+**Changes in v1.3:** `v1.0` is built and shown on laptops; the server is a Contabo VPS (x86-64), set up after `v1.0` (Section 11, [ADR-0022](../03-decisions/adr/0022-deployment-contabo-vps-vercel.md)).
 
-**Changes in v1.1:** frontend stack decided; full backend design (Section 6); latency reasoning; deployment on **Oracle Cloud Always Free + Vercel** (Section 11); repository layout by domain module; Langfuse moved to its cloud free tier by default.
+**Changes in v1.2:** Ollama no longer runs on the server; SeaweedFS replaces MinIO; source text needs approval and knowledge is pinned to agent versions (ADR-0026); test runs use the live model; workspace lookup before the tenant is known; diagrams in Mermaid.
+
+**Changes in v1.1:** frontend stack decided; full backend design (Section 6); latency reasoning; deployment design (Section 11); repository layout by domain module; Langfuse moved to its cloud free tier by default.
 
 ---
 
@@ -19,10 +21,10 @@
 | Correctness | Answers only from approved, workspace-scoped content; "I don't know" + handoff otherwise |
 | Isolation | Zero cross-business data access, enforced in code **and** in the database |
 | Language | Bangla, English, Banglish, both in conversations and in the dashboard UI |
-| Cost | **$0/month** for the course: free tiers, Oracle Always Free, local models (a domain name may cost a little) |
+| Cost | **$0/month** until `v1.0`: laptops, free tiers, local models. After that, one low-cost VPS and a domain name |
 | Portability | Same Docker Compose on laptops and the server; managed services swappable by configuration |
 
-**Constraints:** a 3-person team, 3 weeks, laptops with 16 GB RAM and a 4 GB AMD GPU (CPU inference), users in Bangladesh, production server on **ARM64** (Oracle Ampere, 2 OCPU / 12 GB).
+**Constraints:** a 3-person team, 3 weeks, laptops with 16 GB RAM and a 4 GB AMD GPU (CPU inference), users in Bangladesh, no server until `v1.0`, then one x86-64 VPS (6 vCPU / 12 GB planned).
 
 ---
 
@@ -32,7 +34,7 @@
 |---|---|---|---|
 | Voice pipeline | **Cascaded:** streaming STT → LLM → streaming TTS | Best Bangla provider per layer; every answer can be grounded and verified | Speech-to-speech realtime models |
 | Voice runtime | **LiveKit** server + LiveKit Agents (Python) | WebRTC, VAD, barge-in, self-hostable | Own audio stack |
-| LLM hosting | **Hybrid:** hosted API (free tier first) for live conversations; **Ollama** on laptops for development and simulated callers; test runs use the live LLM | Fast live answers; tests match production | Local-only, hosted-only |
+| LLM hosting | **Hybrid:** hosted API (free tier first) for live conversations; **Ollama** on laptops for development, including simulated callers; test runs use the live LLM | Fast live answers; tests match production | Local-only, hosted-only |
 | Grader | **Different hosted model** from the agent, rate-limited queue | Agent doesn't grade its own homework | Same model; local judge |
 | Backend shape | **Modular monolith**, one Python package, **organised by domain module**, run as 4 process types | No network hops between parts; matches feature ownership | Microservices; layer-based folders |
 | Backend framework | **FastAPI** (async), uvloop, orjson | Same language as AI code; OpenAPI | — |
@@ -48,12 +50,12 @@
 | Crawler | **httpx + trafilatura first, Playwright fallback** (Crawl4AI) | ~10× faster for normal pages | Selenium |
 | Retrieval | **Exact cache + semantic cache + fact lookup + hybrid search, run in parallel** → reranker → LLM | Fastest correct answer wins | Sequential pipeline; vector-only |
 | Reranker | **Chat and voice**, skipped on a clear winner, hard ~120 ms timeout | Accuracy without breaking the voice budget | Chat only; never |
-| File storage | **SeaweedFS** (S3 API) on the server; backups to Oracle Object Storage | Co-located and free; S3 API keeps us portable | MinIO (archived); local disk |
+| File storage | **SeaweedFS** (S3 API) on the server; backups to S3-compatible storage outside the server | Co-located and free; S3 API keeps us portable | MinIO (archived); local disk |
 | Tracing | **Langfuse Cloud (free tier)** by default; self-host on the server optional | Self-hosted Langfuse needs ClickHouse and more, too heavy for laptops | Prometheus only; logs only |
 | Auth | **Google OAuth** (Authlib) in FastAPI → our session JWT in an httpOnly cookie; our own roles | No passwords stored; roles stay ours | Clerk/Auth0, Auth.js |
 | Frontend | **Next.js (one app)** + TypeScript, Tailwind + shadcn/ui, TanStack Query, react-hook-form + zod, next-intl (Bangla/English) | SEO public pages + dashboard in one codebase | Vite SPA; separate landing site |
 | Widget | **Preact + Shadow DOM**, LiveKit client lazy-loaded | Tiny, can't break the host site's CSS | Vanilla TS; iframe |
-| Deployment | **Vercel (frontend + widget CDN)** + **Oracle Cloud Always Free ARM VM** in Singapore or Mumbai (everything else) | $0; all latency-critical parts on one machine near Bangladesh; no cold starts; UDP allowed | Render free (sleeps, no free workers, no UDP); Vercel for backend (no WebSockets/workers) |
+| Deployment | **Vercel (frontend + widget CDN)** + **Contabo VPS** in Singapore (everything else), after `v1.0` | Low cost; all latency-critical parts on one machine near Bangladesh; no cold starts; UDP expected | Render free (sleeps, no free workers, no UDP); Vercel for backend (no WebSockets/workers) |
 
 ---
 
@@ -82,7 +84,7 @@ Our own code is only about 3–5% of the turn. Optimization priority is therefor
 
 ## 4. System Overview
 
-*Figure 1: Where each part runs.*
+*Figure 1: Where each part runs after deployment. Until `v1.0`, everything except the hosted AI services runs on a laptop.*
 
 ```mermaid
 flowchart TB
@@ -92,7 +94,7 @@ flowchart TB
         web[Next.js public site and dashboard]
         cdn[agent.js widget]
     end
-    subgraph O[Oracle VM, ARM64, Docker Compose]
+    subgraph O[Contabo VPS, Docker Compose]
         caddy[Caddy, HTTPS]
         api[api: REST, chat WebSocket, Answer Engine]
         voice[voice-agent: LiveKit Agents, Answer Engine]
@@ -102,7 +104,7 @@ flowchart TB
         data[(PostgreSQL, Redis, SeaweedFS)]
     end
     ext[Hosted LLM, grader, STT, TTS, Langfuse Cloud]
-    backup[(Oracle Object Storage, backups)]
+    backup[(S3-compatible storage outside the VPS, backups)]
 
     owner --> web
     customer --> cdn
@@ -162,9 +164,9 @@ All backend code is **one Python package** (`app`). It runs as four kinds of pro
 | `voice-agent` | Real-time | LiveKit loop + Answer Engine | Do CPU-heavy work, call the API over the network |
 | `api` | Interactive | REST, chat WebSocket, Answer Engine for chat, LiveKit tokens | Parse documents, run test suites, block the event loop |
 | `worker` | Batch | Crawl, parse, extract, embed documents, tests, grading | Serve users directly |
-| `scheduler` | Background | arq cron: re-crawl, cleanup, backups | — |
+| `scheduler` | Background | arq cron: cleanup, backups (after `v1.0`), re-crawl *(later)* | — |
 
-Each container has **CPU and memory limits** so a heavy test run cannot steal CPU from `voice-agent` on the shared VM.
+Each container has **CPU and memory limits** so a heavy test run cannot steal CPU from `voice-agent` on the shared VPS.
 
 ### 6.2 Code organisation: by domain module
 
@@ -368,7 +370,7 @@ flowchart TB
     E --> F[Report stored in SeaweedFS]
 ```
 
-A run that sets a Readiness Score uses the **live LLM and settings** for the agent. The simulated caller uses Ollama on laptops and a hosted free-tier model on the server ([ADR-0005](../03-decisions/adr/0005-hybrid-llm-hosting.md)).
+A run that sets a Readiness Score uses the **live LLM and settings** for the agent. The simulated caller uses Ollama during development, and a hosted free-tier model for the `v1.0` demo and on the server ([ADR-0005](../03-decisions/adr/0005-hybrid-llm-hosting.md)).
 
 ### 7.5 Handoff
 Trigger (request, frustration, sensitive/urgent topic, repeated "unknown") → collect name, phone, issue → `Handoff` row → email to staff → dashboard list. *(Later: live takeover; voice callback.)*
@@ -382,13 +384,13 @@ Trigger (request, frustration, sensitive/urgent topic, repeated "unknown") → c
 | VAD end-of-turn | 300 ms | Tune with real Bangla recordings |
 | STT final | 250 ms | Streaming; vocabulary as phrase hints |
 | Our backend work | 20–60 ms | Parallel; mostly overlapped with STT |
-| Rerank (when not skipped) | ≤ 120 ms | Hard timeout; on a small ARM CPU, expect frequent skips. Measure. |
+| Rerank (when not skipped) | ≤ 120 ms | Hard timeout; on a small shared CPU, expect frequent skips. Measure. |
 | LLM first token | 400 ms | Fast hosted model, prompt caching |
 | TTS first audio | 200 ms | Sentence streaming; cached fixed phrases |
-| Network | 50–80 ms | VM in Singapore/Mumbai |
+| Network | 50–80 ms | VPS in Singapore |
 | **Total** | **≈ 1.2–1.4 s** | Cache/fact hits: **≈ 0.8 s** |
 
-Optimizations in place: streaming everywhere, parallel answer path, speculative retrieval, local query embedding, exact + semantic answer cache, fact lookup, single-query hybrid search, conditional reranker, prompt caching, short voice answers, session warm-up, persistent HTTP/2 connections, cached TTS phrases, filler audio for tool calls, everything co-located on one VM. Every step is measured in Langfuse (p50/p95); changes are judged by those numbers.
+Optimizations in place: streaming everywhere, parallel answer path, speculative retrieval, local query embedding, exact + semantic answer cache, fact lookup, single-query hybrid search, conditional reranker, prompt caching, short voice answers, session warm-up, persistent HTTP/2 connections, cached TTS phrases, filler audio for tool calls, everything co-located on one VPS. Every step is measured in Langfuse (p50/p95); changes are judged by those numbers.
 
 ---
 
@@ -440,29 +442,33 @@ As in the blueprint, Section 10, plus:
 
 ---
 
-## 11. Deployment: Oracle Cloud Always Free + Vercel
+## 11. Deployment: Laptops First, Then Contabo VPS + Vercel
+
+`v1.0` is built, tested, and shown on laptops with Docker Compose. Everything in this section happens **after `v1.0`** (tasks REL-1, REL-4, and REL-2), unless it says otherwise. Decision: [ADR-0022](../03-decisions/adr/0022-deployment-contabo-vps-vercel.md).
 
 ### 11.1 Why this setup
 
-| Requirement | Oracle Always Free VM | Vercel (frontend) | Render free (rejected) |
+| Requirement | Contabo VPS | Vercel (frontend) | Render free (rejected) |
 |---|---|---|---|
 | Always-on workers and voice agent | Yes | n/a | No (sleeps after idle; workers paid) |
 | WebSockets, long sessions | Yes | n/a | Limited by sleep |
-| UDP for WebRTC | Yes | n/a | No |
-| PostgreSQL with pgvector | Yes (in Docker, on the VM) | n/a | Free DB time-limited |
-| Near Bangladesh | Singapore / Mumbai | Global CDN | Limited regions |
-| Cost | $0 | $0 (Hobby: non-commercial) | $0 but unusable for voice |
+| UDP for WebRTC | Expected; confirm before buying | n/a | No |
+| PostgreSQL with pgvector | Yes (in Docker, on the VPS) | n/a | Free DB time-limited |
+| Near Bangladesh | Singapore | Global CDN | Limited regions |
+| Cost | Low monthly price, only after `v1.0` | $0 (Hobby: non-commercial) | $0 but unusable for voice |
 
-### 11.2 Oracle VM
-- **Shape:** Ampere A1 (ARM64), Always Free allowance of **2 OCPU / 12 GB RAM** (one VM using all of it; checked 2026-12-07, it was 4 OCPU / 24 GB before June 2026), with boot/block storage within the free limit.
-- **Home region:** pick **Singapore or Mumbai at sign-up**. Always Free resources exist only in the home region, and it cannot be changed later. Measure latency from Chattogram/Dhaka to both before deciding if possible.
-- **OS:** Ubuntu LTS (ARM64) + Docker Engine + Compose plugin.
+### 11.2 The VPS
+- **Planned size:** Contabo Cloud VPS 6: **6 vCPU / 12 GB RAM**, NVMe storage, x86-64. The vCPUs are shared with other customers, so speed can vary.
+- **Region:** Singapore.
+- **OS:** Ubuntu LTS + Docker Engine + Compose plugin.
+- **Before `v1.0`:** run the full stack on a laptop with the memory limits in 11.3 and record the real use (REL-3). Use that to confirm the size.
+- **Contract:** one month first. Check the final price, fees, and cancellation notice in the order form.
 
-### 11.3 Services on the VM (production Compose)
+### 11.3 Services on the VPS (production Compose)
 
 | Service | Memory limit (approx.) | Notes |
 |---|---:|---|
-| `caddy` | 128 MB | HTTPS (Let's Encrypt) for `api.<domain>` and `livekit.<domain>` |
+| `caddy` | 128 MB | HTTPS (Let's Encrypt) for `api.<domain>`, `files.<domain>`, and `livekit.<domain>` |
 | `api` | 1.25 GB | Includes the ONNX embedding model |
 | `voice-agent` | 1.5 GB | ONNX model + VAD; highest CPU priority |
 | `worker` | 2 GB | One Chromium page at a time, parsing, batch embedding |
@@ -472,46 +478,45 @@ As in the blueprint, Section 10, plus:
 | `seaweedfs` | 512 MB | Documents, recordings, reports |
 | `livekit` | 512 MB | Self-hosted; embedded TURN for strict networks |
 
-Total ≈ 8.3 GB of 12 GB. The rest is for the operating system, file cache, and short peaks. These are starting values: measure and adjust them in F0-11 and REL-2. Ollama does not run on the server. With only 2 OCPUs, don't start large crawls or test runs during a live demo. `voice-agent` and `api` get CPU priority (Compose `cpus` / `cpu_shares`).
+Total ≈ 8.3 GB of 12 GB. The rest is for the operating system, file cache, and short peaks. These are starting values: measure them on a laptop in REL-3, then adjust them on the server in REL-2. Ollama does not run on the server. The CPU is shared, so don't start large crawls or test runs during a live demo. `voice-agent` and `api` get CPU priority (Compose `cpus` / `cpu_shares`).
 
-### 11.4 ARM64 implications
-- Laptops are x86-64, the server is ARM64, so **images are built multi-arch** (`docker buildx`, `linux/amd64,linux/arm64`) in GitHub Actions and pushed to GitHub Container Registry. The VM only pulls images.
-- Every third-party image we use publishes ARM64 builds (verify each pinned tag once when setting up): pgvector, Redis, SeaweedFS, LiveKit server, Caddy.
-- Python wheels: onnxruntime, asyncpg, and Playwright's Chromium all support Linux ARM64; caught early by the CI ARM build.
+### 11.4 Docker images
+- Laptops and the server are both x86-64, so one `linux/amd64` image works on both.
+- GitHub Actions builds the images on `main` and pushes them to GitHub Container Registry. The server only pulls images.
 
 ### 11.5 Networking
-- **Domain:** a custom domain is required for cookies to work between frontend and API:
+- **Domain:** online, the frontend and API are on different hosts, so sign-in cookies need one shared custom domain (on a laptop both use `localhost`, so none is needed):
   - `app.<domain>` → Vercel (dashboard + public site)
   - `cdn.<domain>` or Vercel path → `agent.js`
-  - `api.<domain>` → VM (Caddy → `api`)
-  - `livekit.<domain>` → VM (LiveKit, TLS via Caddy or LiveKit's own config)
-- **Oracle firewall has two layers:** open ports in the **VCN security list** *and* in the VM's own firewall (Oracle's Ubuntu images ship with restrictive iptables rules). This is a common reason "the port is open but nothing connects".
+  - `api.<domain>` → VPS (Caddy → `api`)
+  - `files.<domain>` → VPS (Caddy → SeaweedFS S3 port), only for short-lived signed URLs (NFR-S-07)
+  - `livekit.<domain>` → VPS (LiveKit, TLS via Caddy or LiveKit's own config)
+- **Firewall:** allow only the ports below. Docker can open published ports past `ufw`, so publish only the ports Caddy and LiveKit need, and check from outside with a port scan of our own server.
 - Ports: 80/443 (TCP), LiveKit signalling over 443 via Caddy, LiveKit RTC UDP range and TURN ports as configured; SSH 22 restricted.
 
 ### 11.6 Deployment flow
+This starts working in REL-1. Before that, a merge to `main` only runs the checks and builds the images.
+
 *Figure 7: Deployment.*
 
 ```mermaid
 flowchart TB
     A[PR merged to main] --> B[GitHub Actions: lint and tests]
-    B --> C[Build multi-arch images, push to ghcr.io, tag = git sha]
-    C --> D[SSH to VM: docker compose pull]
-    D --> E[docker compose up -d, then alembic upgrade head]
+    B --> C[Build images, push to ghcr.io, tag = git sha]
+    C --> D[SSH to VPS: docker compose pull]
+    D --> E[alembic upgrade head, then docker compose up -d]
     E --> F{Health checks pass?}
     F -->|no| G[Redeploy the previous tag]
     F -->|yes| H[Done]
     A --> I[Vercel deploys the frontend]
 ```
 
-Vercel also makes a preview deployment for every PR.
+Once the repository is connected to Vercel (REL-1), Vercel also makes a preview deployment for every PR.
 
 ### 11.7 Backups and resilience
-- Nightly `pg_dump` and SeaweedFS sync (scheduler job) to **Oracle Object Storage** (S3-compatible, within the free allowance) or Cloudflare R2; keep 7 daily + 4 weekly.
-- Restore tested once before the demo.
-- **Risks specific to Always Free:**
-  - *No capacity* for A1 in the home region at sign-up: retry at different times or availability domains. Fallback: the same Compose file on a student-credit VPS (DigitalOcean via the GitHub Student Developer Pack, or Azure for Students).
-  - *Idle reclamation:* Oracle may reclaim Always Free VMs with very low usage. Upgrading the account to Pay-As-You-Go (still $0 within Always Free limits, card required) is reported to avoid it, but Oracle's page does not say so. Otherwise, normal use plus nightly jobs keeps it active.
-  - *Single machine:* acceptable for the course and early pilots; the 12-factor design lets us split DB/Redis/LiveKit onto managed services later without code changes.
+- Nightly `pg_dump` and SeaweedFS sync (scheduler job) to **S3-compatible storage outside the VPS**, for example Cloudflare R2 (choose it in REL-4); keep 7 daily + 4 weekly.
+- Restore tested once before real users depend on the server (REL-4).
+- **Single machine:** acceptable for the course and early pilots; the 12-factor design lets us split DB/Redis/LiveKit onto managed services later without code changes.
 
 ### 11.8 Environments
 
@@ -519,7 +524,15 @@ Vercel also makes a preview deployment for every PR.
 |---|---|---|---|
 | Local | Laptops, Docker Compose (x86-64) | Ollama + fake providers; hosted free tier for quality checks | Langfuse Cloud (dev project) |
 | CI | GitHub Actions | Fake providers | Test reports |
-| Demo / production | Oracle VM (ARM64) + Vercel | Hosted free tiers for live, tests, and grading | Langfuse Cloud (prod project) |
+| `v1.0` demo | A laptop, Docker Compose with the production memory limits | Hosted free tiers for live, tests, and grading | Langfuse Cloud (dev project) |
+| Production (after `v1.0`) | Contabo VPS + Vercel | Hosted free tiers for live, tests, and grading | Langfuse Cloud (prod project) |
+
+### 11.9 Showing `v1.0` on a laptop
+- **Browser:** open the dashboard and the demo page on `localhost` in Chrome or Firefox. Both accept `Secure` cookies and the microphone there without HTTPS.
+- **Demo websites:** the crawler refuses `localhost` and private addresses (NFR-S-04), and we never turn that off. Publish the demo shop, bank, and Islamic pages as a free public static site (for example GitHub Pages), and crawl that. To show change detection, edit a price there and re-crawl.
+- **Widget:** open a local copy of the demo page with the embed code, and add `localhost` to the widget's allowed domains.
+- **A second device** (phone or another laptop) needs HTTPS for the microphone. Use Caddy with a local certificate that the device trusts.
+- **Models:** use the hosted free tiers for the agent, the simulated caller, and the grader, so the memory check matches the server. Ollama stays off.
 
 ---
 
@@ -537,12 +550,12 @@ kothok/
 │   └── Dockerfile          one image; command selects api / worker / scheduler / voice
 ├── benchmark/              Bangla benchmark scripts and test set
 ├── deploy/
-│   ├── docker-compose.prod.yml
+│   ├── docker-compose.prod.yml   production changes on top of the base file: memory limits, Caddy, no dev settings
 │   ├── Caddyfile
 │   └── livekit.yaml
 ├── docs/
-├── docker-compose.yml      local development (profiles: ai, voice)
-├── docker-compose.override.yml
+├── docker-compose.yml      base: all services, used on laptops and the server (profiles: ai, voice)
+├── docker-compose.override.yml   development only: hot reload, exposed ports
 ├── Makefile
 └── .env.example
 ```
@@ -555,27 +568,27 @@ One backend image runs all four process types; only the start command differs. T
 
 | Risk | Mitigation |
 |---|---|
-| Oracle A1 capacity unavailable | Retry; fallback to student-credit VPS with the same Compose |
-| Oracle reclaims an idle VM | Pay-As-You-Go upgrade (reported to help) or steady activity; nightly backups |
-| x86 laptop vs ARM server differences | Multi-arch CI builds; ARM image tested in CI |
+| Online problems (HTTPS, cookies, voice) appear late, after `v1.0` | Settings only in environment variables; test voice between two devices early; buy the VPS at least a week before any online demo |
+| Contabo does not accept our card | Ask the bank to turn on international payments; fallback to a Bangladeshi KVM VPS with the same Compose |
+| Shared VPS CPU is slow at busy hours | Pay monthly; measure CPU steal in the first days; move LiveKit or the whole server if voice suffers |
 | Free-tier rate limits stall test runs | Ollama for simulated callers on laptops; rate-limited `tests` and `grade` queues; small default suites |
-| 2 OCPU / 12 GB is too small under load | No Ollama on the server; CPU priority for live processes; load test (REL-2); fallback VPS |
+| 6 vCPU / 12 GB is too small under load | No Ollama on the server; CPU priority for live processes; load test (REL-2); fallback VPS |
 | arq is in maintenance-only mode | Acceptable for the course; review before pilots |
 | VAD cuts off Bangla speakers | Tune with real recordings; measure false end-of-turn rate |
-| Reranker too slow on ARM CPU | Skip rule + timeout; measure skip rate; chat-only if voice rarely benefits |
+| Reranker too slow on the server's shared CPU | Skip rule + timeout; measure skip rate; chat-only if voice rarely benefits |
 | Local embedding model weak in Bangla | Benchmark picks the model; fall back to a hosted embedding for documents and accept slower queries |
 | RLS misconfiguration | `FORCE ROW LEVEL SECURITY`; no-BYPASSRLS role; isolation tests in CI |
 | Provider outage or quota exhausted | Fallback provider; graceful message + handoff |
-| Single VM failure | Backups off the machine; tested restore; redeploy anywhere with Compose |
-| Vercel Hobby is non-commercial | Fine for the course; paid plan or self-host the frontend on the VM when selling |
+| Single VPS failure | Backups off the machine; tested restore; redeploy anywhere with Compose |
+| Vercel Hobby is non-commercial | Fine for the course; paid plan or self-host the frontend on the VPS when selling |
 
 ---
 
 ## 14. Open Items
 
 - [ ] Run the **Bangla benchmark**: live LLM, grader LLM, embedding model (must run as ONNX on CPU), reranker, STT, TTS.
-- [ ] Create the Oracle account with **Singapore or Mumbai** as home region; provision the A1 VM.
-- [ ] Buy or obtain a domain; set DNS for `app`, `api`, `livekit`.
+- [ ] After `v1.0`: confirm the VPS size from laptop measurements, then buy one month of the Contabo VPS in Singapore.
+- [ ] After `v1.0`: buy or obtain a domain; set DNS for `app`, `api`, `files`, `livekit`.
 - [ ] Confirm current free-tier limits and data-use terms for chosen providers.
 - [ ] Tune the answer-cache threshold, reranker skip margin, and exact-vs-HNSW chunk threshold on the test set.
 - [ ] Decide email or SSO login for bank staff *(later)*.

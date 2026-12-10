@@ -44,7 +44,7 @@ A multi-tenant platform for **e-commerce shops, banks, and Islamic knowledge sit
 | Voice | LiveKit (WebRTC) + streaming Bangla STT / TTS |
 | AI | Hosted LLMs (free tiers) + Ollama on laptops; local ONNX embeddings |
 | Observability | Langfuse |
-| Deployment | Docker Compose on Oracle Cloud Always Free (ARM) + Vercel |
+| Deployment | Docker Compose on laptops until `v1.0`, then on a Contabo VPS + Vercel |
 
 ---
 
@@ -79,4 +79,3 @@ benchmark/  Bangla benchmark
 deploy/     Production Compose, Caddy, LiveKit config
 docs/       All documentation (SRS, architecture, ADRs, designs…)
 ```
-# Kothok

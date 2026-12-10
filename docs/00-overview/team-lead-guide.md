@@ -1,6 +1,6 @@
 # Team Lead Guide
 
-**Version:** 2.2 · **Date:** 2026-12-07 · **Owner:** Md Hasan Jamil · **Status:** Draft
+**Version:** 2.3 · **Date:** 2026-12-09 · **Owner:** Md Hasan Jamil · **Status:** Draft
 
 A short guide to running the team. All the tasks are in the [task list](task-list.md).
 
@@ -181,15 +181,15 @@ Decide together, and write the change in the SRS.
 - [ ] Choose a start date and a daily meeting time.
 - [ ] Check that the GitHub usernames in `.github/CODEOWNERS` are correct.
 - [ ] Check that GitHub lets you protect branches. A private repository needs GitHub Pro, which is free for students.
-- [ ] Read the proposed decisions (ADRs) and accept or change them. Talk most about 0005, 0007, 0017, 0022 and 0026, which changed on 2026-12-07.
+- [ ] Read the proposed decisions (ADRs) and accept or change them. Talk most about 0005, 0007, 0017, 0022 and 0026, which changed most recently.
 - [ ] Do task F0-1 (Git setup) while the others watch. Then each person makes one small practice change.
 - [ ] Check that everyone can use `/feature`.
-- [ ] Create the issues for the foundation tasks, and start the Oracle sign-up.
+- [ ] Create the issues for the foundation tasks.
 
 **Day 2**
 - [ ] Finish F0-2 (Docker) early. The others need it.
 - [ ] Teach the short Git session.
-- [ ] Work through F0-3 to F0-9, and start F0-11 (the server).
+- [ ] Work through F0-3 to F0-9. Don't buy a server yet; that comes after `v1.0`.
 
 **Day 3**
 - [ ] Build F0-10 together: type a message and see a fake reply.

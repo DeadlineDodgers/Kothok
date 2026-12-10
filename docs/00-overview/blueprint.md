@@ -2,7 +2,7 @@
 ## Product Concept, Verification Engine, Vertical Packs, Technical Architecture, Prototype Plan & Roadmap
 
 **Document status:** Revised product blueprint (direct-to-business, three verticals, Bangla-first)
-**Version:** 3.1 (v2.0 archived outside the repo, in the project's `archive/` folder) · **Date:** 2026-12-07 · **Owner:** All · **Status:** In review
+**Version:** 3.1 (v2.0 archived outside the repo, in the project's `archive/` folder) · **Date:** 2026-12-09 · **Owner:** All · **Status:** In review
 **Changes in v3.1:** scope, data model, and stack aligned with the SRS, ADRs, and architecture. If they disagree with this document, they win.
 **Feature-level plan:** [feature-plan.md](feature-plan.md) · **3-week course build:** [task-list.md](task-list.md)
 **System architecture (decisions, flows, latency budget):** [architecture.md](../02-architecture/architecture.md)
@@ -105,8 +105,8 @@ Checked November 2026. Much of this is from vendor marketing and should be re-ve
 | Vertical | Typical customer | Main jobs for the agent | Risk level |
 |---|---|---|---|
 | **E-commerce** (pilot) | Online shops, F-commerce sellers with a website | Product, price, stock, delivery, returns, order status, COD confirmation | Medium |
-| **Bank** | Banks, MFS providers, microfinance institutions | Product info, charges, branches, safe routing of urgent issues | High (compliance, personal data) |
 | **Islamic knowledge site** | Q&A sites, institutions, scholars' portals | Answer from the site's own content with references | High (religious misinformation) |
+| **Bank** | Banks, MFS providers, microfinance institutions | Product info, charges, branches, safe routing of urgent issues | High (compliance, personal data) |
 
 ### User roles
 
@@ -593,7 +593,7 @@ The first list is the course build (P1 in the [SRS](../01-requirements/srs.md)).
 
 ### Must-have
 - [ ] Sign-up, login, workspaces with vertical selection and tenant isolation
-- [ ] Website URL + PDF, DOCX, TXT, CSV upload; Bangla-safe extraction
+- [ ] Website URL + PDF, DOCX, TXT, Markdown, CSV upload; Bangla-safe extraction
 - [ ] Custom vocabulary
 - [ ] Source-linked business profile; missing and conflicting flags; approval (with reviewer role)
 - [ ] Three vertical packs at knowledge level

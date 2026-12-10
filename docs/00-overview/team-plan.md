@@ -1,7 +1,7 @@
 # Team Workflow Plan: 3 Members, Feature-Wise, Full-Stack
 
-**Version:** 1.1 · **Date:** 2026-12-07 · **Owner:** Md Hasan Jamil (A) · **Status:** In review
-**Based on:** [architecture.md](../02-architecture/architecture.md) (v1.2), [feature-plan.md](feature-plan.md), [blueprint.md](blueprint.md) v3.1 · **Rules:** [CONTRIBUTING.md](../../CONTRIBUTING.md) and [AGENTS.md](../../AGENTS.md) take precedence over this plan
+**Version:** 1.2 · **Date:** 2026-12-09 · **Owner:** Md Hasan Jamil (A) · **Status:** In review
+**Based on:** [architecture.md](../02-architecture/architecture.md) (v1.3), [feature-plan.md](feature-plan.md), [blueprint.md](blueprint.md) v3.1 · **Rules:** [CONTRIBUTING.md](../../CONTRIBUTING.md) and [AGENTS.md](../../AGENTS.md) take precedence over this plan
 **Team:** Md Hasan Jamil (C243029) · Muhammad Rahatul Islam (C243007) · Md Samidul Islam (C243008)
 
 ---
@@ -124,7 +124,7 @@ The PR template is [.github/pull_request_template.md](../../.github/pull_request
 ### 4.5 GitHub repository settings
 - Branch protection on `main` and `dev`: require PR, 1 approval, passing CI, up-to-date branch, no force-push, no deletion. `main` needs 2 approvals, so all three members agree to a release. GitHub's free plan does not protect branches in a private repository: make the repository public or use GitHub Pro (free for students).
 - [CODEOWNERS](../../.github/CODEOWNERS) requests the right reviewer for each area.
-- Labels: `F1`…`F12`, `frontend`, `backend`, `worker`, `bug`, `blocked`, `needs-contract`.
+- Labels: the feature and area labels in [CONTRIBUTING.md §5](../../CONTRIBUTING.md), plus `bug`, `blocked`, `needs-contract`.
 - GitHub Projects board: **Backlog → This week → In progress → In review → Done**.
 
 ### 4.6 Issues
@@ -149,8 +149,8 @@ Makefile                     # short commands for the whole team
 
 | Profile | Services | When to use |
 |---|---|---|
-| *(default)* | frontend, api, worker, db, redis, seaweedfs | Most daily work |
-| `ai` | + ollama | Local LLM / embeddings, test runs |
+| *(default)* | frontend, api, worker, scheduler, db, redis, seaweedfs | Most daily work |
+| `ai` | + ollama | Local LLM and simulated callers (embeddings run inside our own processes) |
 | `voice` | + livekit, voice-agent | F9 voice work |
 
 Tracing goes to **Langfuse Cloud** (free tier, a separate dev project), so no tracing container runs locally.
@@ -198,8 +198,8 @@ Shared modules have a fixed interface from **Day 2**, with a stub implementation
 |---|---|---|---|
 | `answer_engine.answer(workspace_id, agent_version_id, messages, channel) -> AsyncIterator[Chunk]` | B | F6, F8, F9 | Returns a canned answer with a fake source |
 | `providers.LLM / Embedder / Reranker / STT / TTS` | C | Everyone | Fake provider returning fixed outputs (also used in unit tests) |
-| `ingestion.ingest_source(source_id)` | A | F12 | No-op that marks the source "done" |
-| `verification.run_tests(agent_version_id) -> test_run_id` | C | F12 | Creates a run with fixed results |
+| `sources.ingest_source(workspace_id, source_id)` | A | F12 | No-op that marks the source "done" |
+| `verification.run_tests(workspace_id, agent_version_id) -> test_run_id` | C | F12 | Creates a run with fixed results |
 
 Changing a shared interface needs a PR reviewed by **all three** members.
 
@@ -245,8 +245,9 @@ On every PR to `dev` and `main`:
 4. **Frontend:** eslint, `tsc --noEmit`, unit tests, `next build`. Report the dashboard's bundle size; there is no limit until a baseline is measured.
 5. **Widget:** eslint, `tsc --noEmit`, unit tests, production build. Fail if the JavaScript loaded before voice exceeds 50 KB gzipped (NFR-P-08).
 6. **API client check:** regenerate and fail on diff.
-7. **Docker build** of each image (cached). On `main`, images are built **multi-arch (amd64 + arm64)** and pushed to GitHub Container Registry, because the Oracle server is ARM64 (see [architecture.md](../02-architecture/architecture.md) §11).
+7. **Docker build** of each image (cached). On `main`, images are also pushed to GitHub Container Registry, ready for the server (see [architecture.md](../02-architecture/architecture.md) §11).
 8. *(Week 3)* **Smoke test:** Compose up, seed, run a 5-scenario text test run against the stub/fake providers.
+9. **PR title and docs:** the title follows the commit rules, and relative links in the docs work.
 
 ---
 
@@ -256,14 +257,15 @@ The [task list](task-list.md) is the only detailed schedule. This table is a sum
 
 | When | A | B | C | Finished when | Release |
 |---|---|---|---|---|---|
-| **Days 1–3** Foundation | Repo, Docker, CI, Alembic, Oracle VM | FastAPI skeleton, tenant session, RLS, dev login, Answer Engine stub | Next.js shell, API client, providers and fakes, seed data | A fake chat reply appears on all three laptops | — |
+| **Days 1–3** Foundation | Repo, Docker, CI, Alembic | FastAPI skeleton, tenant session, RLS, dev login, Answer Engine stub | Next.js shell, API client, providers and fakes, seed data | A fake chat reply appears on all three laptops | — |
 | **Days 4–7** Week 1 | F2 | F1, start F4 | F11, F5 | Sign in, create a shop, upload a PDF, see its chunks; providers chosen | `v0.1` |
 | **Days 8–14** Week 2 | F3 | Finish F4 | Connect providers, F6, start F7 | Approved facts give a correct Bangla answer with its source; a test run shows results | `v0.2` |
-| **Days 15–21** Week 3 | F10, F12 | F8 server side, F9 | Finish F7, F8 widget bundle | The full demo works twice in a row on the server | `v1.0` |
+| **Days 15–21** Week 3 | F10, F12 | F8 server side, F9 | Finish F7, F8 widget bundle | The full demo works twice in a row on a laptop | `v1.0` |
+| **After `v1.0`** Put it online | Contabo VPS, Vercel, backups | Load test | Help fix what the load test finds | The full demo works on the server | `v1.1` |
 
-New features stop on Day 18. Days 19–21 are for deployment, bugs, documentation, and rehearsal.
+New features stop on Day 18. Days 19–21 are for bugs, the memory check, documentation, and rehearsal.
 
-**Do earlier (Week 1, Member A):** create the Oracle account (home region Singapore or Mumbai), provision the ARM VM, and deploy a "hello world" API there. Free capacity can take days to obtain, so this must not wait until Week 3.
+**Deployment waits for `v1.0`.** We build and show the first version on laptops, then rent a Contabo VPS ([ADR-0022](../03-decisions/adr/0022-deployment-contabo-vps-vercel.md)). To keep that step easy, put every address and secret in environment variables, and test voice between two devices as soon as F9 works (how: [architecture.md](../02-architecture/architecture.md) §11.9).
 
 **Final milestone:** the full demo from [feature-plan.md §8](feature-plan.md).
 

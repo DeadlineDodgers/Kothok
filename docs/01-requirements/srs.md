@@ -1,7 +1,7 @@
 # Software Requirements Specification (SRS)
 ## Kothok: Verified AI Voice and Chat Agent Platform
 
-**Version:** 0.11 (draft for team review) · **Date:** 2026-12-07 · **Owner:** Architecture steward · **Status:** In review
+**Version:** 0.12 (draft for team review) · **Date:** 2026-12-09 · **Owner:** Architecture steward · **Status:** In review
 **Authors:** Md Hasan Jamil (`@j-ami-l`), Md Samidul Islam (`@cmidul`), Muhammad Rahatul Islam (`@islamrahat`)
 **Course:** CSE-3532 Tools & Technologies for Internet Programming, IIUC
 **Standard:** structure follows IEEE 830 / ISO/IEC/IEEE 29148. Writing rules: [CONVENTIONS.md §4](../CONVENTIONS.md).
@@ -16,6 +16,7 @@
 | 0.9 | 2026-12-03 | Team | Full draft from blueprint v3.0, feature plan v2, architecture v1.1 |
 | 0.10 | 2026-12-07 | Team | Added widget size and voice lazy-loading requirements (NFR-P-08, NFR-P-09) |
 | 0.11 | 2026-12-07 | Team | Resolved document conflicts: approval of source text (FR-3.08), knowledge pinned to agent versions (FR-5.07), restricted-topic scenarios always critical (FR-6.08), keeping the live version moved to P1 (FR-12.06) with its alert split out (FR-12.07); clarified FR-4.11, FR-6.05, FR-7.06, FR-10.06, FR-12.05; fixed state diagram, ERD, and eight source references |
+| 0.12 | 2026-12-09 | Team | Deployment moved to a Contabo VPS after `v1.0`: updated 2.4, C-2, C-3, C-6, AS-4, AS-6, SW-07; reworded NFR-P-07, NFR-R-03, NFR-PO-01 |
 
 ---
 
@@ -65,8 +66,8 @@ All domain terms (workspace, vertical pack, Answer Engine, Readiness Score, hand
 | Ref | Document |
 |---|---|
 | [1] | [Product blueprint v3.1](../00-overview/blueprint.md) |
-| [2] | [Feature plan v2.1](../00-overview/feature-plan.md) |
-| [3] | [Architecture v1.2](../02-architecture/architecture.md) |
+| [2] | [Feature plan v2.2](../00-overview/feature-plan.md) |
+| [3] | [Architecture v1.3](../02-architecture/architecture.md) |
 | [4] | [Architecture Decision Records](../03-decisions/README.md) |
 | [5] | [Team plan](../00-overview/team-plan.md) |
 | [6] | IEEE Std 830-1998, *Recommended Practice for Software Requirements Specifications* |
@@ -137,19 +138,20 @@ flowchart LR
 | Component | Environment |
 |---|---|
 | Dashboard | Current versions of Chrome, Edge, Firefox, Safari on desktop and mobile |
-| Widget | Same browsers, embedded on any HTTPS website; microphone needed for voice |
-| Backend | Docker Compose on Oracle Cloud Always Free Ampere A1 VM (2 OCPU, 12 GB, ARM64, Ubuntu LTS), Singapore or Mumbai region |
-| Frontend hosting | Vercel |
+| Widget | Same browsers, embedded on any HTTPS website (or a `localhost` page during development and the `v1.0` demo); microphone needed for voice |
+| Backend, until `v1.0` | Docker Compose on a team laptop |
+| Backend, after `v1.0` | Docker Compose on a Contabo VPS (6 vCPU, 12 GB planned, x86-64, Ubuntu LTS), Singapore region |
+| Frontend hosting | Team laptop until `v1.0`, then Vercel |
 | Development | Docker Compose on team laptops (x86-64, 16 GB RAM) |
 
 ### 2.5 Design and implementation constraints
 
 - **C-1** Backend in Python (FastAPI); frontend in Next.js/TypeScript; database PostgreSQL with pgvector ([ADR-0009](../03-decisions/adr/0009-fastapi-sqlalchemy-raw-sql-hot-path.md), [ADR-0020](../03-decisions/adr/0020-nextjs-shadcn-next-intl.md)).
-- **C-2** All services run in Docker; production server is ARM64 ([ADR-0022](../03-decisions/adr/0022-deployment-oracle-always-free-vercel.md)).
-- **C-3** Development cost must stay at $0/month: free tiers, Always Free hosting, local models. A domain name is the one possible exception, because sign-in cookies need one.
+- **C-2** All services run in Docker; laptops and the production server are x86-64 ([ADR-0022](../03-decisions/adr/0022-deployment-contabo-vps-vercel.md)).
+- **C-3** Cost must stay at $0/month until `v1.0`: laptops, free tiers, local models. After `v1.0`, one low-cost VPS and a domain name are allowed.
 - **C-4** Free-tier model providers may be used with **demo data only**.
 - **C-5** Bangla, English, and mixed language must be supported from the first release.
-- **C-6** Delivery in three weeks by a team of three (P1 scope).
+- **C-6** Delivery in three weeks by a team of three (P1 scope). `v1.0` runs on laptops. The P1 requirements that need an online server (CI-01, NFR-P-07, NFR-S-08, NFR-R-03, and the server part of NFR-PO-01) are verified when the system is deployed after `v1.0`.
 - **C-7** No outbound calling and no telephony in this version.
 - **C-8** Design decisions are recorded as ADRs; documentation follows [CONVENTIONS.md](../CONVENTIONS.md).
 
@@ -167,9 +169,9 @@ flowchart LR
 | AS-1 | At least one hosted LLM with acceptable Bangla quality is available on a free tier | Voice and chat quality or cost changes; see F11 |
 | AS-2 | Bangla STT and TTS are available from at least one provider with usable accuracy | Voice may be limited to chat fallback |
 | AS-3 | Google OAuth is available to all dashboard users | Bank staff may need another login method (TBD-3) |
-| AS-4 | Oracle Always Free ARM capacity can be obtained in the chosen region | Fallback to a student-credit VPS |
+| AS-4 | The team can pay for a Contabo VPS, and its shared CPU is fast enough for voice | Another KVM VPS with the same Compose file |
 | AS-5 | Business websites are publicly reachable and mostly Unicode | Manual entry or document upload needed |
-| AS-6 | LiveKit (self-hosted) works over the VM's network with UDP | LiveKit Cloud as fallback |
+| AS-6 | LiveKit (self-hosted) works over the VPS's network with UDP | LiveKit Cloud as fallback |
 
 ---
 
@@ -205,7 +207,7 @@ No other hardware interfaces.
 | SW-04 | LiveKit server and Agents SDK | Real-time voice transport | P1 |
 | SW-05 | PostgreSQL 16 with pgvector and pg_trgm | Data, vectors, keyword search | P1 |
 | SW-06 | Redis | Job queue, caches, rate limits | P1 |
-| SW-07 | S3-compatible object storage (SeaweedFS / Oracle Object Storage) | Files, reports, backups | P1 |
+| SW-07 | S3-compatible object storage (SeaweedFS; a provider outside the server for backups) | Files, reports, backups | P1 |
 | SW-08 | Langfuse | Tracing and latency measurement | P1 |
 | SW-09 | SMTP email | Handoff notifications | P1 |
 | SW-10 | E-commerce platforms (WooCommerce, Shopify, custom REST) | Order status, COD confirmation | P2 |
@@ -393,7 +395,7 @@ No other hardware interfaces.
 | NFR-P-04 | Answers served from the answer cache or fact lookup shall start within 0.8 s (p50) in voice. | P1 | [3] §8 | Analysis |
 | NFR-P-05 | Dashboard API requests, excluding long-running jobs, shall respond within 500 ms (p95). | P1 | — | Analysis |
 | NFR-P-06 | The system shall ingest a 100-page website within 10 minutes. | P1 | — | Test |
-| NFR-P-07 | The demo server shall support at least 10 simultaneous chat sessions and 3 simultaneous voice sessions without breaking NFR-P-01 and NFR-P-02. | P1 | — | Test (load) |
+| NFR-P-07 | The production server shall support at least 10 simultaneous chat sessions and 3 simultaneous voice sessions without breaking NFR-P-01 and NFR-P-02. | P1 | — | Test (load) |
 | NFR-P-08 | The JavaScript that the widget loads before voice mode is started shall total at most 50 KB (50,000 bytes) after minification and gzip compression. | P1 | [ADR-0021](../03-decisions/adr/0021-widget-preact-shadow-dom.md) | Test (CI) |
 | NFR-P-09 | The widget shall download the LiveKit client only after the end customer starts voice mode. | P1 | [ADR-0021](../03-decisions/adr/0021-widget-preact-shadow-dom.md) | Test |
 
@@ -416,7 +418,7 @@ No other hardware interfaces.
 |---|---|---|---|---|
 | NFR-R-01 | When a model provider fails or times out, the system shall use the configured fallback provider or reply with a polite message and offer a handoff. | P1 | [3] §6.9 | Test |
 | NFR-R-02 | Background jobs shall be idempotent and retried up to three times with backoff. | P1 | [3] §6.8 | Test |
-| NFR-R-03 | The database and stored files shall be backed up nightly to storage outside the server, and a restore shall be tested before the final demo. | P1 | [3] §11.7 | Demonstration |
+| NFR-R-03 | The database and stored files shall be backed up nightly to storage outside the server, and a restore shall be tested before real customers use the system. | P1 | [3] §11.7 | Demonstration |
 | NFR-R-04 | Every service shall expose a health check, and failed services shall restart automatically. | P1 | [3] §11 | Inspection |
 
 #### 3.3.4 Usability (U)
@@ -449,7 +451,7 @@ No other hardware interfaces.
 
 | ID | Requirement | Priority | Source | Verification |
 |---|---|---|---|---|
-| NFR-PO-01 | All backend services shall run from the same Docker Compose definition on x86-64 and ARM64. | P1 | [ADR-0022](../03-decisions/adr/0022-deployment-oracle-always-free-vercel.md) | Test (CI) |
+| NFR-PO-01 | All backend services shall run from the same Docker Compose definition on team laptops and on the production server. | P1 | [ADR-0022](../03-decisions/adr/0022-deployment-contabo-vps-vercel.md) | Test (CI) |
 | NFR-PO-02 | All environment-specific settings shall come from environment variables. | P1 | [3] §6.10 | Inspection |
 | NFR-PO-03 | File storage shall use the S3 API so that the storage provider can change without code changes. | P1 | [ADR-0017](../03-decisions/adr/0017-s3-storage-seaweedfs.md) | Inspection |
 

@@ -133,7 +133,7 @@ docs(adr): record the email login decision
 test(sources): cover legacy Bangla font detection
 perf(answer-engine): merge vector and trigram search into one query
 build(docker): add healthcheck for seaweedfs
-ci: build multi-arch images on main
+ci: build docker images on main
 chore(deps): bump fastapi
 ```
 
@@ -154,7 +154,7 @@ chore(deps): bump fastapi
 ## 5. Issues and the board
 
 - **One issue = one PR-sized task**, created from a template (`.github/ISSUE_TEMPLATE/`).
-- Every issue has: a feature label (`F1`…`F12`), an area label (`backend`, `frontend`, `widget`, `worker`, `voice`, `docs`, `infra`), one assignee, and acceptance criteria.
+- Every issue has: a feature label (`F0`…`F12` or `REL`), an area label (`backend`, `frontend`, `widget`, `worker`, `voice`, `docs`, `infra`), one assignee, and acceptance criteria.
 - Board columns: **Backlog → This week → In progress → In review → Done**.
 - Blocked? Add the `blocked` label and say so at stand-up the same day.
 
@@ -214,9 +214,9 @@ Templates: [docs/templates/](docs/templates/).
 ## 8. Releases (every Friday)
 
 1. Integration check passes on `dev` (`make reset-db`, full flow).
-2. Open PR `dev → main` titled `chore: release v0.X`, listing the features and known issues.
+2. Open PR `dev → main` titled `chore: release vX.Y`, listing the features and known issues.
 3. All three members agree after the demo: the author opens the PR and the other two approve it.
-4. Merge, tag `v0.X`, deployment runs from `main`.
+4. Merge and tag `vX.Y`. After the server is set up (REL-1), deployment also runs from `main`.
 
 ---
 

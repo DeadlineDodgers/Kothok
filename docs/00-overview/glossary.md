@@ -1,6 +1,6 @@
 # Glossary
 
-**Version:** 1.1 · **Date:** 2026-12-07 · **Owner:** All · **Status:** Accepted
+**Version:** 1.2 · **Date:** 2026-12-09 · **Owner:** All · **Status:** Accepted
 
 Use these terms exactly, in docs, code, and UI. Add new terms here in the same PR that introduces them.
 
@@ -22,7 +22,7 @@ Use these terms exactly, in docs, code, and UI. Add new terms here in the same P
 | **Vocabulary** | Business-specific terms (product names, banking or Arabic terms) with spellings and pronunciation, used by STT, TTS, and search. | `vocabulary_term` |
 | **Agent** | A business's AI assistant; its behaviour is defined by an agent version. | `agent` |
 | **Agent version** | An immutable agent configuration plus the knowledge release it uses, with its own test results. | `agent_version` |
-| **Answer Engine** | The shared module that answers a question: cache → fact lookup → hybrid retrieval → rerank → LLM. Used by chat, voice, and tests. | `modules/answer_engine` |
+| **Answer Engine** | The shared module that answers a question: cache, fact lookup, and hybrid retrieval run in parallel, then rerank and LLM if needed. Used by chat, voice, and tests. | `modules/answer_engine` |
 | **Answer cache** | Pre-verified question/answer pairs returned without calling the LLM. | `answer_cache` |
 | **Hybrid retrieval** | Vector search + trigram keyword search merged with RRF. | `retrieval.sql` |
 | **RRF** | Reciprocal Rank Fusion: merges two ranked lists into one. | — |

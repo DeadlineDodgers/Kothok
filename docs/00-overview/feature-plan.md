@@ -3,7 +3,7 @@
 **Course:** [CSE-3532] Tools & Technologies for Internet Programming
 **Team:** Md Hasan Jamil (C243029) · Muhammad Rahatul Islam (C243007) · Md Samidul Islam (C243008)
 **Instructor:** Timam Bin Saif Tahmid, Lecturer, Dept of CSE, IIUC
-**Version:** 2.1 · **Date:** 2026-12-07 · **Owner:** All · **Status:** In review
+**Version:** 2.2 · **Date:** 2026-12-09 · **Owner:** All · **Status:** In review
 **Replaces:** the v1.0 feature plan (29 November 2026)
 
 ---
@@ -57,7 +57,7 @@ We do not compete on voice technology. We sell **trust**: correct answers with s
 ## 3. How It Works (User Flow)
 
 1. Business owner signs up → chooses vertical (e-commerce / bank / Islamic)
-2. Adds sources: website URL, documents (PDF, DOCX), manual facts, custom vocabulary
+2. Adds sources: website URL, documents, manual facts, custom vocabulary
 3. Platform builds a separate context environment (tenant) for this business: crawl → extract → facts with sources → knowledge base
 4. Owner (and Reviewer, where required) approves facts and source text
 5. Platform builds the agent from the vertical pack (rules, tone, handoff, integrations)
@@ -84,7 +84,7 @@ Priority: **P1** = course project build · **P2** = MVP for real pilots · **P3*
 
 #### 4.2 Sources and Ingestion (P1)
 - Add a website URL (same domain only, page limit, respects robots.txt).
-- Upload documents: PDF, DOCX, TXT. Bangla text in documents must extract correctly (Unicode and font checks).
+- Upload documents: PDF, DOCX, TXT, Markdown, CSV. Bangla text in documents must extract correctly (Unicode and font checks).
 - Manual facts in a form.
 - **Custom vocabulary:** product names, banking terms, Arabic/Islamic terms, with spelling and pronunciation.
 - Source status: pending, processing, done, failed.
@@ -338,6 +338,6 @@ Usage fees: voice minutes, chat messages, and extra test runs above the plan.
 - [ ] Providers after the Bangla benchmark (STT, TTS, LLM, embeddings).
 - [ ] Demo businesses / data for each vertical.
 - [x] Background job library: arq ([ADR-0014](../03-decisions/adr/0014-arq-background-jobs.md), proposed).
-- [x] Deployment: Oracle + Vercel ([ADR-0022](../03-decisions/adr/0022-deployment-oracle-always-free-vercel.md), proposed).
+- [x] Deployment: laptops until `v1.0`, then Contabo VPS + Vercel ([ADR-0022](../03-decisions/adr/0022-deployment-contabo-vps-vercel.md), proposed).
 - [x] Team roles: [team-plan.md §2](team-plan.md).
 - [x] Update the blueprint to match v2 (done: [blueprint.md](blueprint.md)).

@@ -8,7 +8,7 @@
 Latency must be measured per step, and test failures traced to retrieved chunks and prompts. Self-hosted Langfuse was chosen first, but its current version needs ClickHouse and several other services, which is too heavy for 16 GB laptops.
 
 ## Decision
-Use **Langfuse Cloud (free tier)** with separate projects for development and production. Self-hosting on the Oracle VM remains an option, and becomes required before real bank conversations are traced.
+Use **Langfuse Cloud (free tier)** with separate projects for development and production. Self-hosting on the production server remains an option, and becomes required before real bank conversations are traced.
 
 ## Alternatives considered
 | Option | Pros | Cons |

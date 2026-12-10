@@ -1,12 +1,12 @@
 # Traceability Matrix
 
-**Version:** 0.11 · **Date:** 2026-12-07 · **Owner:** Architecture steward · **Status:** Draft
+**Version:** 0.12 · **Date:** 2026-12-09 · **Owner:** Architecture steward · **Status:** Draft
 
 Every requirement in the [SRS](01-requirements/srs.md) traces to a feature, a design, code, and a test. A row is complete only when every column is filled. Update the row in the same PR that implements or tests the requirement.
 
 Status values: `Planned` → `Designed` → `In progress` → `Implemented` → `Verified`.
 
-**164 requirements** (generated from SRS v0.9, updated by hand to v0.11; keep in sync by hand).
+**164 requirements** (generated from SRS v0.9, updated by hand to v0.12; keep in sync by hand).
 
 | Requirement | Summary | Priority | Feature | Design | Issues / PRs | Code | Tests | Status |
 |---|---|---|---|---|---|---|---|---|
@@ -125,7 +125,7 @@ Status values: `Planned` → `Designed` → `In progress` → `Implemented` → 
 | NFR-P-04 | Answers served from the answer cache or fact lookup shall start wit… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-P-05 | Dashboard API requests, excluding long-running jobs, shall respond… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-P-06 | The system shall ingest a 100-page website within 10 minutes. | P1 | Cross-cutting | architecture.md | | | | Planned |
-| NFR-P-07 | The demo server shall support at least 10 simultaneous chat session… | P1 | Cross-cutting | architecture.md | | | | Planned |
+| NFR-P-07 | The production server shall support at least 10 simultaneous chat s… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-P-08 | The JavaScript that the widget loads before voice mode is started s… | P1 | F8 | `04-design/F08-chat-widget.md` | | | | Planned |
 | NFR-P-09 | The widget shall download the LiveKit client only after the end cus… | P1 | F8, F9 | `04-design/F08-chat-widget.md` | | | | Planned |
 | NFR-S-01 | The system shall prevent any workspace from reading or changing ano… | P1 | Cross-cutting | architecture.md | | | | Planned |

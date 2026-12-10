@@ -8,7 +8,7 @@
 Dashboard users need simple, secure sign-in. Storing passwords adds risk. Roles must stay under our control.
 
 ## Decision
-FastAPI handles **Google OAuth** (Authlib). After sign-in, the backend issues **its own session JWT** in an `httpOnly`, `Secure`, `SameSite=Lax` cookie on the shared parent domain. Roles and workspace membership live in our database.
+FastAPI handles **Google OAuth** (Authlib). After sign-in, the backend issues **its own session JWT** in an `httpOnly`, `Secure`, `SameSite=Lax` cookie. Online, the cookie is set on the shared parent domain; on a laptop, the dashboard and API both use `localhost`. Roles and workspace membership live in our database.
 
 ## Alternatives considered
 | Option | Pros | Cons |
@@ -20,7 +20,7 @@ FastAPI handles **Google OAuth** (Authlib). After sign-in, the backend issues **
 
 ## Consequences
 - **Positive:** simple and secure for the course.
-- **Negative:** bank staff may not use Google accounts (TBD-3); a custom domain is required for cookies.
+- **Negative:** bank staff may not use Google accounts (TBD-3); a custom domain is required for cookies once the system is online (ADR-0022).
 
 ## Verification
 Auth tests: sign-in, sign-out, expired session, CSRF (NFR-S-05).

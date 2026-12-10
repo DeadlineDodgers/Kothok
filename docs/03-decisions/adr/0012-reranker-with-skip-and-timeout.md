@@ -5,7 +5,7 @@
 **Related:** SRS FR-4.05, NFR-P-01
 
 ## Context
-A reranker improves which chunks reach the LLM but costs ~50–300 ms, especially on a small ARM CPU. The team chose to use it in voice as well as chat.
+A reranker improves which chunks reach the LLM but costs ~50–300 ms, especially on a small shared CPU. The team chose to use it in voice as well as chat.
 
 ## Decision
 Rerank the top 10 retrieved chunks in **both chat and voice**, but **skip** when the top result is clearly ahead, and stop at a **hard timeout** (default 120 ms), falling back to the RRF order. Cache and fact-lookup answers never reach the reranker.
