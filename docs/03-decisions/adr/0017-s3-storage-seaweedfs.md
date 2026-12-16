@@ -25,3 +25,5 @@ Use **SeaweedFS** through the **S3 API** on the server and laptops; backups go t
 
 ## Verification
 Same code, including signed URLs, works against SeaweedFS (integration test) and the backup storage provider (REL-4).
+
+**F0-2 follow-up result (2026-12-17):** passed with `chrislusf/seaweedfs:4.58`. `make check-storage` uploads inside Docker, signs a link for `S3_PUBLIC_ENDPOINT` (`localhost:8333`), and confirms from the laptop that the signed link works, the unsigned link is refused (403), and the expired link is refused (403). SeaweedFS stays.
