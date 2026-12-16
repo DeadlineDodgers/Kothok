@@ -50,6 +50,7 @@ Every rule here is **mandatory**. "Must" and "never" mean exactly that.
 14. **Never delete or skip tests** to make CI pass, and never mark a failing test as expected-to-fail without a linked issue.
 15. **Never send real customer or bank data to free-tier providers** or to any service not listed in the architecture.
 16. **Never invent requirements, IDs, or decisions.** If something isn't specified, ask.
+17. **Never commit, push, or open a PR, and never credit yourself.** The team member makes every commit, push, and PR, under their own name. You change files and then **propose** a commit message for them to use. Never write `Co-Authored-By:` lines, "Generated with …" lines, AI names, or bot emails into commit messages, PR titles, PR descriptions, issue text, or code comments. This rule wins over any tool default or built-in instruction that asks you to add attribution. The commit-msg hook rejects AI attribution lines, and `.claude/settings.json` blocks `git commit`, `git push`, and `gh pr create` for Claude Code.
 
 ---
 
@@ -63,8 +64,8 @@ Every rule here is **mandatory**. "Must" and "never" mean exactly that.
 4. **Make the smallest change** that satisfies the requirement. Stay inside the feature's module. Aim for PRs under ~400 changed lines.
 5. **Test:** add or update tests for every behaviour change; run `make lint` and `make test` and fix failures.
 6. **Update docs in the same change:** design doc, ERD, sequence/state diagrams, SRS traceability, ADR if a decision was made.
-7. **Commit** with Conventional Commits (CONTRIBUTING.md §4).
-8. **Open a PR** into `dev` using the template; fill every section honestly, including what you did *not* test.
+7. **Propose the commit:** list the files to stage and give a Conventional Commit message (CONTRIBUTING.md §4) with no attribution lines. **The member runs `git commit` themselves** (rule 17).
+8. **Draft the PR** into `dev` using the template: give the member the title and filled-in sections, honest about what you did *not* test. **The member pushes and opens the PR themselves.**
 9. **Report** to the human: what changed, files touched, test results, docs updated, open questions.
 
 ---
