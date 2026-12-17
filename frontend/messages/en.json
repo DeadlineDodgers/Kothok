@@ -42,6 +42,19 @@
       "factsBody": "Source-linked facts with owner and domain reviewer approval gates.",
       "verificationTitle": "Automated Verification",
       "verificationBody": "Simulated callers in Bangla, English, and Banglish with a Readiness Score."
+    },
+    "thinSlice": {
+      "title": "Test Chat (Thin Slice)",
+      "subtitle": "Send a message over WebSocket to stream a stub reply.",
+      "placeholder": "Ask a question in Bangla or English...",
+      "send": "Send",
+      "sending": "Streaming...",
+      "you": "You",
+      "agent": "Agent",
+      "statusConnecting": "Connecting...",
+      "statusConnected": "Connected",
+      "statusDisconnected": "Disconnected — could not reach API",
+      "emptyHint": "Type a question below to test the live WebSocket stream."
     }
   }
 }

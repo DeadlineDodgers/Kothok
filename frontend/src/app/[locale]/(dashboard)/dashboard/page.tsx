@@ -1,4 +1,5 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { ThinSliceChat } from "@/components/ThinSliceChat";
 
 type Props = {
   params: Promise<{ locale: string }>;
@@ -49,6 +50,8 @@ export default async function DashboardPage({ params }: Props) {
           </section>
         ))}
       </div>
+
+      <ThinSliceChat />
     </div>
   );
 }
