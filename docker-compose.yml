@@ -67,7 +67,6 @@ services:
       seaweedfs:
         condition: service_healthy
 
-<<<<<<< Updated upstream
   # Used by `make migrate`, `make lint`, `make test`
   backend:
     build:
@@ -103,7 +102,7 @@ services:
       timeout: 3s
       retries: 10
       start_period: 10s
-=======
+
   frontend:
     build:
       context: ./frontend
@@ -118,7 +117,6 @@ services:
       timeout: 3s
       retries: 10
       start_period: 15s
->>>>>>> Stashed changes
 
 volumes:
   db-data:
