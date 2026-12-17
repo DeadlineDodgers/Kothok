@@ -1,7 +1,7 @@
 # Run `make help` to list the commands.
 
 .DEFAULT_GOAL := help
-.PHONY: help up down down-volumes ps logs check-storage migrate lint test
+.PHONY: help up down down-volumes ps logs check-storage migrate seed api-client lint test
 
 COMPOSE := docker compose
 
@@ -35,6 +35,14 @@ check-storage: .env ## Check that signed file links work and expire (ADR-0017)
 
 migrate: .env ## Apply pending Alembic database migrations in Docker
 	$(COMPOSE) run --rm backend uv run alembic upgrade head
+
+seed: .env ## Load demo workspaces (shop, bank, Islamic site) in Docker
+	$(COMPOSE) run --rm backend uv run python -m scripts.seed
+
+api-client: .env ## Regenerate the frontend API client from FastAPI OpenAPI
+	$(COMPOSE) run --rm --no-deps backend uv run python -c "import json; from app.main import app; print(json.dumps(app.openapi()))" > frontend/openapi.json
+	$(COMPOSE) run --rm --no-deps frontend pnpm generate:api
+	rm -f frontend/openapi.json
 
 lint: .env ## Run linters and type checks in Docker
 	$(COMPOSE) run --rm --no-deps backend sh -c "uv run ruff check . && uv run ruff format --check . && uv run mypy app alembic tests"
