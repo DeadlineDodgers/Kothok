@@ -130,7 +130,7 @@ Status values: `Planned` → `Designed` → `In progress` → `Implemented` → 
 | NFR-P-09 | The widget shall download the LiveKit client only after the end cus… | P1 | F8, F9 | `04-design/F08-chat-widget.md` | | | | Planned |
 | NFR-S-01 | The system shall prevent any workspace from reading or changing ano… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-S-02 | The system shall not store user passwords. | P1 | Cross-cutting | architecture.md | | | | Planned |
-| NFR-S-03 | Secrets shall be read only from environment variables and shall nev… | P1 | Cross-cutting | architecture.md | | | | Planned |
+| NFR-S-03 | Secrets shall be read only from environment variables and shall nev… | P1 | F0 (F0-4) | architecture.md | #5 | `backend/app/core/config.py` | `backend/tests/test_health.py` | In progress |
 | NFR-S-04 | The crawler shall refuse private, loopback, link-local, and cloud-m… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-S-05 | State-changing dashboard requests shall be protected against cross-… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-S-06 | The system shall keep an audit log of fact approvals, agent version… | P1 | Cross-cutting | architecture.md | | | | Planned |
@@ -147,12 +147,12 @@ Status values: `Planned` → `Designed` → `In progress` → `Implemented` → 
 | NFR-A-02 | An agent shall handle at least 95% of missing-fact scenarios withou… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-A-03 | Bank and Islamic agents shall handle 100% of restricted-topic scena… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-A-04 | The grader shall agree with human reviewers on at least 85% of a ha… | P2 | Cross-cutting | architecture.md | | | | Planned |
-| NFR-M-01 | Backend code shall be organised by domain module with routers, serv… | P1 | Cross-cutting | architecture.md | | | | Planned |
+| NFR-M-01 | Backend code shall be organised by domain module with routers, serv… | P1 | F0 (F0-4) | architecture.md | #5 | `backend/app/main.py`, `backend/app/core/` | `backend/tests/test_health.py` | In progress |
 | NFR-M-02 | Linting, type checks, and tests shall pass in CI before any merge t… | P1 | F0 (F0-3) | architecture.md §2, §11.8 | #4 | .github/workflows/backend-ci.yml; Makefile (lint, test) | `make lint && make test`; GitHub Actions on PRs | Implemented |
 | NFR-M-03 | Backend service functions shall have at least 70% line coverage by… | P1 | F0 (F0-3) | architecture.md §2 | #4 | backend/pyproject.toml (pytest-cov); .github/workflows/backend-ci.yml | `pytest --cov` in CI (70% threshold on `app/` once F0-4 lands) | In progress |
 | NFR-M-04 | Documentation affected by a change shall be updated in the same pul… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-PO-01 | All backend services shall run from the same Docker Compose definit… | P1 | F0 (F0-2) | architecture.md §12 | #3 | docker-compose.yml, docker-compose.override.yml | CI check planned in F0-3 | In progress |
-| NFR-PO-02 | All environment-specific settings shall come from environment varia… | P1 | Cross-cutting | architecture.md | | | | Planned |
+| NFR-PO-02 | All environment-specific settings shall come from environment varia… | P1 | F0 (F0-4) | architecture.md | #5 | `backend/app/core/config.py`, `docker-compose.yml` | `backend/tests/test_health.py` | In progress |
 | NFR-PO-03 | File storage shall use the S3 API so that the storage provider can… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-L-01 | The system shall understand customer input in Bangla script, Englis… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-L-02 | The system shall store and display Bangla text as Unicode without c… | P1 | Cross-cutting | architecture.md | | | | Planned |

@@ -67,7 +67,7 @@ services:
       seaweedfs:
         condition: service_healthy
 
-  # Used by `make migrate`, `make lint`, `make test` (F0-4 adds the live `api` service)
+  # Used by `make migrate`, `make lint`, `make test`
   backend:
     build:
       context: ./backend
@@ -78,6 +78,30 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+  api:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    environment:
+      APP_ENV: ${APP_ENV:-local}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+      API_URL: ${API_URL:-http://localhost:8000}
+      COOKIE_DOMAIN: ${COOKIE_DOMAIN:-}
+      SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in .env}
+      DEV_LOGIN_ENABLED: ${DEV_LOGIN_ENABLED:-false}
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
 
 volumes:
   db-data:
