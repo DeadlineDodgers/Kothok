@@ -1,0 +1,31 @@
+"""FastAPI application factory and health endpoint."""
+
+from fastapi import FastAPI
+
+from app.core.config import Settings, get_settings
+from app.core.errors import register_exception_handlers
+from app.core.logging import RequestIDMiddleware, configure_logging
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    """Create and configure the FastAPI application."""
+    cfg = settings or get_settings()
+    configure_logging(log_level=cfg.log_level, app_env=cfg.app_env)
+
+    application = FastAPI(
+        title="Kothok API",
+        version="0.1.0",
+        docs_url="/docs" if cfg.app_env != "production" else None,
+        redoc_url=None,
+    )
+    application.add_middleware(RequestIDMiddleware)
+    register_exception_handlers(application)
+
+    @application.get("/health", tags=["system"])
+    async def health() -> dict[str, str]:
+        return {"status": "ok", "env": cfg.app_env}
+
+    return application
+
+
+app = create_app()
