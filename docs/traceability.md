@@ -27,7 +27,7 @@ Status values: `Planned` → `Designed` → `In progress` → `Implemented` → 
 | FR-1.05 | The system shall let an owner invite members by email and assign or… | P1 | F1 | `04-design/F01-auth-workspaces.md` | | | | Planned |
 | FR-1.06 | The system shall check the user's role in the workspace on every AP… | P1 | F1 | `04-design/F01-auth-workspaces.md` | | | | Planned |
 | FR-1.07 | The system shall let a user who belongs to several workspaces switc… | P1 | F1 | `04-design/F01-auth-workspaces.md` | | | | Planned |
-| FR-1.08 | The system shall provide a development-only sign-in stub that is di… | P1 | F1 | `04-design/F01-auth-workspaces.md` | | | | Planned |
+| FR-1.08 | The system shall provide a development-only sign-in stub that is di… | P1 | F0 (F0-9), F1 | `04-design/F01-auth-workspaces.md` | #10 | `backend/app/modules/auth/router.py`, `service.py` | `backend/tests/test_dev_auth.py` | In progress |
 | FR-2.01 | The system shall let owners and staff add a website URL as a source. | P1 | F2 | `04-design/F02-sources-ingestion.md` | | | | Planned |
 | FR-2.02 | The system shall crawl only pages on the same domain as the source… | P1 | F2 | `04-design/F02-sources-ingestion.md` | | | | Planned |
 | FR-2.03 | The system shall fetch pages with a plain HTTP client first and ren… | P1 | F2 | `04-design/F02-sources-ingestion.md` | | | | Planned |
