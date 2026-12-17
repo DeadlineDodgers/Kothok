@@ -148,8 +148,8 @@ Status values: `Planned` → `Designed` → `In progress` → `Implemented` → 
 | NFR-A-03 | Bank and Islamic agents shall handle 100% of restricted-topic scena… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-A-04 | The grader shall agree with human reviewers on at least 85% of a ha… | P2 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-M-01 | Backend code shall be organised by domain module with routers, serv… | P1 | Cross-cutting | architecture.md | | | | Planned |
-| NFR-M-02 | Linting, type checks, and tests shall pass in CI before any merge t… | P1 | Cross-cutting | architecture.md | | | | Planned |
-| NFR-M-03 | Backend service functions shall have at least 70% line coverage by… | P1 | Cross-cutting | architecture.md | | | | Planned |
+| NFR-M-02 | Linting, type checks, and tests shall pass in CI before any merge t… | P1 | F0 (F0-3) | architecture.md §2, §11.8 | #4 | .github/workflows/backend-ci.yml; Makefile (lint, test) | `make lint && make test`; GitHub Actions on PRs | Implemented |
+| NFR-M-03 | Backend service functions shall have at least 70% line coverage by… | P1 | F0 (F0-3) | architecture.md §2 | #4 | backend/pyproject.toml (pytest-cov); .github/workflows/backend-ci.yml | `pytest --cov` in CI (70% threshold on `app/` once F0-4 lands) | In progress |
 | NFR-M-04 | Documentation affected by a change shall be updated in the same pul… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-PO-01 | All backend services shall run from the same Docker Compose definit… | P1 | F0 (F0-2) | architecture.md §12 | #3 | docker-compose.yml, docker-compose.override.yml | CI check planned in F0-3 | In progress |
 | NFR-PO-02 | All environment-specific settings shall come from environment varia… | P1 | Cross-cutting | architecture.md | | | | Planned |
