@@ -17,7 +17,7 @@ Status values: `Planned` → `Designed` → `In progress` → `Implemented` → 
 | UI-05 | Long-running operations (crawling, extraction, test runs) shall sho… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | HW-01 | Voice mode shall use the end customer's device microphone and speak… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | CI-01 | All external traffic shall use HTTPS/WSS (TLS 1.2 or later). | P1 | Cross-cutting | architecture.md | | | | Planned |
-| CI-02 | The dashboard shall communicate with the backend through a versione… | P1 | Cross-cutting | architecture.md | | | | Planned |
+| CI-02 | The dashboard shall communicate with the backend through a versione… | P1 | F0 (F0-8) | architecture.md §5.2, §6.3 | #9 | frontend/src/api/schema.d.ts, frontend/src/api/client.ts, Makefile (`api-client`) | frontend/src/api/client.test.ts | Implemented |
 | CI-03 | Widget chat shall use a WebSocket connection with streamed responses. | P1 | Cross-cutting | architecture.md | | | | Planned |
 | CI-04 | Widget voice shall use WebRTC through LiveKit, authorised by a shor… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | FR-1.01 | The system shall let dashboard users sign in with a Google account. | P1 | F1 | `04-design/F01-auth-workspaces.md` | | | | Planned |
