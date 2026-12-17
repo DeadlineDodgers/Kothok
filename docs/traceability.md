@@ -134,12 +134,12 @@ Status values: `Planned` → `Designed` → `In progress` → `Implemented` → 
 | NFR-S-04 | The crawler shall refuse private, loopback, link-local, and cloud-m… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-S-05 | State-changing dashboard requests shall be protected against cross-… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-S-06 | The system shall keep an audit log of fact approvals, agent version… | P1 | Cross-cutting | architecture.md | | | | Planned |
-| NFR-S-07 | Uploaded files shall be checked for type and size and stored outsid… | P1 | Cross-cutting | architecture.md | | | | Planned |
+| NFR-S-07 | Uploaded files shall be checked for type and size and stored outsid… | P1 | Cross-cutting | ADR-0017 | #3 (signed URLs) | scripts/check-storage.sh | `make check-storage` (signed URLs only; type and size checks in F2-3) | In progress |
 | NFR-S-08 | The production server shall accept SSH by key only and expose only… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-R-01 | When a model provider fails or times out, the system shall use the… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-R-02 | Background jobs shall be idempotent and retried up to three times w… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-R-03 | The database and stored files shall be backed up nightly to storage… | P1 | Cross-cutting | architecture.md | | | | Planned |
-| NFR-R-04 | Every service shall expose a health check, and failed services shal… | P1 | Cross-cutting | architecture.md | | | | Planned |
+| NFR-R-04 | Every service shall expose a health check, and failed services shal… | P1 | F0 (F0-2) | architecture.md §11.3 | #3 | docker-compose.yml (healthcheck, restart) | Manual: redis crash → restarted and healthy (F00-2 walkthrough) | In progress |
 | NFR-U-01 | A non-technical owner shall be able to go from sign-up to a tested… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-U-02 | The readiness report shall be understandable without technical know… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-U-03 | The widget shall be operable by keyboard and screen reader (labelle… | P2 | Cross-cutting | architecture.md | | | | Planned |
@@ -150,8 +150,8 @@ Status values: `Planned` → `Designed` → `In progress` → `Implemented` → 
 | NFR-M-01 | Backend code shall be organised by domain module with routers, serv… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-M-02 | Linting, type checks, and tests shall pass in CI before any merge t… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-M-03 | Backend service functions shall have at least 70% line coverage by… | P1 | Cross-cutting | architecture.md | | | | Planned |
-| NFR-M-04 | Documentation affected by a change shall be updated in the same pul… | P1 | F0 (F0-1) | ADR-0024, ADR-0025 | #2 | .github/pull_request_template.md (docs checkbox); CONTRIBUTING.md §7 | Inspection in every PR review | Implemented |
-| NFR-PO-01 | All backend services shall run from the same Docker Compose definit… | P1 | Cross-cutting | architecture.md | | | | Planned |
+| NFR-M-04 | Documentation affected by a change shall be updated in the same pul… | P1 | Cross-cutting | architecture.md | | | | Planned |
+| NFR-PO-01 | All backend services shall run from the same Docker Compose definit… | P1 | F0 (F0-2) | architecture.md §12 | #3 | docker-compose.yml, docker-compose.override.yml | CI check planned in F0-3 | In progress |
 | NFR-PO-02 | All environment-specific settings shall come from environment varia… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-PO-03 | File storage shall use the S3 API so that the storage provider can… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-L-01 | The system shall understand customer input in Bangla script, Englis… | P1 | Cross-cutting | architecture.md | | | | Planned |

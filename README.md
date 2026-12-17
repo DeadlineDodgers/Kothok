@@ -56,7 +56,7 @@ A multi-tenant platform for **e-commerce shops, banks, and Islamic knowledge sit
 bash scripts/setup-git.sh   # commit template + commit-message checker
 ```
 
-*Available once the code skeleton is merged:*
+*`make up` works now (F0-2); `make migrate` and `make seed` come with F0-3 and F0-8. Run `make help` to see what exists:*
 
 ```bash
 cp .env.example .env   # fill in values; never commit .env
