@@ -43,5 +43,22 @@
       "verificationTitle": "Automated Verification",
       "verificationBody": "Simulated callers in Bangla, English, and Banglish with a Readiness Score."
     }
+  },
+  "chat": {
+    "title": "Try the chat",
+    "subtitle": "Thin slice: a fake reply from the Answer Engine stub, streamed word by word.",
+    "open": "Try the chat",
+    "placeholder": "Type a question",
+    "send": "Send",
+    "empty": "No messages yet.",
+    "user": "You: ",
+    "agent": "Agent: ",
+    "failed": "Something went wrong. Please try again.",
+    "status": {
+      "connecting": "Connecting…",
+      "ready": "Connected to the demo shop",
+      "loginFailed": "Could not sign in. Is the api running with DEV_LOGIN_ENABLED=true?",
+      "closed": "Disconnected. Reload the page to reconnect."
+    }
   }
 }

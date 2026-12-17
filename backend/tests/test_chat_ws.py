@@ -1,0 +1,131 @@
+"""Tests for the chat WebSocket thin slice (F0-10)."""
+
+import uuid
+from collections.abc import AsyncIterator
+
+import pytest
+from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
+
+from app.core.config import Settings
+from app.main import create_app
+from app.modules.answer_engine.interface import AnswerChunk, AnswerRequest, StubAnswerEngine
+from app.modules.auth.schemas import AuthUserResponse
+from app.modules.auth.service import SESSION_COOKIE_NAME, sign_session
+from app.modules.conversations.ws import CLOSE_UNAUTHORIZED, get_answer_engine
+from app.providers.fakes import FakeLLM
+
+SECRET = "test-secret"
+FRONTEND = "http://localhost:3000"
+SHOP_ID = uuid.UUID("0193a000-0000-7000-8000-000000000001")
+OTHER_ID = uuid.UUID("0193a000-0000-7000-8000-000000000002")
+
+
+class RecordingEngine:
+    """Streams two words, or fails after them, and records each request."""
+
+    def __init__(self, *, fail: bool = False) -> None:
+        self.fail = fail
+        self.requests: list[AnswerRequest] = []
+
+    async def stream_answer(self, request: AnswerRequest) -> AsyncIterator[AnswerChunk]:
+        self.requests.append(request)
+        yield AnswerChunk(text="Hello")
+        yield AnswerChunk(text=" there")
+        if self.fail:
+            raise RuntimeError("engine broke")
+        yield AnswerChunk(text="", is_final=True, sources=("stub",))
+
+
+def _client(engine: object | None = None) -> TestClient:
+    app = create_app(Settings(app_env="local", session_secret=SECRET, frontend_url=FRONTEND))
+    if engine is not None:
+        app.dependency_overrides[get_answer_engine] = lambda: engine
+    return TestClient(app)
+
+
+def _headers(workspace_id: uuid.UUID = SHOP_ID, origin: str = FRONTEND) -> dict[str, str]:
+    user = AuthUserResponse(
+        user_id=uuid.uuid4(), email="owner@demo.local", workspace_id=workspace_id, role="owner"
+    )
+    return {"origin": origin, "cookie": f"{SESSION_COOKIE_NAME}={sign_session(user, SECRET)}"}
+
+
+def test_streams_stub_reply_as_deltas_then_done() -> None:
+    text = "Hello from the stub"
+    client = _client(StubAnswerEngine(llm=FakeLLM(response_text=text)))
+    with client.websocket_connect("/api/v1/ws/chat", headers=_headers()) as ws:
+        ws.send_json({"type": "question", "text": "hi"})
+        deltas: list[str] = []
+        while (msg := ws.receive_json())["type"] == "delta":
+            deltas.append(msg["text"])
+
+    assert len(deltas) > 1
+    assert "".join(deltas) == text
+    assert msg == {"type": "done", "sources": ["stub"]}
+
+
+def test_workspace_comes_from_cookie_not_message() -> None:
+    engine = RecordingEngine()
+    with _client(engine).websocket_connect("/api/v1/ws/chat", headers=_headers()) as ws:
+        ws.send_json({"type": "question", "text": "hi", "workspace_id": str(OTHER_ID)})
+        while ws.receive_json()["type"] != "done":
+            pass
+
+    assert engine.requests[0].workspace_id == SHOP_ID
+
+
+def _close_code(headers: dict[str, str]) -> int:
+    with (
+        pytest.raises(WebSocketDisconnect) as exc,
+        _client().websocket_connect("/api/v1/ws/chat", headers=headers),
+    ):
+        pass
+    return exc.value.code
+
+
+def test_rejects_missing_or_tampered_cookie() -> None:
+    assert _close_code({"origin": FRONTEND}) == CLOSE_UNAUTHORIZED
+    bad = {"origin": FRONTEND, "cookie": f"{SESSION_COOKIE_NAME}=e30=.badsignature"}
+    assert _close_code(bad) == CLOSE_UNAUTHORIZED
+
+
+def test_rejects_other_origin() -> None:
+    assert _close_code(_headers(origin="https://evil.example")) == 1008
+
+
+def test_engine_failure_sends_error_and_socket_stays_open() -> None:
+    engine = RecordingEngine(fail=True)
+    with _client(engine).websocket_connect("/api/v1/ws/chat", headers=_headers()) as ws:
+        ws.send_json({"type": "question", "text": "hi"})
+        assert ws.receive_json() == {"type": "delta", "text": "Hello"}
+        assert ws.receive_json() == {"type": "delta", "text": " there"}
+        assert ws.receive_json()["code"] == "answer_failed"
+
+        ws.send_json({"type": "question", "text": "again"})
+        assert ws.receive_json()["type"] == "delta"
+
+    assert len(engine.requests) == 2
+
+
+def test_bad_message_gets_error() -> None:
+    with _client(RecordingEngine()).websocket_connect("/api/v1/ws/chat", headers=_headers()) as ws:
+        ws.send_text("not json")
+        assert ws.receive_json()["code"] == "bad_message"
+        ws.send_json({"type": "question", "text": ""})
+        assert ws.receive_json()["code"] == "bad_message"
+
+
+def test_cors_allows_frontend_with_credentials() -> None:
+    resp = _client().options(
+        "/api/v1/auth/dev-login",
+        headers={"origin": FRONTEND, "access-control-request-method": "POST"},
+    )
+    assert resp.headers["access-control-allow-origin"] == FRONTEND
+    assert resp.headers["access-control-allow-credentials"] == "true"
+
+    other = _client().options(
+        "/api/v1/auth/dev-login",
+        headers={"origin": "https://evil.example", "access-control-request-method": "POST"},
+    )
+    assert "access-control-allow-origin" not in other.headers

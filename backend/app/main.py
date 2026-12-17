@@ -1,11 +1,13 @@
 """FastAPI application factory and health endpoint."""
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import Settings, get_settings
 from app.core.errors import register_exception_handlers
 from app.core.logging import RequestIDMiddleware, configure_logging
 from app.modules.auth.router import router as auth_router
+from app.modules.conversations.ws import router as chat_router
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -23,8 +25,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         application.dependency_overrides[get_settings] = lambda: settings
 
     application.add_middleware(RequestIDMiddleware)
+    # The dashboard runs on another origin and sends the session cookie.
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=[cfg.frontend_url],
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+        allow_headers=["Content-Type", "X-Request-ID"],
+    )
     register_exception_handlers(application)
     application.include_router(auth_router, prefix="/api/v1")
+    application.include_router(chat_router, prefix="/api/v1")
 
     @application.get("/health", tags=["system"])
     async def health() -> dict[str, str]:
