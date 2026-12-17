@@ -34,6 +34,25 @@ fail() {
 
 [[ -n "$header" ]] || fail "the message is empty"
 
+# No AI attribution anywhere in the message (AGENTS.md §3 rule 17).
+# The member who commits is the only author.
+ai_line="$(grep -v '^#' "$msg_file" | grep -iE \
+  '^[[:space:]]*co-authored-by:.*(claude|anthropic|copilot|openai|chatgpt|gpt|gemini|cursor|codeium|\[bot\]|noreply@anthropic)|generated (with|by) .*(claude|copilot|chatgpt|gpt|gemini|cursor)|generated (with|by)(.*[^a-z])?ai([^a-z]|$)|🤖' \
+  | head -n 1 || true)"
+if [[ -n "$ai_line" ]]; then
+  {
+    echo ""
+    echo "✗ Commit message rejected: it credits an AI assistant."
+    echo ""
+    echo "  Found: $ai_line"
+    echo ""
+    echo "  Delete that line. You are the author of this commit."
+    echo "  Rules: AGENTS.md §3 rule 17, CONTRIBUTING.md §12"
+    echo ""
+  } >&2
+  exit 1
+fi
+
 # Messages Git creates itself are allowed.
 if [[ "$header" =~ ^(Merge\ |Revert\ \"|fixup!\ |squash!\ |amend!\ ) ]]; then
   exit 0

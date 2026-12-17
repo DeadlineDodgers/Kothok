@@ -1,6 +1,6 @@
 # Traceability Matrix
 
-**Version:** 0.12 · **Date:** 2026-12-09 · **Owner:** Architecture steward · **Status:** Draft
+**Version:** 0.13 · **Date:** 2026-12-17 · **Owner:** Architecture steward · **Status:** Draft
 
 Every requirement in the [SRS](01-requirements/srs.md) traces to a feature, a design, code, and a test. A row is complete only when every column is filled. Update the row in the same PR that implements or tests the requirement.
 

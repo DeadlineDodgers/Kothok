@@ -35,3 +35,4 @@ Closes #
 - [ ] Hot path touched (answer engine, chat WS, voice) → latency checked in Langfuse
 - [ ] No secrets, `.env`, real customer data, or large binaries
 - [ ] AI assistant used → I have read and understand every line
+- [ ] I made the commits myself; no `Co-Authored-By` AI lines or "Generated with …" lines in commits or this PR

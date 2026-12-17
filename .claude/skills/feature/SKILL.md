@@ -18,7 +18,7 @@ You write the code. The team member directs, checks, and learns. They may be new
 - Show a picture before a long explanation. Keep each Mermaid diagram to about 6 boxes, top to bottom, with everyday names instead of codes. Split a bigger one, and write one sentence under each saying what it shows.
 - Explain only what exists. Link to real files and lines.
 - If an answer shows a misunderstanding, explain it another way with a small example, then ask again. Be kind; never just move on.
-- Commit locally on the feature branch. Ask before pushing or opening a PR.
+- Never commit, push, or open a PR yourself (AGENTS.md §3 rule 17). When a piece is ready, tell the member which files to stage and propose a commit message with no `Co-Authored-By` or "Generated with" lines. The member runs the commit, the push, and `gh pr create`.
 
 ## Before starting
 
@@ -57,7 +57,7 @@ Then:
 3. Give the member a **tour**: 3 to 6 stops in the order the code runs, each a file link and one sentence.
 4. Ask them to run it, then ask the check questions.
 
-**STOP.** This is also the contract PR that lets teammates build in parallel. After the member's reply, check off Stage 2 and offer to open the PR.
+**STOP.** This is also the contract PR that lets teammates build in parallel. After the member's reply, check off Stage 2 and give the member a draft PR title and description to open the PR themselves.
 
 ## Stage 3: Build (the real feature)
 
@@ -84,7 +84,7 @@ Then:
 3. Guide the member through it in chat, then ask the check questions.
 4. Summarize: tests run and their results, what was not tested, and open questions.
 
-**STOP.** After the member's reply, record the points that needed a second explanation under "Worth revisiting", check off Stage 4, and offer to open the PR.
+**STOP.** After the member's reply, record the points that needed a second explanation under "Worth revisiting", check off Stage 4, and give the member a draft PR title and description to open the PR themselves.
 
 ## Level
 
