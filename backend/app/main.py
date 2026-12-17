@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from app.core.config import Settings, get_settings
 from app.core.errors import register_exception_handlers
 from app.core.logging import RequestIDMiddleware, configure_logging
+from app.modules.auth.router import router as auth_router
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -18,8 +19,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         docs_url="/docs" if cfg.app_env != "production" else None,
         redoc_url=None,
     )
+    if settings is not None:
+        application.dependency_overrides[get_settings] = lambda: settings
+
     application.add_middleware(RequestIDMiddleware)
     register_exception_handlers(application)
+    application.include_router(auth_router, prefix="/api/v1")
 
     @application.get("/health", tags=["system"])
     async def health() -> dict[str, str]:

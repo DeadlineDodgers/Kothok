@@ -1,0 +1,25 @@
+"""Pydantic schemas for auth endpoints."""
+
+import uuid
+from typing import Literal
+
+from pydantic import BaseModel
+
+DEFAULT_DEV_WORKSPACE_ID = uuid.UUID("01933b4a-0000-7000-8000-000000000001")
+
+
+class DevLoginRequest(BaseModel):
+    """Request body for local dev-only sign-in."""
+
+    email: str = "owner@demo.local"
+    workspace_id: uuid.UUID = DEFAULT_DEV_WORKSPACE_ID
+    role: Literal["owner", "staff", "reviewer"] = "owner"
+
+
+class AuthUserResponse(BaseModel):
+    """Authenticated user and active workspace context."""
+
+    user_id: uuid.UUID
+    email: str
+    workspace_id: uuid.UUID
+    role: str
