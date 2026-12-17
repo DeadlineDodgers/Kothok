@@ -1,7 +1,7 @@
 # Run `make help` to list the commands.
 
 .DEFAULT_GOAL := help
-.PHONY: help up down down-volumes ps logs check-storage
+.PHONY: help up down down-volumes ps logs check-storage migrate lint test
 
 COMPOSE := docker compose
 
@@ -32,3 +32,12 @@ logs: ## Follow the logs of all services (Ctrl+C to stop)
 
 check-storage: .env ## Check that signed file links work and expire (ADR-0017)
 	@bash scripts/check-storage.sh
+
+migrate: .env ## Apply pending Alembic database migrations in Docker
+	$(COMPOSE) run --rm backend uv run alembic upgrade head
+
+lint: .env ## Run ruff and mypy checks in Docker
+	$(COMPOSE) run --rm --no-deps backend sh -c "uv run ruff check . && uv run ruff format --check . && uv run mypy alembic tests"
+
+test: .env ## Run backend tests with coverage in Docker
+	$(COMPOSE) run --rm --no-deps backend uv run pytest --cov=. --cov-report=term-missing

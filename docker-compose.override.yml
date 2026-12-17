@@ -9,3 +9,6 @@ services:
   seaweedfs:
     ports:
       - "127.0.0.1:8333:8333"
+  backend:
+    volumes:
+      - ./backend:/app

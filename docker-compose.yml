@@ -67,6 +67,18 @@ services:
       seaweedfs:
         condition: service_healthy
 
+  # Used by `make migrate`, `make lint`, `make test` (F0-4 adds the live `api` service)
+  backend:
+    build:
+      context: ./backend
+    profiles: ["tools"]
+    environment:
+      DATABASE_ADMIN_URL: ${DATABASE_ADMIN_URL:?set DATABASE_ADMIN_URL in .env}
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in .env}
+    depends_on:
+      db:
+        condition: service_healthy
+
 volumes:
   db-data:
   redis-data:
