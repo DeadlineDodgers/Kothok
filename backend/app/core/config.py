@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     cookie_domain: str = ""
     session_secret: str = "change-me"
     dev_login_enabled: bool = False
+    database_url: str = "postgresql+asyncpg://app:app@db:5432/app"
+    database_admin_url: str = ""
 
     @model_validator(mode="after")
     def _validate_production_secrets(self) -> "Settings":

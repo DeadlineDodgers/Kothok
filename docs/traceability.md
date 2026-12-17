@@ -128,7 +128,7 @@ Status values: `Planned` → `Designed` → `In progress` → `Implemented` → 
 | NFR-P-07 | The production server shall support at least 10 simultaneous chat s… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-P-08 | The JavaScript that the widget loads before voice mode is started s… | P1 | F8 | `04-design/F08-chat-widget.md` | | | | Planned |
 | NFR-P-09 | The widget shall download the LiveKit client only after the end cus… | P1 | F8, F9 | `04-design/F08-chat-widget.md` | | | | Planned |
-| NFR-S-01 | The system shall prevent any workspace from reading or changing ano… | P1 | Cross-cutting | architecture.md | | | | Planned |
+| NFR-S-01 | The system shall prevent any workspace from reading or changing ano… | P1 | F0 (F0-5) | ADR-0007 | #6 | `backend/app/core/db.py`, `backend/app/core/rls.py`, `backend/alembic/versions/0001_add_rls_probes_pattern.py` | `backend/tests/test_db_unit.py`, `backend/tests/test_rls_isolation.py` | In progress |
 | NFR-S-02 | The system shall not store user passwords. | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-S-03 | Secrets shall be read only from environment variables and shall nev… | P1 | F0 (F0-4) | architecture.md | #5 | `backend/app/core/config.py` | `backend/tests/test_health.py` | In progress |
 | NFR-S-04 | The crawler shall refuse private, loopback, link-local, and cloud-m… | P1 | Cross-cutting | architecture.md | | | | Planned |
