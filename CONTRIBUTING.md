@@ -260,4 +260,5 @@ Team members may use AI assistants. The member who opens the PR is **fully respo
 - The assistant must follow [AGENTS.md](AGENTS.md); Claude Code loads it automatically through `CLAUDE.md`.
 - Build features with the staged workflow (`/feature F8` in Claude Code; other assistants follow [the same file](.claude/skills/feature/SKILL.md)). Don't skip its stops.
 - Read and understand all generated code before opening a PR.
+- **You commit, push, and open the PR, never the assistant.** Commits and PRs carry only your name. No `Co-Authored-By: <AI>` lines, no "Generated with …" lines, no AI or bot names anywhere in commits, PRs, or issues. The commit-msg hook rejects such lines; if your tool adds them by default, turn that off.
 - Never paste secrets or real customer data into an assistant.

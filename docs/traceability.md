@@ -1,6 +1,6 @@
 # Traceability Matrix
 
-**Version:** 0.12 · **Date:** 2026-12-09 · **Owner:** Architecture steward · **Status:** Draft
+**Version:** 0.13 · **Date:** 2026-12-17 · **Owner:** Architecture steward · **Status:** Draft
 
 Every requirement in the [SRS](01-requirements/srs.md) traces to a feature, a design, code, and a test. A row is complete only when every column is filled. Update the row in the same PR that implements or tests the requirement.
 
@@ -150,7 +150,7 @@ Status values: `Planned` → `Designed` → `In progress` → `Implemented` → 
 | NFR-M-01 | Backend code shall be organised by domain module with routers, serv… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-M-02 | Linting, type checks, and tests shall pass in CI before any merge t… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-M-03 | Backend service functions shall have at least 70% line coverage by… | P1 | Cross-cutting | architecture.md | | | | Planned |
-| NFR-M-04 | Documentation affected by a change shall be updated in the same pul… | P1 | Cross-cutting | architecture.md | | | | Planned |
+| NFR-M-04 | Documentation affected by a change shall be updated in the same pul… | P1 | F0 (F0-1) | ADR-0024, ADR-0025 | #2 | .github/pull_request_template.md (docs checkbox); CONTRIBUTING.md §7 | Inspection in every PR review | Implemented |
 | NFR-PO-01 | All backend services shall run from the same Docker Compose definit… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-PO-02 | All environment-specific settings shall come from environment varia… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-PO-03 | File storage shall use the S3 API so that the storage provider can… | P1 | Cross-cutting | architecture.md | | | | Planned |
