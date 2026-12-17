@@ -11,8 +11,8 @@ Status values: `Planned` → `Designed` → `In progress` → `Implemented` → 
 | Requirement | Summary | Priority | Feature | Design | Issues / PRs | Code | Tests | Status |
 |---|---|---|---|---|---|---|---|---|
 | UI-01 | The dashboard shall provide pages for: sign-in, workspace setup, so… | P1 | Cross-cutting | architecture.md | | | | Planned |
-| UI-02 | The dashboard shall let the user switch the interface language betw… | P1 | Cross-cutting | architecture.md | | | | Planned |
-| UI-03 | The dashboard shall be usable on screens from 360 px wide (mobile)… | P1 | Cross-cutting | architecture.md | | | | Planned |
+| UI-02 | The dashboard shall let the user switch the interface language betw… | P1 | F0 (F0-6) | architecture.md §5 | #7 | frontend/src/components/LanguageSwitcher.tsx, frontend/src/i18n/routing.ts | frontend/src/components/LanguageSwitcher.test.tsx | In progress |
+| UI-03 | The dashboard shall be usable on screens from 360 px wide (mobile)… | P1 | F0 (F0-6) | architecture.md §5 | #7 | frontend/src/components/DashboardShell.tsx | frontend/src/components/DashboardShell.test.tsx | In progress |
 | UI-04 | The widget shall show a launcher button that opens a panel with cha… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | UI-05 | Long-running operations (crawling, extraction, test runs) shall sho… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | HW-01 | Voice mode shall use the end customer's device microphone and speak… | P1 | Cross-cutting | architecture.md | | | | Planned |
@@ -155,8 +155,8 @@ Status values: `Planned` → `Designed` → `In progress` → `Implemented` → 
 | NFR-PO-02 | All environment-specific settings shall come from environment varia… | P1 | F0 (F0-4) | architecture.md | #5 | `backend/app/core/config.py`, `docker-compose.yml` | `backend/tests/test_health.py` | In progress |
 | NFR-PO-03 | File storage shall use the S3 API so that the storage provider can… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-L-01 | The system shall understand customer input in Bangla script, Englis… | P1 | Cross-cutting | architecture.md | | | | Planned |
-| NFR-L-02 | The system shall store and display Bangla text as Unicode without c… | P1 | Cross-cutting | architecture.md | | | | Planned |
-| NFR-L-03 | All dashboard and widget text shall be translatable, with complete… | P1 | Cross-cutting | architecture.md | | | | Planned |
+| NFR-L-02 | The system shall store and display Bangla text as Unicode without c… | P1 | F0 (F0-6) | architecture.md §5.2 | #7 | frontend/src/app/globals.css (@fontsource/noto-sans-bengali) | frontend/src/i18n/messages.test.ts | In progress |
+| NFR-L-03 | All dashboard and widget text shall be translatable, with complete… | P1 | F0 (F0-6) | ADR-0020 | #7 | frontend/messages/bn.json, frontend/messages/en.json, frontend/eslint.config.mjs | frontend/src/i18n/messages.test.ts | In progress |
 | NFR-L-04 | The selected STT provider's word error rate on the Bangla benchmark… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | VR-E-01 | The e-commerce agent shall not state a price, discount, delivery ch… | P1 | F5, F6 | vertical pack design (F5) | | | | Planned |
 | VR-E-02 | The e-commerce agent shall find products by name, category, and pri… | P1 | F5, F6 | vertical pack design (F5) | | | | Planned |

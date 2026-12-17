@@ -9,6 +9,7 @@ services:
   seaweedfs:
     ports:
       - "127.0.0.1:8333:8333"
+<<<<<<< Updated upstream
   backend:
     volumes:
       - ./backend:/app
@@ -18,3 +19,13 @@ services:
     volumes:
       - ./backend/app:/app/app
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+=======
+  frontend:
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+      - /app/.next
+    command: ["pnpm", "dev", "--hostname", "0.0.0.0"]
+>>>>>>> Stashed changes

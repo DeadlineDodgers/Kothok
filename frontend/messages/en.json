@@ -1,0 +1,47 @@
+{
+  "common": {
+    "brand": "Kothok",
+    "tagline": "Verified AI voice & chat agents",
+    "switchLanguageLabel": "Switch interface language",
+    "languageBangla": "বাংলা",
+    "languageEnglish": "English",
+    "openMenu": "Open navigation menu",
+    "closeMenu": "Close navigation menu",
+    "navigation": "Dashboard navigation",
+    "nav": {
+      "overview": "Overview",
+      "sources": "Sources",
+      "facts": "Facts",
+      "agent": "Agent",
+      "tests": "Tests",
+      "conversations": "Conversations",
+      "handoffs": "Handoffs",
+      "settings": "Settings"
+    },
+    "comingSoon": "Upcoming module"
+  },
+  "landing": {
+    "badge": "Bangla-first verified agents",
+    "title": "AI voice and chat agents proved right before launch",
+    "subtitle": "Add your website and documents. Kothok builds an isolated agent for your business, tests it in Bangla, English, and Banglish, and scores its readiness.",
+    "openDashboard": "Open Dashboard",
+    "verticalsTitle": "Built for three verticals",
+    "verticals": {
+      "ecommerce": "E-commerce shops",
+      "bank": "Banks & MFS",
+      "islamic": "Islamic knowledge sites"
+    }
+  },
+  "dashboard": {
+    "title": "Workspace Overview",
+    "subtitle": "Foundation shell ready. Modules connect here as features F1 to F12 are built.",
+    "cards": {
+      "sourcesTitle": "Knowledge Sources",
+      "sourcesBody": "Website crawling, PDF/DOCX uploads, and custom Bangla vocabulary.",
+      "factsTitle": "Fact Review & Releases",
+      "factsBody": "Source-linked facts with owner and domain reviewer approval gates.",
+      "verificationTitle": "Automated Verification",
+      "verificationBody": "Simulated callers in Bangla, English, and Banglish with a Readiness Score."
+    }
+  }
+}

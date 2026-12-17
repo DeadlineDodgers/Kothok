@@ -58,5 +58,9 @@ Thumbs.db
 .claude/settings.local.json
 CLAUDE.local.md
 
+<<<<<<< Updated upstream
 # --- Local PR drafts ---
+=======
+# --- Local drafts (never commit) ---
+>>>>>>> Stashed changes
 draft/

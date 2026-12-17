@@ -1,7 +1,11 @@
 # Run `make help` to list the commands.
 
 .DEFAULT_GOAL := help
+<<<<<<< Updated upstream
 .PHONY: help up down down-volumes ps logs check-storage migrate lint test
+=======
+.PHONY: help up down down-volumes ps logs check-storage lint test
+>>>>>>> Stashed changes
 
 COMPOSE := docker compose
 
@@ -33,6 +37,7 @@ logs: ## Follow the logs of all services (Ctrl+C to stop)
 check-storage: .env ## Check that signed file links work and expire (ADR-0017)
 	@bash scripts/check-storage.sh
 
+<<<<<<< Updated upstream
 migrate: .env ## Apply pending Alembic database migrations in Docker
 	$(COMPOSE) run --rm backend uv run alembic upgrade head
 
@@ -41,3 +46,10 @@ lint: .env ## Run ruff and mypy checks in Docker
 
 test: .env ## Run backend tests with coverage in Docker
 	$(COMPOSE) run --rm --no-deps backend uv run pytest --cov=. --cov-report=term-missing
+=======
+lint: .env ## Run linters and type checks in containers
+	$(COMPOSE) run --rm --no-deps frontend sh -c "pnpm lint && pnpm typecheck"
+
+test: .env ## Run automated tests in containers
+	$(COMPOSE) run --rm --no-deps frontend pnpm test
+>>>>>>> Stashed changes

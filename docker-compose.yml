@@ -67,6 +67,7 @@ services:
       seaweedfs:
         condition: service_healthy
 
+<<<<<<< Updated upstream
   # Used by `make migrate`, `make lint`, `make test`
   backend:
     build:
@@ -102,6 +103,22 @@ services:
       timeout: 3s
       retries: 10
       start_period: 10s
+=======
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: ${API_URL:?set API_URL in .env}
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_API_URL: ${API_URL:?set API_URL in .env}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/bn || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 15s
+>>>>>>> Stashed changes
 
 volumes:
   db-data:
