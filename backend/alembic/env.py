@@ -9,14 +9,14 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from alembic import context
+from app.core.db import Base
 
 config = context.config
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# target_metadata is populated once SQLAlchemy Base exists in F0-5.
-target_metadata = None
+target_metadata = Base.metadata
 
 
 def get_admin_database_url() -> str:
