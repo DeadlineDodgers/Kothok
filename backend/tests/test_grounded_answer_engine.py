@@ -194,7 +194,7 @@ async def test_not_sure_fallback_skips_llm_in_bangla_and_english() -> None:
     assert llm.seen_messages == []
 
 
-async def test_unrelated_low_score_match_skips_llm() -> None:
+async def test_low_rrf_score_match_skips_llm() -> None:
     weak_chunk = RetrievedChunk(
         id=uuid7(),
         source_id=uuid7(),
