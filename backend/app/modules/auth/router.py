@@ -23,6 +23,7 @@ from app.modules.auth.service import (
     set_auth_cookies,
     sign_session,
     sign_state,
+    switch_db_session_workspace,
     upsert_app_user_and_create_session,
     verify_csrf,
     verify_state,
@@ -127,15 +128,31 @@ async def get_me(user: AuthUserResponse = Depends(current_user)) -> AuthUserResp
 
 @router.post("/switch-workspace", response_model=AuthUserResponse)
 async def switch_workspace(
+    request: Request,
+    response: Response,
     body: SwitchWorkspaceRequest,
+    settings: Settings = Depends(get_settings),  # noqa: B008
     user: AuthUserResponse = Depends(current_user),  # noqa: B008
     _csrf: None = Depends(verify_csrf),  # noqa: B008
 ) -> AuthUserResponse:
-    """Switch the signed-in user's active workspace."""
-    # TODO(#33): Verify membership in body.workspace_id and update session workspace_id.
-    return AuthUserResponse(
+    """Switch the signed-in user's active workspace (FR-1.07)."""
+    token = request.cookies.get(SESSION_COOKIE_NAME) or ""
+    if "." not in token:
+        role = await switch_db_session_workspace(token, user.user_id, body.workspace_id)
+        return AuthUserResponse(
+            user_id=user.user_id,
+            email=user.email,
+            workspace_id=body.workspace_id,
+            role=role,
+        )
+
+    updated = AuthUserResponse(
         user_id=user.user_id,
         email=user.email,
         workspace_id=body.workspace_id,
         role=user.role,
     )
+    new_token = sign_session(updated, settings.session_secret)
+    csrf_token = request.cookies.get("kothok_csrf") or secrets.token_urlsafe(24)
+    set_auth_cookies(response, new_token, csrf_token, settings)
+    return updated

@@ -6,18 +6,20 @@ import hmac
 import json
 import secrets
 import uuid
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 
 from fastapi import Depends, Request, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 
 from app.core.config import Settings, get_settings
 from app.core.db import get_session_factory, uuid7
-from app.core.errors import ForbiddenError, UnauthorizedError
+from app.core.errors import ConflictError, ForbiddenError, UnauthorizedError
 from app.modules.auth.oauth import GoogleUserInfo
-from app.modules.auth.schemas import AuthUserResponse, WorkspaceUser
+from app.modules.auth.schemas import AuthUserResponse, WorkspaceRole, WorkspaceUser
 
 SESSION_COOKIE_NAME = "kothok_session"
 CSRF_COOKIE_NAME = "kothok_csrf"
@@ -147,29 +149,40 @@ async def upsert_app_user_and_create_session(user_info: GoogleUserInfo) -> str:
     expires_at = datetime.now(UTC) + timedelta(days=SESSION_TTL_DAYS)
 
     factory = get_session_factory()
-    async with factory() as session, session.begin():
-        user_id: uuid.UUID = (
+    try:
+        async with factory() as session, session.begin():
+            user_id: uuid.UUID = (
+                await session.execute(
+                    text("SELECT upsert_app_user(:id, :sub, :email, :name)"),
+                    {
+                        "id": uuid7(),
+                        "sub": user_info.sub,
+                        "email": user_info.email,
+                        "name": user_info.name,
+                    },
+                )
+            ).scalar_one()
+
             await session.execute(
-                text("SELECT upsert_app_user(:id, :sub, :email, :name)"),
+                text("SELECT accept_pending_invites(:email, :uid)"),
+                {"email": user_info.email, "uid": user_id},
+            )
+
+            await session.execute(
+                text("SELECT create_user_session(:id, :uid, :thash, :exp, :wid)"),
                 {
                     "id": uuid7(),
-                    "sub": user_info.sub,
-                    "email": user_info.email,
-                    "name": user_info.name,
+                    "uid": user_id,
+                    "thash": token_digest,
+                    "exp": expires_at,
+                    "wid": None,
                 },
             )
-        ).scalar_one()
-
-        await session.execute(
-            text("SELECT create_user_session(:id, :uid, :thash, :exp, :wid)"),
-            {
-                "id": uuid7(),
-                "uid": user_id,
-                "thash": token_digest,
-                "exp": expires_at,
-                "wid": None,
-            },
-        )
+    except IntegrityError as exc:
+        raise ConflictError(
+            "Email is already linked to another account",
+            code="account_conflict",
+        ) from exc
     return raw_token
 
 
@@ -179,20 +192,39 @@ async def _resolve_db_session(raw_token: str) -> AuthUserResponse:
     async with factory() as session, session.begin():
         row = (
             await session.execute(
-                text("SELECT user_id, workspace_id, email FROM resolve_session(:thash)"),
+                text("SELECT user_id, workspace_id, email, role FROM resolve_session(:thash)"),
                 {"thash": token_digest},
             )
         ).first()
     if row is None:
         raise UnauthorizedError("Invalid or expired session")
     workspace_id = uuid.UUID(str(row.workspace_id)) if row.workspace_id else None
-    # Role is resolved from membership in F1-3; never hard-code a role here.
     return AuthUserResponse(
         user_id=uuid.UUID(str(row.user_id)),
         email=str(row.email),
         workspace_id=workspace_id,
-        role=None,
+        role=str(row.role) if row.role is not None else None,
     )
+
+
+async def switch_db_session_workspace(
+    raw_token: str,
+    user_id: uuid.UUID,
+    workspace_id: uuid.UUID,
+) -> str:
+    """Switch active workspace on a DB session after verifying membership."""
+    token_digest = hash_token(raw_token)
+    factory = get_session_factory()
+    async with factory() as session, session.begin():
+        role: str | None = (
+            await session.execute(
+                text("SELECT switch_session_workspace(:thash, :uid, :wid)"),
+                {"thash": token_digest, "uid": user_id, "wid": workspace_id},
+            )
+        ).scalar_one()
+    if role is None:
+        raise ForbiddenError("Not a member of this workspace")
+    return role
 
 
 async def revoke_db_session(raw_token: str) -> None:
@@ -236,3 +268,16 @@ async def current_workspace_user(
         workspace_id=user.workspace_id,
         role=user.role,
     )
+
+
+def require_role(*allowed_roles: WorkspaceRole) -> Callable[..., Awaitable[WorkspaceUser]]:
+    """FastAPI dependency enforcing workspace membership and role (FR-1.06)."""
+
+    async def _check(
+        user: WorkspaceUser = Depends(current_workspace_user),  # noqa: B008
+    ) -> WorkspaceUser:
+        if user.role not in allowed_roles:
+            raise ForbiddenError("Insufficient role for this action")
+        return user
+
+    return _check
