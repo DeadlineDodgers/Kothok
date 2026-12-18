@@ -17,6 +17,7 @@ class AnswerRequest:
     question: str
     channel: Literal["chat", "voice"] = "chat"
     history: Sequence[ChatMessage] = ()
+    release_version: int = 1
 
 
 @dataclass(frozen=True, slots=True)
