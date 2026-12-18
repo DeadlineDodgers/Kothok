@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     dev_login_enabled: bool = False
     database_url: str = "postgresql+asyncpg://app:app@db:5432/app"
     database_admin_url: str = ""
+    redis_url: str = "redis://redis:6379/0"
 
     @model_validator(mode="after")
     def _validate_production_secrets(self) -> "Settings":
