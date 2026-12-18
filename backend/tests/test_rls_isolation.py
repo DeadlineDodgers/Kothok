@@ -1,9 +1,7 @@
 """PostgreSQL RLS isolation tests (NFR-S-01, ADR-0007)."""
 
-import os
 from typing import Any, cast
 
-import pytest
 from sqlalchemy import delete, select, text
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -11,16 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.db import RlsProbe, create_engine, tenant_session, uuid7
 
 
-def _get_test_db_url() -> str | None:
-    return os.environ.get("TEST_DATABASE_URL")
-
-
-async def test_rls_isolates_workspaces_and_fails_closed() -> None:
-    db_url = _get_test_db_url()
-    if not db_url:
-        pytest.skip("TEST_DATABASE_URL not set; skipping live PostgreSQL RLS isolation test")
-
-    engine = create_engine(db_url)
+async def test_rls_isolates_workspaces_and_fails_closed(test_database_url: str) -> None:
+    engine = create_engine(test_database_url)
     factory: async_sessionmaker[AsyncSession] = async_sessionmaker(engine, expire_on_commit=False)
 
     ws_a = uuid7()

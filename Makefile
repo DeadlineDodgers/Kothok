@@ -48,6 +48,6 @@ lint: .env ## Run linters and type checks in Docker
 	$(COMPOSE) run --rm --no-deps backend sh -c "uv run ruff check . && uv run ruff format --check . && uv run mypy app alembic tests"
 	$(COMPOSE) run --rm --no-deps frontend sh -c "pnpm lint && pnpm typecheck"
 
-test: .env ## Run automated tests in Docker
-	$(COMPOSE) run --rm --no-deps backend uv run pytest --cov=app --cov-report=term-missing
+test: .env ## Run automated tests in Docker (backend tests use the real database)
+	$(COMPOSE) run --rm backend sh -c 'uv run alembic upgrade head && TEST_DATABASE_URL="$$DATABASE_URL" uv run pytest --cov=app --cov-report=term-missing'
 	$(COMPOSE) run --rm --no-deps frontend pnpm test

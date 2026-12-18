@@ -10,6 +10,24 @@ jobs:
   lint-and-test:
     name: Lint, type-check, and test
     runs-on: ubuntu-latest
+    # Real Postgres so RLS isolation tests run instead of being skipped (NFR-S-01)
+    services:
+      db:
+        image: pgvector/pgvector:0.8.7-pg17-trixie
+        env:
+          POSTGRES_DB: app
+          POSTGRES_USER: admin
+          POSTGRES_PASSWORD: admin
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U admin -d app"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_ADMIN_URL: postgresql+asyncpg://admin:admin@localhost:5432/app
+      TEST_DATABASE_URL: postgresql+asyncpg://app:app@localhost:5432/app
     defaults:
       run:
         working-directory: backend
@@ -27,6 +45,23 @@ jobs:
 
       - name: Install dependencies
         run: uv sync --frozen
+
+      - name: Create app role and extensions
+        env:
+          PGHOST: localhost
+          PGPASSWORD: admin
+          POSTGRES_USER: admin
+          POSTGRES_DB: app
+          DB_APP_PASSWORD: app
+        run: bash ../docker/db/init/01-roles.sh
+
+      - name: Apply migrations (one head only)
+        run: |
+          heads=$(uv run alembic heads | wc -l)
+          if [ "$heads" -ne 1 ]; then
+            echo "Expected 1 Alembic head, found $heads (AGENTS.md rule 11)"; uv run alembic heads; exit 1
+          fi
+          uv run alembic upgrade head
 
       - name: Ruff lint
         run: uv run ruff check .
