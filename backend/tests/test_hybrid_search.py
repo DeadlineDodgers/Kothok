@@ -16,6 +16,7 @@ from app.modules.answer_engine.retrieval import (
 )
 from app.providers.fakes import FakeEmbedder
 
+# TODO(#28): switch to F2-5's migrated knowledge_chunk table once it lands.
 _CREATE_KNOWLEDGE_CHUNK_SQL = """
 CREATE TABLE IF NOT EXISTS knowledge_chunk (
     id uuid PRIMARY KEY,
@@ -54,7 +55,16 @@ async def test_hybrid_search_validation_rejects_bad_limits(test_database_url: st
                     workspace_id=uuid7(),
                     query_text="delivery",
                     query_embedding=[0.1] * 8,
+                    release_version=1,
                     top_k=0,
+                )
+            with pytest.raises(ValueError, match="release_version"):
+                await hybrid_search(
+                    session,
+                    workspace_id=uuid7(),
+                    query_text="delivery",
+                    query_embedding=[0.1] * 8,
+                    release_version=0,
                 )
     finally:
         await engine.dispose()
@@ -78,6 +88,7 @@ async def test_hybrid_search_rrf_release_filter_rls_and_explain(
     chunk_pending_id = uuid7()
     chunk_future_release_id = uuid7()
     chunk_expired_release_id = uuid7()
+    chunk_unreleased_id = uuid7()
     chunk_ws_b_id = uuid7()
 
     query_text = "ঢাকা ডেলিভারি চার্জ"
@@ -179,6 +190,17 @@ async def test_hybrid_search_rrf_release_filter_rls_and_explain(
                 format_vector_literal(query_vec),
             ),
             (
+                chunk_unreleased_id,
+                ws_a,
+                source_a,
+                "ঢাকা ডেলিভারি চার্জ ৯০ টাকা (not in any release).",
+                "Unreleased",
+                "approved",
+                None,
+                None,
+                format_vector_literal(query_vec),
+            ),
+            (
                 chunk_ws_b_id,
                 ws_b,
                 source_b,
@@ -241,6 +263,7 @@ async def test_hybrid_search_rrf_release_filter_rls_and_explain(
             assert chunk_pending_id not in result_ids
             assert chunk_future_release_id not in result_ids
             assert chunk_expired_release_id not in result_ids
+            assert chunk_unreleased_id not in result_ids
             assert chunk_ws_b_id not in result_ids
 
             # 2. RLS blocks cross-tenant read even if workspace_id param is spoofed to ws_b
@@ -253,7 +276,7 @@ async def test_hybrid_search_rrf_release_filter_rls_and_explain(
             )
             assert spoofed == []
 
-            # 3. EXPLAIN ANALYZE executes the single hybrid query cleanly
+            # 3. EXPLAIN ANALYZE runs in one query without materializing a shared CTE
             plan = await explain_hybrid_search(
                 session,
                 workspace_id=ws_a,
@@ -261,7 +284,9 @@ async def test_hybrid_search_rrf_release_filter_rls_and_explain(
                 query_embedding=query_vec,
                 release_version=1,
             )
-            assert any("Execution Time:" in line for line in plan)
+            plan_text = "\n".join(plan)
+            assert "Execution Time:" in plan_text, plan_text
+            assert "CTE Scan" not in plan_text, plan_text
 
         # 4. Unset session fails closed (0 rows)
         async with factory() as bare_session:

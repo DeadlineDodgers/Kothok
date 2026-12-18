@@ -39,11 +39,13 @@ def _build_params(
     workspace_id: uuid.UUID,
     query_text: str,
     query_embedding: Sequence[float],
-    release_version: int | None,
+    release_version: int,
     top_k: int,
     candidate_limit: int,
     rrf_k: int,
 ) -> dict[str, object]:
+    if release_version < 1:
+        raise ValueError("release_version must be >= 1")
     if top_k < 1 or candidate_limit < 1 or rrf_k < 1:
         raise ValueError("top_k, candidate_limit, and rrf_k must be >= 1")
     return {
@@ -63,7 +65,7 @@ async def hybrid_search(
     workspace_id: uuid.UUID,
     query_text: str,
     query_embedding: Sequence[float],
-    release_version: int | None = None,
+    release_version: int,
     top_k: int = 8,
     candidate_limit: int = 30,
     rrf_k: int = 60,
@@ -78,6 +80,8 @@ async def hybrid_search(
         candidate_limit=candidate_limit,
         rrf_k=rrf_k,
     )
+    await session.execute(text("SET LOCAL hnsw.iterative_scan = relaxed_order"))
+    await session.execute(text("SET LOCAL pg_trgm.word_similarity_threshold = 0.2"))
     result = await session.execute(text(_RETRIEVAL_SQL), params)
     rows = result.mappings().all()
     return [
@@ -103,7 +107,7 @@ async def explain_hybrid_search(
     workspace_id: uuid.UUID,
     query_text: str,
     query_embedding: Sequence[float],
-    release_version: int | None = None,
+    release_version: int,
     top_k: int = 8,
     candidate_limit: int = 30,
     rrf_k: int = 60,
@@ -118,6 +122,8 @@ async def explain_hybrid_search(
         candidate_limit=candidate_limit,
         rrf_k=rrf_k,
     )
+    await session.execute(text("SET LOCAL hnsw.iterative_scan = relaxed_order"))
+    await session.execute(text("SET LOCAL pg_trgm.word_similarity_threshold = 0.2"))
     result = await session.execute(text(f"EXPLAIN ANALYZE {_RETRIEVAL_SQL}"), params)
     rows: Sequence[object] = result.scalars().all()
     return [str(line) for line in rows]
