@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * Google Login
-         * @description Start Google OAuth login flow.
+         * @description Start Google OAuth login flow (FR-1.01, ADR-0018).
          */
         get: operations["google_login_api_v1_auth_google_login_get"];
         put?: never;
@@ -33,7 +33,7 @@ export interface paths {
         };
         /**
          * Google Callback
-         * @description Handle Google OAuth callback and issue session + CSRF cookies.
+         * @description Verify OAuth state, exchange code, create DB session, and set cookies.
          */
         get: operations["google_callback_api_v1_auth_google_callback_get"];
         put?: never;
@@ -75,7 +75,7 @@ export interface paths {
         put?: never;
         /**
          * Logout
-         * @description Sign out and clear session cookies.
+         * @description Revoke DB session (if any) and clear session + CSRF cookies (FR-1.02).
          */
         post: operations["logout_api_v1_auth_logout_post"];
         delete?: never;
@@ -409,13 +409,10 @@ export interface components {
             user_id: string;
             /** Email */
             email: string;
-            /**
-             * Workspace Id
-             * Format: uuid
-             */
-            workspace_id: string;
+            /** Workspace Id */
+            workspace_id?: string | null;
             /** Role */
-            role: string;
+            role?: string | null;
         };
         /** Body_upload_file_source_api_v1_sources_upload_post */
         Body_upload_file_source_api_v1_sources_upload_post: {
@@ -761,18 +758,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
+                    "application/json": unknown;
                 };
             };
         };
     };
     google_callback_api_v1_auth_google_callback_get: {
         parameters: {
-            query?: {
-                code?: string;
-                state?: string;
+            query: {
+                code: string;
+                state: string;
             };
             header?: never;
             path?: never;
@@ -786,9 +781,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

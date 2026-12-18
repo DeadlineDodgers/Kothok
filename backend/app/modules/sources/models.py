@@ -2,7 +2,7 @@
 
 import uuid
 
-from sqlalchemy import Index, Integer, String, Text
+from sqlalchemy import Boolean, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -30,3 +30,26 @@ class Source(TenantMixin, Base):
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="pending")
     error_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     page_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+class SourcePage(TenantMixin, Base):
+    """One parsed or crawled page belonging to a source."""
+
+    __tablename__ = "source_page"
+    __table_args__ = (Index("ix_source_page_workspace_source", "workspace_id", "source_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid7,
+    )
+    source_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("source.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    content_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    title: Mapped[str | None] = mapped_column(Text, nullable=True)
+    raw_text: Mapped[str] = mapped_column(Text, nullable=False)
+    is_legacy_bangla: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)

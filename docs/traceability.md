@@ -31,8 +31,8 @@ Status values: `Planned` → `Designed` → `In progress` → `Implemented` → 
 | FR-2.01 | The system shall let owners and staff add a website URL as a source. | P1 | F2 | `04-design/F02-sources-ingestion.md` | #24, #25 | modules/sources/models.py, service.py, router.py, 0002_add_source_table.py | tests/test_sources_api.py | In progress |
 | FR-2.02 | The system shall crawl only pages on the same domain as the source… | P1 | F2 | `04-design/F02-sources-ingestion.md` | #24 | | | Designed |
 | FR-2.03 | The system shall fetch pages with a plain HTTP client first and ren… | P1 | F2 | `04-design/F02-sources-ingestion.md` | #24 | | | Designed |
-| FR-2.04 | The system shall accept uploaded PDF, DOCX, TXT, Markdown, and CSV… | P1 | F2 | `04-design/F02-sources-ingestion.md` | #24 | | | Designed |
-| FR-2.05 | The system shall extract Bangla text as correct Unicode and shall w… | P1 | F2 | `04-design/F02-sources-ingestion.md` | #24 | | | Designed |
+| FR-2.04 | The system shall accept uploaded PDF, DOCX, TXT, Markdown, and CSV… | P1 | F2 (F2-3) | `04-design/F02-sources-ingestion.md` | #26 | modules/sources/upload.py, modules/sources/router.py, core/storage.py | tests/test_sources_upload.py, tests/test_sources_contract.py | In progress |
+| FR-2.05 | The system shall extract Bangla text as correct Unicode and shall w… | P1 | F2 (F2-3) | `04-design/F02-sources-ingestion.md` §13.3 | #26 | modules/sources/parsers.py (F2-3 Slice B) | tests/test_legacy_bangla.py (F2-3 Slice B) | In progress |
 | FR-2.06 | The system shall let owners and staff enter facts and notes manually. | P1 | F2 | `04-design/F02-sources-ingestion.md` | #24 | | | Designed |
 | FR-2.07 | The system shall let owners and staff add vocabulary terms with spe… | P1 | F2 | `04-design/F02-sources-ingestion.md` | #24 | | | Designed |
 | FR-2.08 | The system shall show each source's status (pending, processing, do… | P1 | F2 | `04-design/F02-sources-ingestion.md` | #24, #25 | modules/sources/models.py, service.py, router.py | tests/test_sources_api.py | In progress |
@@ -134,10 +134,10 @@ Status values: `Planned` → `Designed` → `In progress` → `Implemented` → 
 | NFR-S-04 | The crawler shall refuse private, loopback, link-local, and cloud-m… | P1 | Cross-cutting | architecture.md, `04-design/F02-sources-ingestion.md` | #24 | | | Designed |
 | NFR-S-05 | State-changing dashboard requests shall be protected against cross-… | P1 | F1 (F1-2) | `04-design/F01-auth-workspaces.md` | #32 | `backend/app/modules/auth/service.py` (`verify_csrf`) | `backend/tests/test_google_oauth_and_csrf.py` | In progress |
 | NFR-S-06 | The system shall keep an audit log of fact approvals, agent version… | P1 | Cross-cutting | architecture.md | | | | Planned |
-| NFR-S-07 | Uploaded files shall be checked for type and size and stored outsid… | P1 | Cross-cutting | ADR-0017 | #3 (signed URLs) | scripts/check-storage.sh | `make check-storage` (signed URLs only; type and size checks in F2-3) | In progress |
+| NFR-S-07 | Uploaded files shall be checked for type and size and stored outsid… | P1 | F2 (F2-3) | ADR-0017 | #3 (signed URLs), #26 | modules/sources/upload.py, core/storage.py | tests/test_sources_upload.py | In progress |
 | NFR-S-08 | The production server shall accept SSH by key only and expose only… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-R-01 | When a model provider fails or times out, the system shall use the… | P1 | Cross-cutting | architecture.md | | | | Planned |
-| NFR-R-02 | Background jobs shall be idempotent and retried up to three times w… | P1 | Cross-cutting | architecture.md | | | | Planned |
+| NFR-R-02 | Background jobs shall be idempotent and retried up to three times w… | P1 | F2 (F2-3) | architecture.md §6.8 | #26 | modules/sources/jobs.py, core/queue.py | tests/test_ingest_file_job.py (F2-3 Slice B) | In progress |
 | NFR-R-03 | The database and stored files shall be backed up nightly to storage… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-R-04 | Every service shall expose a health check, and failed services shal… | P1 | F0 (F0-2) | architecture.md §11.3 | #3 | docker-compose.yml (healthcheck, restart) | Manual: redis crash → restarted and healthy (F00-2 walkthrough) | In progress |
 | NFR-U-01 | A non-technical owner shall be able to go from sign-up to a tested… | P1 | Cross-cutting | architecture.md | | | | Planned |
@@ -153,9 +153,9 @@ Status values: `Planned` → `Designed` → `In progress` → `Implemented` → 
 | NFR-M-04 | Documentation affected by a change shall be updated in the same pul… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-PO-01 | All backend services shall run from the same Docker Compose definit… | P1 | F0 (F0-2) | architecture.md §12 | #3 | docker-compose.yml, docker-compose.override.yml | CI check planned in F0-3 | In progress |
 | NFR-PO-02 | All environment-specific settings shall come from environment varia… | P1 | F0 (F0-4) | architecture.md | #5 | `backend/app/core/config.py`, `docker-compose.yml` | `backend/tests/test_health.py` | In progress |
-| NFR-PO-03 | File storage shall use the S3 API so that the storage provider can… | P1 | Cross-cutting | architecture.md, `04-design/F02-sources-ingestion.md` | #24 | | | Designed |
+| NFR-PO-03 | File storage shall use the S3 API so that the storage provider can… | P1 | F2 (F2-3) | architecture.md, `04-design/F02-sources-ingestion.md` §13.1 | #26 | backend/app/core/storage.py (FileStorage protocol, S3Storage, FakeStorage) | tests/test_sources_upload.py | In progress |
 | NFR-L-01 | The system shall understand customer input in Bangla script, Englis… | P1 | Cross-cutting | architecture.md | | | | Planned |
-| NFR-L-02 | The system shall store and display Bangla text as Unicode without c… | P1 | F0 (F0-6) | architecture.md §5.2 | #7 | frontend/src/app/globals.css (@fontsource/noto-sans-bengali) | frontend/src/i18n/messages.test.ts | In progress |
+| NFR-L-02 | The system shall store and display Bangla text as Unicode without c… | P1 | F0 (F0-6), F2 (F2-3) | architecture.md §5.2 | #7, #26 | frontend/src/app/globals.css (@fontsource/noto-sans-bengali); modules/sources/parsers.py (NFC normalisation, F2-3 Slice B) | frontend/src/i18n/messages.test.ts; tests/test_ingest_file_job.py (F2-3 Slice B) | In progress |
 | NFR-L-03 | All dashboard and widget text shall be translatable, with complete… | P1 | F0 (F0-6) | ADR-0020 | #7 | frontend/messages/bn.json, frontend/messages/en.json, frontend/eslint.config.mjs | frontend/src/i18n/messages.test.ts | In progress |
 | NFR-L-04 | The selected STT provider's word error rate on the Bangla benchmark… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | VR-E-01 | The e-commerce agent shall not state a price, discount, delivery ch… | P1 | F5, F6 | vertical pack design (F5) | | | | Planned |

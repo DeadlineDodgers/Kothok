@@ -325,7 +325,7 @@ flowchart TB
     A[Owner adds URL or files] --> B[api stores source, enqueues ingest]
     B --> C[httpx fetch: robots.txt, same domain, limits, SSRF guard]
     C --> D[trafilatura, or Playwright for JS-only pages]
-    B --> E[PyMuPDF or python-docx, warn on non-Unicode Bangla]
+    B --> E[pypdf and python-docx, warn on non-Unicode Bangla]
     D & E --> F[Page hashes and structure-aware chunks, status: pending review]
     F --> G[extract: facts, missing and conflict flags]
     F --> H[embed: vectors and trigram index]

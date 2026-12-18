@@ -101,6 +101,14 @@ frontend/src/api/schema.d.ts               Regenerated via make api-client
 - **Read this file:** [backend/alembic/versions/0002_add_source_table.py](../../backend/alembic/versions/0002_add_source_table.py) and [backend/tests/test_sources_api.py](../../backend/tests/test_sources_api.py)
 - **Merged `dev` (#51):** Switched `router.py` to `current_workspace_user` / `WorkspaceUser`, re-pointed `0002_add_source_table` to `0002_app_user_session` (single head), and verified `CSRFMiddleware` (`X-CSRF-Token`) in tests.
 
+### F2-3 Slice A: Upload to file storage (S3)
+
+- **What changed:** Added migration `0003_add_source_page_table.py` (the `source_page` table with RLS and FK cascade), the `SourcePage` model, and two small interfaces in `core/`: `storage.py` (`FileStorage` protocol, `S3Storage` for SeaweedFS, `FakeStorage` for tests) and `queue.py` (`JobQueue` protocol, `ArqQueue`, `FakeQueue`). `POST /api/v1/sources/upload` now really works: it checks the file's content (not the browser's `Content-Type` header), rejects files over 20 MB with `413`, stores the file under `{workspace_id}/sources/{source_id}/{safe_filename}`, inserts the `source` row, and queues `ingest_file_job` on the `ingest` queue. `delete_source` now removes the stored file too.
+- **Why this way:** The API process only saves the file and returns; the slow parsing happens later in the worker (AGENTS.md rule 5). The `FileStorage` and `JobQueue` interfaces keep the rest of the code independent of SeaweedFS and Redis, so tests use fakes and the provider can change later (NFR-PO-03). The job id is the source id, so the same source can never be queued twice.
+- **Rejected:** Reading the whole upload into memory before checking its size (we read it in 1 MB pieces and stop at the limit); trusting the client's `Content-Type` header (a browser can send anything); inserting the row before uploading (an insert failure would leave an orphan file, so we upload first and delete the object if the insert fails).
+- **Read this file:** [backend/app/modules/sources/upload.py](../../backend/app/modules/sources/upload.py) — it holds the type and size checks in one readable place.
+- **F2-3 Slice B** (parse job and Bangla check) is a separate PR on top of this one.
+
 ## 4. Debrief
 
 ### What happened
