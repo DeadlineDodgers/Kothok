@@ -108,7 +108,25 @@ frontend/src/api/schema.d.ts               Regenerated via make api-client
 - **Rejected:** Reading the whole upload into memory before checking its size (we read it in 1 MB pieces and stop at the limit); trusting the client's `Content-Type` header (a browser can send anything); inserting the row before uploading (an insert failure would leave an orphan file, so we upload first and delete the object if the insert fails).
 - **Read this file:** [backend/app/modules/sources/upload.py](../../backend/app/modules/sources/upload.py) — it holds the type and size checks in one readable place.
 - **Merged `dev` (#53):** re-pointed `0003_add_source_page_table` to `0003_workspace_membership` (one head), switched write routes to `require_role("owner", "staff")`, and moved the workspace FK TODO to #54. The job is queued by its short arq name `ingest_file_job`.
-- **F2-3 Slice B** (parse job and Bangla check) is a separate PR on top of this one.
+- **F2-3 Slice B** (parse job and Bangla check) is built in the next PR.
+
+### F2-3 Slice B: Parse job and Bangla check
+
+*Unicode vs legacy Bangla:*
+
+```mermaid
+flowchart TB
+    A[Extracted text + fonts] --> B{Bijoy font like SutonnyMJ?}
+    B -->|Yes| C[is_legacy_bangla = true]
+    B -->|No| D{Unicode Bangla + ASCII check}
+    D -->|Bijoy ASCII pattern| C
+    D -->|Normal Unicode or English| E[is_legacy_bangla = false]
+```
+
+- **What changed:** Added `pypdf` (BSD-3) and `python-docx` (MIT) to `pyproject.toml`/`uv.lock`, created `modules/sources/parsers.py` (PDF/DOCX/UTF-8 parsers, NFC normalisation, 5M char cap, 100 MB DOCX zip-bomb guard, empty/scanned check, and legacy Bangla detector), implemented `ingest_file_job` in `modules/sources/jobs.py` (using `asyncio.to_thread` and `tenant_session`), and added `IngestWorkerSettings` (`queue_name = "ingest"`, `max_tries = 3`) in `worker.py`.
+- **Why this way:** Separate `IngestWorkerSettings` keeps `WorkerSettings` (`embed_chunks_job`) untouched per ADR-0014. Temporary storage/DB errors raise `Retry` with backoff; permanent errors (corrupt, password-protected, scanned/empty, >5M chars) mark `failed` immediately without wasting retries.
+- **Rejected:** PyMuPDF (AGPL-3.0 licence risk); parsing on the event loop (would block arq heartbeats); retrying permanent errors (cannot succeed on retry).
+- **Read this file:** [backend/app/modules/sources/parsers.py](../../backend/app/modules/sources/parsers.py) and [backend/app/modules/sources/jobs.py](../../backend/app/modules/sources/jobs.py)
 
 ## 4. Debrief
 
