@@ -1,6 +1,6 @@
 # F4: Answer Engine and Test Chat, Design
 
-**Version:** 0.1 · **Date:** 2026-12-18 · **Owner:** Samidul Islam (B) · **Reviewers:** Md Hasan Jamil (A), Muhammad Rahatul Islam (C) · **Status:** Draft
+**Version:** 0.2 · **Date:** 2026-12-18 · **Owner:** Samidul Islam (B) · **Reviewers:** Md Hasan Jamil (A), Muhammad Rahatul Islam (C) · **Status:** In review
 
 ## 1. Summary
 
@@ -44,22 +44,24 @@ The Answer Engine takes a customer question (from chat WebSocket or voice-agent)
 | Method / Channel | Path | Request | Response | Auth / role |
 |---|---|---|---|---|
 | WS | `/api/v1/ws/chat` | `ChatQuestion` (`text`) | Stream of `ChatDelta`, `ChatDone(sources)`, `ChatError` | Session cookie (dashboard) or widget token (`F8`) |
-| POST | `/api/v1/workspaces/{id}/jobs/embed-seed` | — | `{"job_id": "..."}` (`202`) | `owner`, `staff` (F4-1 dev/seed trigger) |
+| POST | `/api/v1/workspaces/{id}/jobs/embed-seed` | — | `{"job_id": "..."}` (`202`) | `owner`, `staff` (`{id}` verified against session membership & role per `FR-1.06`) |
 
 ## 5. Data model changes
 
 ```mermaid
 erDiagram
-    WORKSPACE ||--o{ CHUNK : has
+    WORKSPACE ||--o{ KNOWLEDGE_CHUNK : has
     WORKSPACE ||--o{ ANSWER_CACHE : has
-    AGENT_VERSION ||--o{ CHUNK : release_range
+    WORKSPACE ||--o{ KNOWLEDGE_RELEASE : has
+    KNOWLEDGE_RELEASE ||--o{ AGENT_VERSION : pins
     ANSWER_CACHE }o--o{ FACT : invalidates_on_change
 ```
 
-- **`chunks`** *(owned jointly with F2; F4-1 adds `embedding vector(...)` + `pg_trgm` GIN index if not yet created)*: `id`, `workspace_id`, `source_id`, `content`, `embedding`, `review_status`, `valid_from_release`, `valid_to_release`.
-- **`answer_cache`** *(F4-5)*: `id`, `workspace_id`, `question_hash`, `question_embedding`, `answer_text`, `sources`, `linked_fact_ids`, `valid_from_release`, `valid_to_release`.
-- **`workspace_id` + RLS policy:** `FORCE ROW LEVEL SECURITY` on `chunks` and `answer_cache`, filtering by `workspace_id = NULLIF(current_setting('app.workspace_id', true), '')::uuid`.
-- **Indexes:** B-tree `(workspace_id, valid_from_release, valid_to_release)`, GIN trigram on `content` (`gin_trgm_ops`), HNSW on `embedding` for large tenants (exact search for `< ~20k` chunks per ADR-0010).
+- **`knowledge_chunk`** *(created by **F2-5**)*: `id`, `workspace_id`, `source_id`, `source_page_id`, `content`, `heading_path`, `review_status`, `release_from`, `release_to`.
+- **F4 migration (after `F11-3` picks the embedding model and dimension `N`):** F4 adds `embedding vector(N)` plus the HNSW and `pg_trgm` GIN indexes on `knowledge_chunk` in its own migration. Until `F2-5` and `F11-3` land, `F4-1` and `F4-2` use the seed fixture.
+- **`answer_cache`** *(F4-5)*: `id`, `workspace_id`, `question_hash`, `question_embedding`, `answer_text`, `sources`, `linked_fact_ids`, `release_from`, `release_to`.
+- **`workspace_id` + RLS policy:** `FORCE ROW LEVEL SECURITY` on `knowledge_chunk` and `answer_cache`, filtering by `workspace_id = NULLIF(current_setting('app.workspace_id', true), '')::uuid`.
+- **Indexes:** B-tree `(workspace_id, release_from, release_to)`, GIN trigram on `content` (`gin_trgm_ops`), HNSW on `embedding` for large tenants (exact search for `< ~20k` chunks per ADR-0010).
 
 ## 6. Behaviour
 
@@ -81,7 +83,7 @@ flowchart TB
 ## 7. Jobs and processes
 
 - **Hot path (`api` and `voice-agent`):** `AnswerEngine.stream_answer()` runs in-process with shared `asyncpg` pool, `Redis`, and `httpx.AsyncClient`. Never parses files or batch-embeds on the hot path.
-- **Background (`worker` via `arq`):** `embed_chunks_job(ctx, workspace_id, chunk_ids)` embeds chunks in batches using `Embedder` provider (`FakeEmbedder` until `F11-4`) and updates `chunks.embedding` inside `tenant_session(workspace_id)`. Idempotent: skips chunks already embedded unless `force=True`.
+- **Background (`worker` via `arq`):** `embed_chunks_job(ctx, workspace_id: uuid.UUID, ...)` embeds chunks in batches using `Embedder` provider (`FakeEmbedder` until `F11-4`) and updates `knowledge_chunk.embedding` inside `tenant_session(workspace_id)`. Idempotent: skips chunks already embedded unless `force=True`.
 
 ## 8. Edge cases and failures
 
@@ -94,9 +96,10 @@ flowchart TB
 
 ## 9. Security and tenant isolation
 
-- Every SQL query in `retrieval.sql`, `facts_lookup.py`, and `cache.py` runs inside `tenant_session(workspace_id)` (`FORCE ROW LEVEL SECURITY`) and filters by `review_status = 'approved'` and the agent version's knowledge release (`ADR-0026`).
+- `POST /api/v1/workspaces/{id}/jobs/embed-seed` checks `{id}` against the caller's session membership and role (`FR-1.06`) via `require_role("staff")`; `{id}` is never trusted alone.
+- Every SQL query in `retrieval.sql`, `facts_lookup.py`, and `cache.py` runs inside `tenant_session(workspace_id)` (`FORCE ROW LEVEL SECURITY`) and filters by `review_status = 'approved'` and the agent version's `knowledge_release` (`release_from` / `release_to`, `ADR-0026`).
 - Redis cache keys include `{workspace_id}:{release_id}:{question_hash}` so tenants and releases never collide.
-- Isolation tests verify Workspace A never retrieves Workspace B's chunks, facts, or cached answers.
+- Isolation tests verify Workspace A never retrieves Workspace B's `knowledge_chunk`, facts, or `answer_cache` entries.
 
 ## 10. Latency impact
 
@@ -104,8 +107,8 @@ flowchart TB
 
 ## 11. Dependencies and stubs
 
-- **Depends on:** `F0-10` (done), `Embedder`/`Reranker`/`LLM` interfaces (`F0-7`), `chunks` schema (`F2-5` / seed chunks for `F4-1`), `facts` (`F3-4` / seed facts for `F4-5`).
-- **Stub/seed data:** `F4-1` uses a seed chunk fixture + `FakeEmbedder` so `F4-2` can benchmark hybrid SQL before `F2-5` lands.
+- **Depends on:** `F0-10` (done), `Embedder`/`Reranker`/`LLM` interfaces (`F0-7`), `knowledge_chunk` table (`F2-5` creates it; `F4` adds `embedding vector(N)` + indexes after `F11-3`), `facts` (`F3-4` / seed facts for `F4-5`).
+- **Stub/seed data:** Until `F2-5` and `F11-3` land, `F4-1` and `F4-2` use the seed chunk fixture + `FakeEmbedder`.
 - **Provides to others:** `AnswerEngine.stream_answer()` for `F8` (widget), `F9` (voice), `F6` (verification), `F10` (conversations).
 
 ## 12. Test plan
@@ -113,10 +116,11 @@ flowchart TB
 | Level | What |
 |---|---|
 | Unit | Embedding job idempotency, prompt builder (`FR-4.13`), reranker skip/timeout logic, cache key/invalidation |
-| API | WebSocket streaming with sources (`FR-4.10`), "not sure" fallback (`FR-4.07`), `embed-seed` job enqueue |
-| Isolation | Workspace A cannot retrieve Workspace B's chunks or cached answers; unapproved/out-of-release chunks excluded |
+| API | WebSocket streaming with sources (`FR-4.10`), "not sure" fallback (`FR-4.07`), `embed-seed` job enqueue + role check |
+| Isolation | Workspace A cannot retrieve Workspace B's `knowledge_chunk` or `answer_cache`; unapproved/out-of-release chunks excluded |
 | Verification scenarios | Known fact, missing fact, Bangla/English/Banglish, prompt injection |
 
 ## 13. Open questions
 
-- [ ] Confirm exact vector dimension (`384` vs `768` vs `1024`) after `F11-3` benchmark picks the ONNX embedding model.
+- [ ] Confirm exact vector dimension `N` (`384` vs `768` vs `1024`) after `F11-3` benchmark picks the ONNX embedding model.
+- [ ] Accept `ADR-0014` (`arq`) and `ADR-0026` (versioned approved knowledge) with the team this week.

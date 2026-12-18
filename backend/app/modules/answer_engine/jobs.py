@@ -1,5 +1,6 @@
 """Background arq jobs for the Answer Engine (F4-1, ADR-0014)."""
 
+import uuid
 from typing import Any
 
 from app.core.logging import get_logger
@@ -24,7 +25,7 @@ DEFAULT_SEED_CHUNKS: list[dict[str, Any]] = [
 
 async def embed_chunks_job(
     ctx: dict[str, Any],
-    workspace_id: str,
+    workspace_id: uuid.UUID,
     chunks: list[dict[str, Any]] | None = None,
     *,
     force: bool = False,
@@ -40,11 +41,11 @@ async def embed_chunks_job(
         vectors = await embedder.embed([str(c["content"]) for c in to_embed])
         for chunk, vec in zip(to_embed, vectors, strict=True):
             chunk["embedding"] = vec
-        # TODO(#37): Persist chunk embeddings to PostgreSQL inside tenant_session(workspace_id).
+        # TODO(#37): Persist knowledge_chunk embeddings inside tenant_session(workspace_id).
 
     _logger.info(
         "embed_chunks_job_finished",
-        workspace_id=workspace_id,
+        workspace_id=str(workspace_id),
         embedded=len(to_embed),
         skipped=skipped,
     )
