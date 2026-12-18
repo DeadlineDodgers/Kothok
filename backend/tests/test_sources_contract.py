@@ -44,46 +44,37 @@ def test_sources_routes_require_session_cookie() -> None:
 
 
 def test_sources_and_vocabulary_contract_shapes() -> None:
-    """Authenticated requests return the expected F2-1 contract shapes."""
+    """Stub routes for F2-3..F2-6 keep 403 role checks and return 501 not_implemented."""
     client = _make_client()
     ws_id = uuid.uuid4()
     _login(client, ws_id)
-
-    url_res = client.post("/api/v1/sources/url", json={"url": "https://shop.example.com/"})
-    assert url_res.status_code == 201
-    assert url_res.json()["workspace_id"] == str(ws_id)
-    assert url_res.json()["kind"] == "url"
-    assert url_res.json()["status"] == "pending"
 
     upload_res = client.post(
         "/api/v1/sources/upload",
         files={"file": ("catalog.pdf", b"%PDF-1.4 stub", "application/pdf")},
         data={"title": "Catalog"},
     )
-    assert upload_res.status_code == 201
-    assert upload_res.json()["kind"] == "file"
-    assert upload_res.json()["title"] == "Catalog"
+    assert upload_res.status_code == 501
+    assert upload_res.json()["code"] == "not_implemented"
 
     manual_res = client.post(
         "/api/v1/sources/manual",
         json={"title": "Return policy", "content": "7 days"},
     )
-    assert manual_res.status_code == 201
-    assert manual_res.json()["kind"] == "manual"
-
-    list_res = client.get("/api/v1/sources")
-    assert list_res.status_code == 200
-    assert len(list_res.json()["items"]) == 1
-
-    src_id = url_res.json()["id"]
-    assert client.get(f"/api/v1/sources/{src_id}").status_code == 200
-    assert client.delete(f"/api/v1/sources/{src_id}").status_code == 204
+    assert manual_res.status_code == 501
+    assert manual_res.json()["code"] == "not_implemented"
 
     vocab_res = client.post(
         "/api/v1/vocabulary",
         json={"term": "বিকাশ", "variants": ["bkash", "bKash"], "pronunciation": "bi-kash"},
     )
-    assert vocab_res.status_code == 201
-    assert vocab_res.json()["term"] == "বিকাশ"
-    assert client.get("/api/v1/vocabulary").status_code == 200
-    assert client.delete(f"/api/v1/vocabulary/{vocab_res.json()['id']}").status_code == 204
+    assert vocab_res.status_code == 501
+    assert vocab_res.json()["code"] == "not_implemented"
+
+    list_vocab = client.get("/api/v1/vocabulary")
+    assert list_vocab.status_code == 501
+    assert list_vocab.json()["code"] == "not_implemented"
+
+    del_vocab = client.delete(f"/api/v1/vocabulary/{uuid.uuid4()}")
+    assert del_vocab.status_code == 501
+    assert del_vocab.json()["code"] == "not_implemented"
