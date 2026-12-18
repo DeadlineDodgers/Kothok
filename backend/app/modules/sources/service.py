@@ -231,7 +231,6 @@ async def delete_source(
             raise NotFoundError("Source not found")
         s3_key = row.s3_key
         # TODO(#27): the crawl job must stop if its source was deleted.
-        # TODO(#28): knowledge_chunk rows cascade via FK.
         await session.delete(row)
 
     if s3_key:

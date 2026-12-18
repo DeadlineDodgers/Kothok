@@ -226,6 +226,18 @@ async def test_hybrid_search_rrf_release_filter_rls_and_explain(
             """
         )
 
+        # Ensure parent source rows exist when running against F2-5's migrated knowledge_chunk
+        for ws_id, src_id in ((ws_a, source_a), (ws_b, source_b)):
+            async with tenant_session(ws_id, session_factory=factory) as session:
+                await session.execute(
+                    text(
+                        "INSERT INTO source (id, workspace_id, kind, title, status) "
+                        "VALUES (:id, :wid, 'url', 'Hybrid search test source', 'done') "
+                        "ON CONFLICT (id) DO NOTHING"
+                    ),
+                    {"id": str(src_id), "wid": str(ws_id)},
+                )
+
         for row in rows:
             target_ws: uuid.UUID = row[1]
             async with tenant_session(target_ws, session_factory=factory) as session:
@@ -299,6 +311,12 @@ async def test_hybrid_search_rrf_release_filter_rls_and_explain(
             )
             assert bare_results == []
     finally:
+        for ws_id, src_id in ((ws_a, source_a), (ws_b, source_b)):
+            async with tenant_session(ws_id, session_factory=factory) as session:
+                await session.execute(
+                    text("DELETE FROM source WHERE id = :id"),
+                    {"id": str(src_id)},
+                )
         if created_table:
             async with admin_engine.begin() as conn:
                 await conn.execute(text("DROP TABLE IF EXISTS knowledge_chunk"))

@@ -128,6 +128,13 @@ flowchart TB
 - **Rejected:** PyMuPDF (AGPL-3.0 licence risk); parsing on the event loop (would block arq heartbeats); retrying permanent errors (cannot succeed on retry).
 - **Read this file:** [backend/app/modules/sources/parsers.py](../../backend/app/modules/sources/parsers.py) and [backend/app/modules/sources/jobs.py](../../backend/app/modules/sources/jobs.py)
 
+### F2-5: Structure-aware chunker
+
+- **What changed:** Added migration `0004_add_knowledge_chunk_table.py` (with `embedding vector NULL`, B-tree release/source indexes, GIN `gin_trgm_ops` index on `content`, and `enable_rls_sql`), `KnowledgeChunk` model, `modules/sources/chunker.py` (headings/lists/tables/CSV headers, NFC, `MAX_CHUNK_CHARS = 1200`, Bangla `।` sentence breaks that never split inside numbers or `Tk. 60`, `MAX_CHUNKS_PER_SOURCE = 20_000`), wired `ingest_file_job` to parse + chunk + persist atomically in one `tenant_session` transaction, and implemented `chunk_source_job` (registered in `IngestWorkerSettings`) for idempotent re-chunking.
+- **Why this way:** Keeping `embedding` as untyped `vector NULL` lets F4's `retrieval.sql` run against `knowledge_chunk` right away while F11-3 picks the model dimension; doing page + chunk replacement in one transaction prevents half-saved pages if chunk insertion fails.
+- **Rejected:** Enqueueing a second `chunk_source_job` for every normal upload (extra queue hop and partial-state window); fixed `vector(N)` before F11-3.
+- **Read this file:** [backend/app/modules/sources/chunker.py](../../backend/app/modules/sources/chunker.py) and [backend/alembic/versions/0004_add_knowledge_chunk_table.py](../../backend/alembic/versions/0004_add_knowledge_chunk_table.py)
+
 ## 4. Debrief
 
 ### What happened

@@ -1,8 +1,9 @@
 """SQLAlchemy 2.0 models for the sources module (F2-2)."""
 
 import uuid
+from datetime import datetime
 
-from sqlalchemy import Boolean, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -53,3 +54,49 @@ class SourcePage(TenantMixin, Base):
     title: Mapped[str | None] = mapped_column(Text, nullable=True)
     raw_text: Mapped[str] = mapped_column(Text, nullable=False)
     is_legacy_bangla: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+
+class KnowledgeChunk(Base):
+    """One structure-aware chunk derived from a source page (F2-5, ADR-0026)."""
+
+    __tablename__ = "knowledge_chunk"
+    __table_args__ = (
+        Index(
+            "ix_knowledge_chunk_workspace_release",
+            "workspace_id",
+            "review_status",
+            "release_from",
+            "release_to",
+        ),
+        Index("ix_knowledge_chunk_workspace_source", "workspace_id", "source_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid7,
+    )
+    workspace_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        nullable=False,
+    )
+    source_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("source.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    source_page_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("source_page.id", ondelete="CASCADE"),
+        nullable=True,
+    )
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    heading_path: Mapped[str | None] = mapped_column(Text, nullable=True)
+    review_status: Mapped[str] = mapped_column(String(16), nullable=False, default="pending")
+    release_from: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    release_to: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )

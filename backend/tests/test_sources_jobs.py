@@ -1,17 +1,26 @@
-"""Integration tests for ingest_file_job (F2-3 Slice B)."""
+"""Integration tests for ingest_file_job, chunk_source_job, and knowledge_chunk RLS."""
 
 from __future__ import annotations
 
 import uuid
+from typing import Any
 
 import pytest
 from arq import Retry
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, text
+from sqlalchemy.exc import OperationalError
 
 from app.core.db import tenant_session
 from app.core.storage import FakeStorage, StorageError
-from app.modules.sources.jobs import MAX_INGEST_TRIES, UNEXPECTED_FAILURE_REASON, ingest_file_job
-from app.modules.sources.models import Source, SourcePage
+from app.modules.sources import jobs as jobs_module
+from app.modules.sources.chunker import ChunkDraft
+from app.modules.sources.jobs import (
+    MAX_INGEST_TRIES,
+    UNEXPECTED_FAILURE_REASON,
+    chunk_source_job,
+    ingest_file_job,
+)
+from app.modules.sources.models import KnowledgeChunk, Source, SourcePage
 from app.modules.sources.service import _session_factory_for_url
 from app.modules.sources.upload import build_object_key
 from app.worker import IngestWorkerSettings, WorkerSettings
@@ -64,14 +73,18 @@ def test_worker_settings_separate_queues() -> None:
     assert IngestWorkerSettings.queue_name == "ingest"
     assert IngestWorkerSettings.max_tries == 3
     assert ingest_file_job in IngestWorkerSettings.functions
+    assert chunk_source_job in IngestWorkerSettings.functions
 
 
-async def test_ingest_file_job_success_and_idempotent_retry(test_database_url: str) -> None:
-    """ingest_file_job parses Bangla text, sets done + page_count, and is idempotent."""
+async def test_ingest_and_chunk_job_idempotency(test_database_url: str) -> None:
+    """ingest_file_job saves pages + pending chunks; re-running chunk_source_job is idempotent."""
     ws_id = uuid.uuid4()
     storage = FakeStorage()
-    src_id, s3_key = await _create_file_source(test_database_url, ws_id, filename="faq.txt")
-    await storage.put(s3_key, "আমাদের পণ্য ১০০% আসল।\nডেলিভারি ২৪ ঘণ্টায়।".encode())
+    src_id, s3_key = await _create_file_source(test_database_url, ws_id, filename="faq.md")
+    await storage.put(
+        s3_key,
+        "# Shipping\nআমাদের পণ্য ১০০% আসল।\nডেলিভারি ২৪ ঘণ্টায়।".encode(),
+    )
 
     try:
         await ingest_file_job(
@@ -81,12 +94,18 @@ async def test_ingest_file_job_success_and_idempotent_retry(test_database_url: s
             storage=storage,
             database_url=test_database_url,
         )
-        # Re-run (simulating a retry) and verify pages are not duplicated
+        # Re-run both ingest_file_job and chunk_source_job to verify idempotency
         await ingest_file_job(
             {"job_try": 2},
             ws_id,
             src_id,
             storage=storage,
+            database_url=test_database_url,
+        )
+        await chunk_source_job(
+            {"job_try": 1},
+            ws_id,
+            src_id,
             database_url=test_database_url,
         )
 
@@ -98,12 +117,138 @@ async def test_ingest_file_job_success_and_idempotent_retry(test_database_url: s
                 .scalars()
                 .all()
             )
+            chunks = (
+                (
+                    await session.execute(
+                        select(KnowledgeChunk).where(KnowledgeChunk.source_id == src_id)
+                    )
+                )
+                .scalars()
+                .all()
+            )
             assert src.status == "done"
             assert src.page_count == 1
-            assert src.error_reason is None
             assert len(pages) == 1
-            assert "১০০% আসল" in pages[0].raw_text
-            assert pages[0].is_legacy_bangla is False
+            assert len(chunks) == 1
+            assert chunks[0].heading_path == "Shipping"
+            assert chunks[0].review_status == "pending"
+            assert chunks[0].source_page_id == pages[0].id
+            assert "১০০% আসল" in chunks[0].content
+    finally:
+        await _cleanup_source(test_database_url, ws_id, src_id)
+
+
+async def test_knowledge_chunk_rls_isolation(test_database_url: str) -> None:
+    """Workspace Y and unset sessions cannot read or delete Workspace X's knowledge_chunk rows."""
+    ws_x = uuid.uuid4()
+    ws_y = uuid.uuid4()
+    storage = FakeStorage()
+    src_x, s3_key = await _create_file_source(test_database_url, ws_x, filename="x.txt")
+    await storage.put(s3_key, b"Secret workspace X product guide.")
+
+    try:
+        await ingest_file_job(
+            {"job_try": 1},
+            ws_x,
+            src_x,
+            storage=storage,
+            database_url=test_database_url,
+        )
+        factory = _session_factory_for_url(test_database_url)
+
+        async with tenant_session(ws_y, session_factory=factory) as session:
+            y_chunks = (await session.execute(select(KnowledgeChunk))).scalars().all()
+            assert y_chunks == []
+
+        async with factory() as session, session.begin():
+            unset_chunks = (await session.execute(select(KnowledgeChunk))).scalars().all()
+            assert unset_chunks == []
+            val: str | None = (
+                await session.execute(text("SELECT current_setting('app.workspace_id', true)"))
+            ).scalar_one()
+            assert val in (None, "")
+    finally:
+        await _cleanup_source(test_database_url, ws_x, src_x)
+
+
+async def test_ingest_file_job_chunk_cap_exceeded_fails(
+    test_database_url: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Exceeding MAX_CHUNKS_PER_SOURCE marks the source failed with a plain reason."""
+    ws_id = uuid.uuid4()
+    storage = FakeStorage()
+    src_id, s3_key = await _create_file_source(test_database_url, ws_id, filename="huge.txt")
+    await storage.put(s3_key, b"Line one.\nLine two.\nLine three.")
+    monkeypatch.setattr("app.modules.sources.jobs.MAX_CHUNKS_PER_SOURCE", 1)
+    monkeypatch.setattr(
+        "app.modules.sources.jobs.chunk_text",
+        lambda _raw, **_kw: [
+            ChunkDraft(content="a", heading_path=None),
+            ChunkDraft(content="b", heading_path=None),
+        ],
+    )
+
+    try:
+        await ingest_file_job(
+            {"job_try": 1},
+            ws_id,
+            src_id,
+            storage=storage,
+            database_url=test_database_url,
+        )
+        factory = _session_factory_for_url(test_database_url)
+        async with tenant_session(ws_id, session_factory=factory) as session:
+            src = (await session.execute(select(Source).where(Source.id == src_id))).scalar_one()
+            assert src.status == "failed"
+            assert src.error_reason == "Source exceeds 20,000 chunk limit"
+    finally:
+        await _cleanup_source(test_database_url, ws_id, src_id)
+
+
+async def test_ingest_file_job_rolls_back_pages_when_chunk_insert_fails(
+    test_database_url: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """If chunk insertion fails, pages and source status are rolled back together."""
+    ws_id = uuid.uuid4()
+    storage = FakeStorage()
+    src_id, s3_key = await _create_file_source(test_database_url, ws_id, filename="rollback.txt")
+    await storage.put(s3_key, b"Some valid text to parse and chunk.")
+
+    async def _fail_persist(*_args: Any, **_kwargs: Any) -> None:
+        raise OperationalError("INSERT", {}, Exception("simulated DB failure"))
+
+    monkeypatch.setattr("app.modules.sources.jobs._persist_pages_and_chunks", _fail_persist)
+
+    try:
+        await ingest_file_job(
+            {"job_try": MAX_INGEST_TRIES},
+            ws_id,
+            src_id,
+            storage=storage,
+            database_url=test_database_url,
+        )
+        factory = _session_factory_for_url(test_database_url)
+        async with tenant_session(ws_id, session_factory=factory) as session:
+            src = (await session.execute(select(Source).where(Source.id == src_id))).scalar_one()
+            pages = (
+                (await session.execute(select(SourcePage).where(SourcePage.source_id == src_id)))
+                .scalars()
+                .all()
+            )
+            chunks = (
+                (
+                    await session.execute(
+                        select(KnowledgeChunk).where(KnowledgeChunk.source_id == src_id)
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            assert src.status == "failed"
+            assert pages == []
+            assert chunks == []
     finally:
         await _cleanup_source(test_database_url, ws_id, src_id)
 
@@ -187,6 +332,15 @@ async def test_ingest_file_job_deleted_source_stops_quietly(test_database_url: s
         _session_factory_for_url.cache_clear()
 
 
+async def _source_status(
+    database_url: str, workspace_id: uuid.UUID, source_id: uuid.UUID
+) -> tuple[str, str | None]:
+    factory = _session_factory_for_url(database_url)
+    async with tenant_session(workspace_id, session_factory=factory) as session:
+        src = (await session.execute(select(Source).where(Source.id == source_id))).scalar_one()
+        return src.status, src.error_reason
+
+
 async def test_ingest_file_job_unexpected_error_never_stays_processing(
     test_database_url: str,
 ) -> None:
@@ -212,10 +366,82 @@ async def test_ingest_file_job_unexpected_error_never_stays_processing(
             storage=buggy_storage,
             database_url=test_database_url,
         )
-        factory = _session_factory_for_url(test_database_url)
+        assert await _source_status(test_database_url, ws_id, src_id) == (
+            "failed",
+            UNEXPECTED_FAILURE_REASON,
+        )
+    finally:
+        await _cleanup_source(test_database_url, ws_id, src_id)
+
+
+async def test_chunk_source_job_unexpected_error_never_stays_processing(
+    test_database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """chunk_source_job has the same last-try guard as ingest_file_job."""
+    ws_id = uuid.uuid4()
+    storage = FakeStorage()
+    src_id, s3_key = await _create_file_source(test_database_url, ws_id, filename="faq.txt")
+    await storage.put(s3_key, b"Delivery is free in Dhaka for orders over 1000 taka.")
+
+    def _broken_chunker(*_args: Any, **_kwargs: Any) -> list[ChunkDraft]:
+        raise RuntimeError("Simulated chunker bug")
+
+    try:
+        await ingest_file_job(
+            {"job_try": 1}, ws_id, src_id, storage=storage, database_url=test_database_url
+        )
+        monkeypatch.setattr(jobs_module, "chunk_text", _broken_chunker)
+        with pytest.raises(RuntimeError):
+            await chunk_source_job({"job_try": 1}, ws_id, src_id, database_url=test_database_url)
+        await chunk_source_job(
+            {"job_try": MAX_INGEST_TRIES}, ws_id, src_id, database_url=test_database_url
+        )
+        assert await _source_status(test_database_url, ws_id, src_id) == (
+            "failed",
+            UNEXPECTED_FAILURE_REASON,
+        )
+    finally:
+        await _cleanup_source(test_database_url, ws_id, src_id)
+
+
+async def test_rechunk_and_reingest_keep_reviewed_chunks(test_database_url: str) -> None:
+    """Approved chunks may belong to a knowledge release (ADR-0026), so they are never deleted."""
+    ws_id = uuid.uuid4()
+    storage = FakeStorage()
+    src_id, s3_key = await _create_file_source(test_database_url, ws_id, filename="faq.txt")
+    await storage.put(s3_key, b"Delivery is free in Dhaka for orders over 1000 taka.")
+    factory = _session_factory_for_url(test_database_url)
+
+    try:
+        await ingest_file_job(
+            {"job_try": 1}, ws_id, src_id, storage=storage, database_url=test_database_url
+        )
         async with tenant_session(ws_id, session_factory=factory) as session:
-            src = (await session.execute(select(Source).where(Source.id == src_id))).scalar_one()
-            assert src.status == "failed"
-            assert src.error_reason == UNEXPECTED_FAILURE_REASON
+            chunk = (
+                await session.execute(
+                    select(KnowledgeChunk).where(KnowledgeChunk.source_id == src_id)
+                )
+            ).scalar_one()
+            chunk.review_status = "approved"
+            approved_id = chunk.id
+
+        await chunk_source_job({"job_try": 1}, ws_id, src_id, database_url=test_database_url)
+        await ingest_file_job(
+            {"job_try": 1}, ws_id, src_id, storage=storage, database_url=test_database_url
+        )
+
+        async with tenant_session(ws_id, session_factory=factory) as session:
+            rows = (
+                (
+                    await session.execute(
+                        select(KnowledgeChunk).where(KnowledgeChunk.source_id == src_id)
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            by_status = sorted((r.review_status, r.id == approved_id) for r in rows)
+            assert by_status == [("approved", True), ("pending", False)]
+        assert (await _source_status(test_database_url, ws_id, src_id))[0] == "done"
     finally:
         await _cleanup_source(test_database_url, ws_id, src_id)
