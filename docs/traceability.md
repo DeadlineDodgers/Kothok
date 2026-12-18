@@ -37,7 +37,7 @@ Status values: `Planned` → `Designed` → `In progress` → `Implemented` → 
 | FR-2.07 | The system shall let owners and staff add vocabulary terms with spe… | P1 | F2 | `04-design/F02-sources-ingestion.md` | #24 | | | Designed |
 | FR-2.08 | The system shall show each source's status (pending, processing, do… | P1 | F2 | `04-design/F02-sources-ingestion.md` | #24, #25 | modules/sources/models.py, service.py, router.py | tests/test_sources_api.py | In progress |
 | FR-2.09 | The system shall store a content hash for every crawled page. | P1 | F2 | `04-design/F02-sources-ingestion.md` | #24 | | | Designed |
-| FR-2.10 | The system shall split content into chunks along its structure (hea… | P1 | F2 | `04-design/F02-sources-ingestion.md` | #24 | | | Designed |
+| FR-2.10 | The system shall split content into chunks along its structure (hea… | P1 | F2 (F2-5) | `04-design/F02-sources-ingestion.md` | #24, #28 | modules/sources/chunker.py, jobs.py, models.py, 0004_add_knowledge_chunk_table.py | tests/test_sources_chunker.py, tests/test_sources_jobs.py | Implemented |
 | FR-2.11 | The system shall delete a source's chunks, facts, and files when th… | P1 | F2 | `04-design/F02-sources-ingestion.md` | #24, #25 | modules/sources/service.py, router.py (row delete; S3/pages/chunks in F2-3/F2-5) | tests/test_sources_api.py | In progress |
 | FR-3.01 | The system shall extract structured facts from ingested content acc… | P1 | F3 | `04-design/F03-facts-approval.md` | | | | Planned |
 | FR-3.02 | The system shall link every extracted fact to its source (page URL… | P1 | F3 | `04-design/F03-facts-approval.md` | | | | Planned |

@@ -391,6 +391,14 @@ async def test_postgres_retriever_isolates_workspaces(test_database_url: str) ->
                     await conn.execute(text(stmt))
 
         async with tenant_session(ws_a, session_factory=factory) as session:
+            # knowledge_chunk.source_id has an FK to source since F2-5.
+            await session.execute(
+                text(
+                    "INSERT INTO source (id, workspace_id, kind, title, status) "
+                    "VALUES (:id, :wid, 'url', 'Retriever test source', 'done')"
+                ),
+                {"id": str(src_a), "wid": str(ws_a)},
+            )
             await session.execute(
                 text(
                     """
@@ -436,6 +444,8 @@ async def test_postgres_retriever_isolates_workspaces(test_database_url: str) ->
         assert "".join(c.text for c in ws_b_chunks) == NOT_SURE_REPLY_BN
         assert ws_b_chunks[-1].sources == ()
     finally:
+        async with tenant_session(ws_a, session_factory=factory) as session:
+            await session.execute(text("DELETE FROM source WHERE id = :id"), {"id": str(src_a)})
         if created_table:
             async with admin_engine.begin() as conn:
                 await conn.execute(text("DROP TABLE IF EXISTS knowledge_chunk"))
