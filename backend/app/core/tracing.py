@@ -15,6 +15,7 @@ from typing import Protocol, runtime_checkable
 import httpx
 
 from app.core.config import Settings, get_settings
+from app.core.db import uuid7
 from app.core.logging import get_logger
 
 _logger = get_logger(__name__)
@@ -71,6 +72,7 @@ class LangfuseSink:
         self._public_key = cfg.langfuse_public_key
         self._secret_key = cfg.langfuse_secret_key
         self._client = client
+        self._owns_client = client is None
         self._pending: set[asyncio.Task[None]] = set()
 
     @property
@@ -87,7 +89,7 @@ class LangfuseSink:
         now_iso = datetime.now(UTC).isoformat()
         batch: list[dict[str, object]] = [
             {
-                "id": str(uuid.uuid4()),
+                "id": str(uuid7()),
                 "type": "trace-create",
                 "timestamp": now_iso,
                 "body": {
@@ -107,11 +109,11 @@ class LangfuseSink:
         for span in summary.spans:
             batch.append(
                 {
-                    "id": str(uuid.uuid4()),
+                    "id": str(uuid7()),
                     "type": "span-create",
                     "timestamp": now_iso,
                     "body": {
-                        "id": str(uuid.uuid4()),
+                        "id": str(uuid7()),
                         "traceId": summary.trace_id,
                         "name": span.name,
                         "startTime": span.start_time.isoformat(),
@@ -165,6 +167,16 @@ class LangfuseSink:
         self._pending.add(task)
         task.add_done_callback(self._pending.discard)
 
+    async def aclose(self, *, timeout: float = 2.0) -> None:  # noqa: ASYNC109
+        """Wait briefly for pending uploads and close the shared HTTP client."""
+        if self._pending:
+            _, pending = await asyncio.wait(list(self._pending), timeout=timeout)
+            for task in pending:
+                task.cancel()
+        if self._owns_client and self._client is not None:
+            await self._client.aclose()
+            self._client = None
+
 
 class InMemoryTraceSink:
     """Collects completed TraceSummary objects for tests and benchmarks."""
@@ -186,7 +198,7 @@ class AnswerTrace:
         channel: str,
         sink: TraceSink,
     ) -> None:
-        self.trace_id = str(uuid.uuid4())
+        self.trace_id = str(uuid7())
         self._workspace_id = str(workspace_id)
         self._channel = channel
         self._sink = sink
@@ -214,6 +226,23 @@ class AnswerTrace:
                     duration_ms=(t_end - t_start) * 1000.0,
                 )
             )
+
+    def record_span(
+        self,
+        name: str,
+        start_time: datetime,
+        end_time: datetime,
+        duration_ms: float,
+    ) -> None:
+        """Record an externally accumulated span (such as LLM wait time)."""
+        self._spans.append(
+            SpanRecord(
+                name=name,
+                start_time=start_time,
+                end_time=end_time,
+                duration_ms=duration_ms,
+            )
+        )
 
     def mark_llm_start(self) -> None:
         """Record when LLM streaming begins so first-token latency can be measured."""
