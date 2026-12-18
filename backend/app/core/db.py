@@ -109,3 +109,18 @@ async def tenant_session(
             {"wid": str(workspace_id)},
         )
         yield session
+
+
+@asynccontextmanager
+async def user_session(
+    user_id: uuid.UUID,
+    session_factory: async_sessionmaker[AsyncSession] | None = None,
+) -> AsyncIterator[AsyncSession]:
+    """Open a transaction scoped to app.user_id for pre-workspace lookups (ADR-0007)."""
+    factory = session_factory or get_session_factory()
+    async with factory() as session, session.begin():
+        await session.execute(
+            text("SELECT set_config('app.user_id', :uid, true)"),
+            {"uid": str(user_id)},
+        )
+        yield session
