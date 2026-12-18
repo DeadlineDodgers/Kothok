@@ -23,9 +23,12 @@ from app.providers.registry import get_providers
 _logger = get_logger(__name__)
 _SENTENCE_END_RE = re.compile(r"(?<=[.!?।\n])\s+")
 
-# TODO(#38): tune this floor and add a cosine-similarity cutoff once F11 picks the real embedder.
+# TODO(#38): Must be done before v0.1 release (AGENTS.md rule 6): return cosine and
+# trigram similarity from retrieval.sql and skip the LLM when both fall below thresholds
+# tuned in the F11 benchmark. RRF alone only reflects rank (rank 1 is ~0.0164) and does
+# NOT filter unrelated questions when a workspace has approved chunks.
 DEFAULT_MIN_RRF_SCORE = 0.015
-"""Minimum RRF score required before calling the LLM (rank 1 in one list with k=60 is ~0.0164)."""
+"""Rank-only RRF floor; does not filter unrelated questions until F11 similarity cutoffs land."""
 
 
 @runtime_checkable
