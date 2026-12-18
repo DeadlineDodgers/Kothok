@@ -20,6 +20,7 @@ export function MembersManager() {
   const [members, setMembers] = useState<MemberRead[]>([]);
   const [loading, setLoading] = useState(true);
   const [unauthenticated, setUnauthenticated] = useState(false);
+  const [noWorkspace, setNoWorkspace] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
@@ -32,6 +33,7 @@ export function MembersManager() {
     setLoading(true);
     setErrorMsg(null);
     setUnauthenticated(false);
+    setNoWorkspace(false);
     try {
       const meRes = await apiClient.GET("/api/v1/auth/me");
       if (meRes.response.status === 401 || !meRes.data) {
@@ -39,9 +41,14 @@ export function MembersManager() {
         return;
       }
 
-      const activeWorkspaceId = meRes.data.workspace_id;
+      const activeWorkspaceId = meRes.data.workspace_id ?? null;
       setWorkspaceId(activeWorkspaceId);
-      setCurrentRole(meRes.data.role);
+      setCurrentRole(meRes.data.role ?? null);
+      // A new user has no workspace yet, so there are no members to load
+      if (!activeWorkspaceId) {
+        setNoWorkspace(true);
+        return;
+      }
 
       const membersRes = await apiClient.GET(
         "/api/v1/workspaces/{workspace_id}/members",
@@ -156,6 +163,23 @@ export function MembersManager() {
           className="mt-4 inline-block rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
         >
           {tCommon("signIn")}
+        </Link>
+      </div>
+    );
+  }
+
+  if (noWorkspace) {
+    return (
+      <div className="mx-auto max-w-xl rounded-xl border border-border bg-card p-6 shadow-sm">
+        <h1 className="text-xl font-bold text-foreground">{t("title")}</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          {t("noWorkspace")}
+        </p>
+        <Link
+          href="/workspaces/new"
+          className="mt-4 inline-block rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
+        >
+          {tCommon("newWorkspace")}
         </Link>
       </div>
     );

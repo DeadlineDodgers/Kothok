@@ -71,6 +71,7 @@
     "title": "Members & Roles",
     "subtitle": "Invite teammates and manage access for this workspace.",
     "unauthenticated": "Please sign in to view workspace members.",
+    "noWorkspace": "Create or choose a workspace first, then you can manage its members.",
     "loadFailed": "Could not load workspace members.",
     "table": {
       "name": "Name",
