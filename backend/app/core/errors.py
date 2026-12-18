@@ -65,6 +65,13 @@ class ForbiddenError(AppError):
     code = "forbidden"
 
 
+class ConflictError(AppError):
+    """Raised when a resource conflicts with existing state (e.g. duplicate)."""
+
+    status_code = 409
+    code = "conflict"
+
+
 def _error_json(status_code: int, code: str, message: str, details: dict[str, Any]) -> JSONResponse:
     payload = ErrorResponse(code=code, message=message, details=details)
     return JSONResponse(status_code=status_code, content=payload.model_dump())

@@ -83,6 +83,12 @@ sequenceDiagram
 - **Rejected:** Storing raw tokens in DB; checking OAuth state in memory (breaks across restarts/workers).
 - **Read this file:** [backend/app/modules/auth/service.py](../../backend/app/modules/auth/service.py)
 
+### F1-3: Workspaces, roles, invites
+- **What changed:** Added `Workspace`, `Membership`, `Invite` models (`workspaces/models.py`), migration `0003_add_workspace_membership_invite.py` (RLS + `create_workspace_for_user`, `accept_pending_invites`, `switch_session_workspace`, updated `resolve_session`), `require_role()`, `user_session()`, `workspaces/service.py`, `409 account_conflict` mapping, and `test_workspaces_api.py`.
+- **Why this way:** `create_workspace_for_user` atomically creates the workspace and owner membership, `user_session` uses `app.user_id` for `GET /workspaces`, and `tenant_session` + `FORCE ROW LEVEL SECURITY` isolates all workspace data.
+- **Rejected:** Allowing direct `INSERT` on `workspace` without an owner membership; trusting `{workspace_id}` in URL paths without matching the active session.
+- **Read this file:** [backend/app/modules/workspaces/service.py](../../backend/app/modules/workspaces/service.py)
+
 ## 4. Debrief
 
 ### What happened
