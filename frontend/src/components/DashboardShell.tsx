@@ -16,6 +16,7 @@ import {
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/routing";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { WorkspaceSwitcher } from "@/components/WorkspaceSwitcher";
 import { cn } from "@/lib/utils";
 
 type NavKey =
@@ -41,7 +42,7 @@ const NAV_ITEMS: readonly {
   { key: "tests", href: "/dashboard", icon: FlaskConical },
   { key: "conversations", href: "/dashboard", icon: MessageSquare },
   { key: "handoffs", href: "/dashboard", icon: PhoneForwarded },
-  { key: "settings", href: "/dashboard", icon: Settings },
+  { key: "settings", href: "/settings/members", active: true, icon: Settings },
 ];
 
 /** Responsive dashboard shell usable from 360px mobile viewports to desktop (UI-03). */
@@ -117,7 +118,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="hidden items-center justify-end border-b border-border bg-card px-6 py-3 md:flex">
+        <div className="hidden items-center justify-end gap-3 border-b border-border bg-card px-6 py-3 md:flex">
+          <WorkspaceSwitcher />
           <LanguageSwitcher />
         </div>
         <main className="flex-1 p-4 sm:p-6">{children}</main>

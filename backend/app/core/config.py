@@ -28,6 +28,11 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+asyncpg://app:app@db:5432/app"
     database_admin_url: str = ""
     redis_url: str = "redis://redis:6379/0"
+    s3_endpoint: str = "http://seaweedfs:8333"
+    s3_public_endpoint: str = "http://localhost:8333"
+    s3_access_key: str = ""
+    s3_secret_key: str = ""
+    s3_bucket: str = "app"
 
     @model_validator(mode="after")
     def _validate_production_secrets(self) -> "Settings":

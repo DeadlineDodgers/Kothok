@@ -1,4 +1,4 @@
-"""Source CRUD service (F2-2) with 501 stubs for upload, manual, and vocabulary."""
+"""Source CRUD service (F2-2, F2-3) with upload and S3 storage support."""
 
 import uuid
 from functools import lru_cache
@@ -6,8 +6,11 @@ from functools import lru_cache
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.core.db import create_engine, tenant_session
+from app.core.db import create_engine, tenant_session, uuid7
 from app.core.errors import AppError, NotFoundError
+from app.core.logging import get_logger
+from app.core.queue import INGEST_QUEUE, JobQueue
+from app.core.storage import FileStorage
 from app.modules.sources.models import Source
 from app.modules.sources.schemas import (
     SourceKind,
@@ -20,6 +23,15 @@ from app.modules.sources.schemas import (
     VocabularyListResponse,
     VocabularyRead,
 )
+from app.modules.sources.upload import build_object_key, validate_upload
+
+_logger = get_logger(__name__)
+
+INGEST_FILE_JOB = "ingest_file_job"
+"""arq function name for the file ingestion job."""
+
+QUEUE_FAILURE_REASON = "Could not start processing, please try again"
+"""Shown to the user when the job could not be queued (FR-2.08)."""
 
 
 # TODO(#25): switch to a shared session-factory dependency in core/db.py (agree with Samidul).
@@ -74,11 +86,87 @@ async def create_upload_source(
     *,
     filename: str,
     title: str | None,
+    data: bytes,
+    database_url: str,
+    storage: FileStorage,
+    queue: JobQueue,
 ) -> SourceRead:
-    """Validate file, upload to S3, create source, and enqueue ingest_file_job."""
-    # TODO(#26): validate file type/size (<= 20 MB), upload to SeaweedFS, enqueue ingest_file_job.
-    _ = (workspace_id, filename, title)
-    raise AppError("File upload is not implemented yet", code="not_implemented", status_code=501)
+    """Validate a file upload, store it in S3, create the source, and queue the job."""
+    upload = validate_upload(filename, data)
+    source_id = uuid7()
+    s3_key = build_object_key(workspace_id, source_id, upload.filename)
+
+    await storage.put(s3_key, upload.data)
+
+    factory = _session_factory_for_url(database_url)
+    try:
+        async with tenant_session(workspace_id, session_factory=factory) as session:
+            row = Source(
+                id=source_id,
+                workspace_id=workspace_id,
+                kind="file",
+                title=title or upload.filename,
+                url=None,
+                s3_key=s3_key,
+                status="pending",
+                error_reason=None,
+                page_count=0,
+            )
+            session.add(row)
+            await session.flush()
+            await session.refresh(row)
+            read = _to_read(row)
+    except Exception as exc:
+        # The row is missing, so the stored file would be an orphan.
+        try:
+            await storage.delete(s3_key)
+        except Exception as cleanup_exc:  # noqa: BLE001 - keep the original error
+            _logger.error(
+                "orphan_file_delete_failed",
+                s3_key=s3_key,
+                error=str(cleanup_exc),
+            )
+        raise exc
+
+    try:
+        await queue.enqueue(
+            INGEST_FILE_JOB,
+            str(workspace_id),
+            str(source_id),
+            job_id=str(source_id),
+            queue_name=INGEST_QUEUE,
+        )
+    except Exception as exc:  # noqa: BLE001 - the source must not stay pending forever
+        _logger.error("ingest_enqueue_failed", source_id=str(source_id), error=str(exc))
+        await _mark_source_failed(
+            workspace_id,
+            source_id,
+            QUEUE_FAILURE_REASON,
+            database_url=database_url,
+        )
+        failed = await get_source(workspace_id, source_id, database_url=database_url)
+        return failed
+
+    return read
+
+
+async def _mark_source_failed(
+    workspace_id: uuid.UUID,
+    source_id: uuid.UUID,
+    reason: str,
+    *,
+    database_url: str,
+) -> None:
+    """Set a source to `failed` with a short reason the user can understand."""
+    factory = _session_factory_for_url(database_url)
+    async with tenant_session(workspace_id, session_factory=factory) as session:
+        row = (
+            await session.execute(select(Source).where(Source.id == source_id))
+        ).scalar_one_or_none()
+        if row is None:
+            return
+        row.status = "failed"
+        row.error_reason = reason
 
 
 async def create_manual_source(workspace_id: uuid.UUID, body: SourceManualCreate) -> SourceRead:
@@ -130,19 +218,27 @@ async def delete_source(
     source_id: uuid.UUID,
     *,
     database_url: str,
+    storage: FileStorage,
 ) -> None:
     """Delete a source in the current workspace (allowed even while processing)."""
     factory = _session_factory_for_url(database_url)
+    s3_key: str | None = None
     async with tenant_session(workspace_id, session_factory=factory) as session:
         row = (
             await session.execute(select(Source).where(Source.id == source_id))
         ).scalar_one_or_none()
         if row is None:
             raise NotFoundError("Source not found")
-        # TODO(#26): delete uploaded file from SeaweedFS if row.s3_key is set.
+        s3_key = row.s3_key
         # TODO(#27): the crawl job must stop if its source was deleted.
-        # TODO(#28): source_page and knowledge_chunk rows cascade via FK.
+        # TODO(#28): knowledge_chunk rows cascade via FK.
         await session.delete(row)
+
+    if s3_key:
+        try:
+            await storage.delete(s3_key)
+        except Exception as exc:  # noqa: BLE001 - the row is already deleted
+            _logger.error("source_file_delete_failed", s3_key=s3_key, error=str(exc))
 
 
 async def list_vocabulary(workspace_id: uuid.UUID) -> VocabularyListResponse:
