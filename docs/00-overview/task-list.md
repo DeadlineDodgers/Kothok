@@ -1,6 +1,6 @@
 # Task List
 
-**Version:** 1.2 · **Date:** 2026-12-09 · **Owner:** Md Hasan Jamil (A) · **Status:** Draft
+**Version:** 1.3 · **Date:** 2026-12-18 · **Owner:** Md Hasan Jamil (A) · **Status:** Draft
 
 This is the full list of tasks, in order, and the only detailed schedule. You don't need to read it all. Open the week you are in and work from top to bottom. To learn how to give out tasks, read the [team lead guide](team-lead-guide.md).
 
@@ -59,21 +59,23 @@ Goal: a shop owner can sign in and upload a document.
 | **F1-4** Sign-in, workspace and members pages | B | Light | — | F1-3 | Forms, generated client |
 | **F4-1** Answer Engine design; embedding job on seed chunks | B | Standard | — | F0-10 | Embeddings |
 | **F4-2** Hybrid search in one SQL query | B | Deep | FR-4.04, NFR-P-03 | F4-1 | Indexes, `EXPLAIN ANALYZE` |
-| **F11-1** Write the Bangla, English and mixed test set | C | Deep | FR-11.01 | F0-7 | What good evaluation data looks like |
-| **F11-2** Benchmark runner | C | Light | FR-11.02 | F11-1 | Measuring models fairly |
-| **F11-3** Publish results; team picks providers | C | Deep | FR-11.03, NFR-L-04 | F11-2 | Deciding from data |
-| **F5-1** Agent design and contract | C | Standard | — | F0-10 | Schema design |
-| **F5-2** Immutable agent versions, validation, and the shared audit log | C | Deep | FR-5.04, FR-5.05, NFR-S-06 | F5-1 | Versioned data |
+| **F11-1** Write the Bangla, English and mixed test set | B | Deep | FR-11.01 | F0-7 | What good evaluation data looks like |
+| **F11-2** Benchmark runner | B | Light | FR-11.02 | F11-1 | Measuring models fairly |
+| **F11-3** Publish results; team picks providers | B | Deep | FR-11.03, NFR-L-04 | F11-2 | Deciding from data |
+| **F5-1** Agent design and contract | A | Standard | — | F0-10 | Schema design |
+| **F5-2** Immutable agent versions, validation, and the shared audit log | A | Deep | FR-5.04, FR-5.05, NFR-S-06 | F5-1 | Versioned data |
 | **F5-3** Vertical packs: e-commerce, then bank and Islamic | C | Standard | FR-5.01, FR-5.06, VR-E-01, VR-E-03, VR-E-04, VR-B-01, VR-B-02, VR-B-03, VR-I-01, VR-I-02 | F5-2 | Rules as configuration |
 | **F5-4** Agent settings page | C | Light | FR-5.02, FR-5.03 | F5-2 | Forms and validation |
 
 **This week is crowded. Finish these first:**
 
-- Jamil: F2-2, F2-3, F2-5
-- Samidul: F1-2, F1-3, F4-2
-- Rahatul: F11-3, F5-2
+- Jamil: F2-2, F2-3, F2-5, then F5-1
+- Samidul: F1-2, F1-3, F4-2, then F11-1 → F11-3
+- Rahatul: away this week (see the note below)
 
 The rest can move to Week 2.
+
+**Change on 2026-12-18:** Rahatul cannot work this week. His Week 1 tasks moved: F11-1, F11-2, F11-3 to Samidul (they unblock his F4-3 through F11-4), and F5-1, F5-2 to Jamil (F5-1 this week, F5-2 early Week 2). F5-3 and F5-4 stay with Rahatul for when he is back. The team still picks the providers together in F11-3.
 
 **Finished when:** you can sign in with Google, create a shop, upload a PDF, and see its text split into pieces. The AI providers are chosen. Release `v0.1`.
 
