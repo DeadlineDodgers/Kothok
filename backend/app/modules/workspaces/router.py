@@ -18,7 +18,7 @@ from app.modules.workspaces.schemas import (
 
 router = APIRouter(prefix="/workspaces", tags=["workspaces"])
 
-_STUB_WORKSPACE_ID = uuid.UUID("01933b4a-0000-7000-8000-000000000001")
+_STUB_WORKSPACE_ID = uuid.UUID("0193a000-0000-7000-8000-000000000001")
 
 
 @router.get("", response_model=list[WorkspaceRead])

@@ -9,6 +9,11 @@ from pydantic import BaseModel, Field
 from app.modules.auth.schemas import WorkspaceRole
 
 Vertical = Literal["ecommerce", "bank", "islamic"]
+Language = Literal["bn", "en"]
+
+
+def _default_languages() -> list[Language]:
+    return ["bn", "en"]
 
 
 class WorkspaceCreate(BaseModel):
@@ -17,7 +22,7 @@ class WorkspaceCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     website_url: str = Field(min_length=1, max_length=500)
     vertical: Vertical
-    languages: list[str] = Field(default_factory=lambda: ["bn", "en"])
+    languages: list[Language] = Field(default_factory=_default_languages)
     timezone: str = "Asia/Dhaka"
 
 
@@ -28,7 +33,7 @@ class WorkspaceRead(BaseModel):
     name: str
     website_url: str
     vertical: Vertical
-    languages: list[str]
+    languages: list[Language]
     timezone: str
     created_at: datetime
 

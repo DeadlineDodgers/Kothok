@@ -32,7 +32,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_origins=[cfg.frontend_url],
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-        allow_headers=["Content-Type", "X-Request-ID"],
+        allow_headers=["Content-Type", "X-Request-ID", "X-CSRF-Token"],
     )
     register_exception_handlers(application)
     application.include_router(auth_router, prefix="/api/v1")

@@ -8,7 +8,7 @@
 Dashboard users need simple, secure sign-in. Storing passwords adds risk. Roles must stay under our control.
 
 ## Decision
-FastAPI handles **Google OAuth** (Authlib). After sign-in, the backend issues **its own session JWT** in an `httpOnly`, `Secure`, `SameSite=Lax` cookie. Online, the cookie is set on the shared parent domain; on a laptop, the dashboard and API both use `localhost`. Roles and workspace membership live in our database.
+FastAPI handles **Google OAuth** (Authlib). After sign-in, the backend creates a **`session` row** in PostgreSQL (storing only the SHA-256 `token_hash`, `user_id`, `workspace_id`, and `expires_at` for instant logout/revocation) and issues the opaque token in an `httpOnly`, `Secure`, `SameSite=Lax` cookie. Online, the cookie is set on the shared parent domain; on a laptop, the dashboard and API both use `localhost`. Roles and workspace membership live in our database.
 
 ## Alternatives considered
 | Option | Pros | Cons |

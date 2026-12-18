@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-DEFAULT_DEV_WORKSPACE_ID = uuid.UUID("01933b4a-0000-7000-8000-000000000001")
+DEFAULT_DEV_WORKSPACE_ID = uuid.UUID("0193a000-0000-7000-8000-000000000001")
 WorkspaceRole = Literal["owner", "staff", "reviewer"]
 
 

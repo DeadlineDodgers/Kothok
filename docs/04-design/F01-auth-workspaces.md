@@ -1,6 +1,6 @@
 # F1: Auth, Workspaces, and Roles, Design
 
-**Version:** 0.1 · **Date:** 2026-12-18 · **Owner:** Samidul Islam (B) · **Reviewers:** Md Hasan Jamil (A), Muhammad Rahatul Islam (C) · **Status:** Draft
+**Version:** 0.2 · **Date:** 2026-12-18 · **Owner:** Samidul Islam (B) · **Reviewers:** Md Hasan Jamil (A), Muhammad Rahatul Islam (C) · **Status:** In review
 
 ## 1. Summary
 
@@ -22,16 +22,30 @@ This feature lets dashboard users sign in with Google (without passwords), creat
 | NFR-S-02 | Never store user passwords |
 | NFR-S-05 | CSRF protection on state-changing dashboard requests |
 
-**Out of scope:** Email/SSO login for bank staff without Google accounts (tracked as TBD-3), email delivery of invite links (invites are stored in DB and accepted on sign-in or via invite token).
+**Out of scope:** Email/SSO login for bank staff without Google accounts (tracked as TBD-3), email delivery of invite links (invites are stored in DB and accepted on sign-in).
 
 ## 3. User flow
 
 1. User opens `/en/sign-in` (or `/bn/sign-in`) and clicks **Sign in with Google** (or **Dev Login** locally).
-2. Backend redirects to Google OAuth, verifies the callback, upserts the `users` row, accepts any pending email invites, and sets an `httpOnly` session cookie + readable `kothok_csrf` cookie.
+2. Backend redirects to Google OAuth, verifies the callback, upserts `app_user`, calls `accept_pending_invites(email, user_id)`, creates a `session` row, and sets an `httpOnly` session cookie + readable `kothok_csrf` cookie.
 3. User lands on `/dashboard`:
    - If they have no workspace, they create one (`/workspaces/new`: name, website URL, vertical, languages, timezone) and automatically become its `owner`.
    - If they belong to multiple workspaces, they can switch active workspace from the workspace switcher.
 4. On `/settings/members`, an `owner` can invite a teammate by email and role, or change an existing member's role.
+
+### Role permission matrix (`FR-1.04`–`FR-1.06`)
+
+Every workspace-scoped endpoint checks the caller's role via `Depends(require_role(...))`:
+
+| Action | `owner` | `staff` | `reviewer` |
+|---|---|---|---|
+| View workspace, sources, facts, agent, tests | Yes | Yes | Yes |
+| Add, edit, or delete sources (`F2`) | Yes | Yes | No |
+| Approve or edit facts / source text (`F3`) | Yes | Yes | Yes (domain reviewer for bank/Islamic) |
+| Edit agent settings & prompts (`F5`) | Yes | Yes | No |
+| Run verification & view reports (`F6`–`F7`) | Yes | Yes | Yes |
+| Publish agent version (`F7` / `VR-B-04`, `VR-I-03`) | Yes | No | Approves bank/Islamic gate |
+| Invite members & change roles (`F1-3`) | Yes | No | No |
 
 ## 4. API contract
 
@@ -58,21 +72,26 @@ All routes live under `/api/v1`.
 
 ```mermaid
 erDiagram
-    USER ||--o{ MEMBERSHIP : has
+    APP_USER ||--o{ MEMBERSHIP : has
     WORKSPACE ||--o{ MEMBERSHIP : has
     WORKSPACE ||--o{ INVITE : has
-    USER ||--o{ SESSION : owns
+    APP_USER ||--o{ SESSION : owns
 ```
 
-- **`users`**: `id` (UUIDv7 PK), `email` (unique, lowercase), `name`, `google_sub` (unique), `created_at`, `updated_at`.
-- **`workspaces`**: `id` (UUIDv7 PK), `name`, `website_url`, `vertical` (`ecommerce` | `bank` | `islamic`), `languages` (`text[]`), `timezone`, `created_at`, `updated_at`.
-- **`memberships`**: `id` (UUIDv7 PK), `workspace_id` (UUID NOT NULL FK), `user_id` (UUID NOT NULL FK), `role` (`owner` | `staff` | `reviewer`), `created_at`, `updated_at`. Unique `(workspace_id, user_id)`.
-- **`invites`**: `id` (UUIDv7 PK), `workspace_id` (UUID NOT NULL FK), `email`, `role`, `invited_by` (UUID FK), `accepted_at` (nullable), `created_at`, `updated_at`. Unique `(workspace_id, email)`.
-- **`sessions`**: `id` (UUIDv7 PK), `user_id` (UUID NOT NULL FK), `workspace_id` (UUID nullable), `token_hash` (unique), `expires_at`, `revoked_at` (nullable), `created_at`.
-- **`workspace_id` + RLS policy:**
-  - `workspaces`: `FORCE ROW LEVEL SECURITY`; policy allows rows where `id = current_setting('app.workspace_id', true)::uuid` OR (read-only) `EXISTS` in `memberships` for `app.user_id` (ADR-0007 narrow path).
-  - `memberships` & `invites`: `FORCE ROW LEVEL SECURITY`; policy filters by `workspace_id = current_setting('app.workspace_id', true)::uuid` (plus read-only `user_id = current_setting('app.user_id', true)::uuid` on `memberships`).
-- **Migrations:** `0002_add_users_and_sessions` (F1-2), `0003_add_workspaces_memberships_invites` (F1-3).
+*(Singular table names match `architecture.md` §9.2 and `ADR-0007`.)*
+
+- **`app_user`**: `id` (UUIDv7 PK), `email` (unique, lowercase), `name`, `google_sub` (unique), `created_at`, `updated_at`.
+- **`workspace`**: `id` (UUIDv7 PK), `name`, `website_url`, `vertical` (`ecommerce` | `bank` | `islamic`), `languages` (`text[]`, `"bn"` / `"en"`), `timezone`, `created_at`, `updated_at`.
+- **`membership`**: `id` (UUIDv7 PK), `workspace_id` (UUID NOT NULL FK), `user_id` (UUID NOT NULL FK), `role` (`owner` | `staff` | `reviewer`), `created_at`, `updated_at`. Unique `(workspace_id, user_id)`.
+- **`invite`**: `id` (UUIDv7 PK), `workspace_id` (UUID NOT NULL FK), `email`, `role`, `invited_by` (UUID FK), `accepted_at` (nullable), `created_at`, `updated_at`. Unique `(workspace_id, email)`.
+- **`session`**: `id` (UUIDv7 PK), `user_id` (UUID NOT NULL FK), `workspace_id` (UUID nullable), `token_hash` (unique SHA-256), `expires_at`, `revoked_at` (nullable), `created_at`.
+- **RLS policies (`FORCE ROW LEVEL SECURITY` on all 5 tables):**
+  - `app_user`: read-only `id = NULLIF(current_setting('app.user_id', true), '')::uuid` OR `EXISTS (SELECT 1 FROM membership m WHERE m.user_id = app_user.id AND m.workspace_id = NULLIF(current_setting('app.workspace_id', true), '')::uuid)`.
+  - `workspace`: `id = NULLIF(current_setting('app.workspace_id', true), '')::uuid` OR (read-only) `EXISTS (SELECT 1 FROM membership m WHERE m.workspace_id = workspace.id AND m.user_id = NULLIF(current_setting('app.user_id', true), '')::uuid)`.
+  - `membership`: `workspace_id = NULLIF(current_setting('app.workspace_id', true), '')::uuid` OR (read-only) `user_id = NULLIF(current_setting('app.user_id', true), '')::uuid`.
+  - `invite`: `workspace_id = NULLIF(current_setting('app.workspace_id', true), '')::uuid`.
+  - `session`: `user_id = NULLIF(current_setting('app.user_id', true), '')::uuid` (resolved via `resolve_session(token_hash)` `SECURITY DEFINER` on sign-in/request auth).
+- **Migrations:** Added in `F1-2` (`add_app_user_and_session`) and `F1-3` (`add_workspace_membership_invite`). If another feature merges a migration first, rebase and re-point `down_revision` so `alembic heads` stays at one head (`AGENTS.md` rule 11).
 
 ## 6. Behaviour
 
@@ -88,20 +107,20 @@ sequenceDiagram
     G-->>U: 302 /auth/google/callback?code=...
     U->>A: GET /auth/google/callback
     A->>G: Exchange code for ID token
-    A->>D: Upsert user, accept invites, create session
+    A->>D: Upsert app_user, accept_pending_invites(), insert session
     A-->>U: Set httpOnly session + CSRF cookies, 302 /dashboard
 ```
 
 ## 7. Jobs and processes
 
-All F1 work runs in the `api` process (short DB queries and OAuth HTTP calls via shared `httpx.AsyncClient`). No background `worker` jobs needed.
+All F1 work runs in the `api` process (short DB queries and OAuth HTTP calls via Authlib / shared `httpx.AsyncClient`). No background `worker` jobs needed.
 
 ## 8. Edge cases and failures
 
 | Case | Behaviour |
 |---|---|
 | Invalid or expired OAuth `state` | Reject callback with `400` / redirect to sign-in with error code |
-| User signs in with pending invite email | Automatically create `memberships` row and mark `invites.accepted_at` |
+| User signs in with pending invite email | `accept_pending_invites(email, user_id)` (`SECURITY DEFINER`) inserts `membership` and sets `accepted_at` |
 | Last `owner` tries to demote themselves | Reject with `400 bad_request` so a workspace always has at least one `owner` |
 | Missing or mismatched `X-CSRF-Token` on `POST`/`PATCH`/`DELETE` | Reject with `403 forbidden` (`NFR-S-05`) |
 | Google OAuth unavailable or `GOOGLE_CLIENT_ID` unset | Return `503` on `/auth/google/login` (use `/auth/dev-login` locally) |
@@ -109,29 +128,29 @@ All F1 work runs in the `api` process (short DB queries and OAuth HTTP calls via
 ## 9. Security and tenant isolation
 
 - **No passwords (`NFR-S-02`):** Authentication is Google OAuth only (plus `dev-login` disabled in production).
-- **Session cookies (`FR-1.02`):** `httpOnly=True`, `SameSite="lax"`, `secure=(app_env == "production")`. Session token is stored hashed (`SHA-256`) in `sessions` so logout/revocation works immediately.
-- **CSRF (`NFR-S-05`):** Double-submit cookie (`kothok_csrf`, readable by frontend JS) checked against `X-CSRF-Token` header on all cookie-authenticated state-changing endpoints.
-- **RLS (`NFR-S-01`, ADR-0007):** `app.user_id` is set only for `GET /workspaces` and `switch-workspace`; all workspace-scoped endpoints verify membership + role and open `tenant_session(workspace_id)`. Isolation tests prove Workspace A cannot see Workspace B's memberships or invites.
+- **Session cookies (`FR-1.02`, `ADR-0018`):** `httpOnly=True`, `SameSite="lax"`, `secure=(app_env == "production")`. Opaque random token stored hashed (`SHA-256` `token_hash`) in `session` so logout/revocation is immediate.
+- **CORS & CSRF (`NFR-S-05`):** CORS `allow_headers` includes `X-CSRF-Token` (`main.py`). Double-submit cookie (`kothok_csrf`, readable by frontend JS) checked against `X-CSRF-Token` header on all cookie-authenticated state-changing endpoints.
+- **RLS (`NFR-S-01`, ADR-0007):** `app.user_id` is set only for user-level lookups (`GET /workspaces`, `switch-workspace`, `app_user` self-row); `accept_pending_invites` and `resolve_session` are narrow `SECURITY DEFINER` functions. All workspace-scoped endpoints verify membership + role and open `tenant_session(workspace_id)`.
 
 ## 10. Latency impact
 
-Does not touch the Answer Engine hot path. Session lookup is one indexed query by `token_hash` (or signed JWT + revocation check).
+Does not touch the Answer Engine hot path. Session lookup is one indexed query on `session.token_hash`.
 
 ## 11. Dependencies and stubs
 
 - **Depends on:** `F0-10` (done), `core/db.py` (`tenant_session`, `Base`, `uuid7`).
-- **Stub/seed data:** `backend/scripts/seed.py` will be updated in `F1-3` to seed the demo user and demo shop workspace in PostgreSQL.
-- **Provides to others:** `current_user`, `require_role(...)`, `workspaces` / `memberships` tables for `F2`, `F3`, `F5`, `F6`, `F10`.
+- **Stub/seed data:** `backend/scripts/seed.py` seeds the demo shop (`0193a000-0000-7000-8000-000000000001`). Contract stubs use that same `DEMO_SHOP_ID` until `F1-3` persists workspaces in PostgreSQL.
+- **Provides to others:** `current_user`, `require_role(...)`, `workspace` / `membership` tables for `F2`, `F3`, `F5`, `F6`, `F10`.
 
 ## 12. Test plan
 
 | Level | What |
 |---|---|
 | Unit | Session token hashing, CSRF verification, last-owner guard, role hierarchy |
-| API | Google OAuth callback (mocked `httpx`), dev-login disabled in prod, logout, workspace CRUD, role checks, CSRF rejection |
-| Isolation | Workspace A cannot read/modify Workspace B's `workspaces`, `memberships`, or `invites`; `app.user_id` only sees own memberships |
+| API | Google OAuth callback (mocked Authlib), dev-login disabled in prod, logout, workspace CRUD, role checks, CSRF rejection |
+| Isolation | Workspace A cannot read/modify Workspace B's `workspace`, `membership`, `invite`, or `app_user`; `app.user_id` only sees own memberships |
 | Frontend / E2E | Vitest tests for sign-in, workspace creation form, and members table (`en` & `bn`) |
 
 ## 13. Open questions
 
-- [ ] Confirm `authlib` vs lightweight `httpx` OAuth2 + ID token verification for Google OAuth (both avoid extra heavy deps; `httpx` is already in `backend`? No, `httpx` is in `dev` group — we will move `httpx` or add `authlib` in `F1-2`).
+- [x] **Google OAuth library:** Decided by `ADR-0018` — use **Authlib** in FastAPI (`F1-2`).
