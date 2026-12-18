@@ -4,6 +4,150 @@
  */
 
 export interface paths {
+    "/api/v1/agents/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Agent Versions
+         * @description List agent versions for the signed-in workspace.
+         */
+        get: operations["list_agent_versions_api_v1_agents_versions_get"];
+        put?: never;
+        /**
+         * Create Agent Version
+         * @description Create a new immutable agent version.
+         */
+        post: operations["create_agent_version_api_v1_agents_versions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agents/versions/{version_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Agent Version
+         * @description Get a single agent version by ID.
+         */
+        get: operations["get_agent_version_api_v1_agents_versions__version_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agents/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Generate Agent Version
+         * @description Generate an initial agent version from the workspace's vertical pack.
+         */
+        post: operations["generate_agent_version_api_v1_agents_generate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agents/versions/{version_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore Agent Version
+         * @description Restore a retired agent version back to live.
+         */
+        post: operations["restore_agent_version_api_v1_agents_versions__version_id__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agents/versions/{version_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish Agent Version
+         * @description Publish a ready agent version to live.
+         */
+        post: operations["publish_agent_version_api_v1_agents_versions__version_id__publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agents/vertical-pack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Vertical Pack
+         * @description Return the vertical pack rules for the signed-in workspace.
+         */
+        get: operations["get_vertical_pack_api_v1_agents_vertical_pack_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audit-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Audit Logs
+         * @description List immutable audit log entries for the signed-in workspace.
+         */
+        get: operations["list_audit_logs_api_v1_audit_logs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/google/login": {
         parameters: {
             query?: never;
@@ -398,6 +542,151 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * AgentGenerateRequest
+         * @description Request body to generate an initial agent config from vertical defaults.
+         */
+        AgentGenerateRequest: {
+            /** Name */
+            name?: string | null;
+        };
+        /**
+         * AgentVersionCreate
+         * @description Request body to create a new immutable agent version.
+         */
+        AgentVersionCreate: {
+            /** Name */
+            name: string;
+            /**
+             * Tone
+             * @enum {string}
+             */
+            tone: "friendly" | "formal" | "concise";
+            /** Voice */
+            voice: string;
+            /** Greeting */
+            greeting: string;
+            /** Languages */
+            languages: ("bn" | "en" | "mixed")[];
+        };
+        /**
+         * AgentVersionListResponse
+         * @description List wrapper for workspace agent versions.
+         */
+        AgentVersionListResponse: {
+            /** Items */
+            items: components["schemas"]["AgentVersionRead"][];
+        };
+        /**
+         * AgentVersionRead
+         * @description Public representation of an immutable agent version.
+         */
+        AgentVersionRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Workspace Id
+             * Format: uuid
+             */
+            workspace_id: string;
+            /** Version Number */
+            version_number: number;
+            /**
+             * Vertical
+             * @enum {string}
+             */
+            vertical: "ecommerce" | "bank" | "islamic";
+            /** Name */
+            name: string;
+            /**
+             * Tone
+             * @enum {string}
+             */
+            tone: "friendly" | "formal" | "concise";
+            /** Voice */
+            voice: string;
+            /** Greeting */
+            greeting: string;
+            /** Languages */
+            languages: ("bn" | "en" | "mixed")[];
+            /** Knowledge Release */
+            knowledge_release: number;
+            /** Config Snapshot */
+            config_snapshot: {
+                [key: string]: unknown;
+            };
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "not_ready" | "needs_fixes" | "ready" | "live" | "retired";
+            /** Reviewer Approved By */
+            reviewer_approved_by?: string | null;
+            /** Reviewer Approved At */
+            reviewer_approved_at?: string | null;
+            /**
+             * Created By
+             * Format: uuid
+             */
+            created_by: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * AuditLogListResponse
+         * @description List wrapper for workspace audit log entries.
+         */
+        AuditLogListResponse: {
+            /** Items */
+            items: components["schemas"]["AuditLogRead"][];
+        };
+        /**
+         * AuditLogRead
+         * @description Immutable audit log entry (NFR-S-06).
+         */
+        AuditLogRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Workspace Id
+             * Format: uuid
+             */
+            workspace_id: string;
+            /**
+             * Actor Id
+             * Format: uuid
+             */
+            actor_id: string;
+            /** Actor Role */
+            actor_role: string;
+            /** Action */
+            action: string;
+            /** Entity Type */
+            entity_type: string;
+            /**
+             * Entity Id
+             * Format: uuid
+             */
+            entity_id: string;
+            /** Details */
+            details: {
+                [key: string]: unknown;
+            };
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
          * AuthUserResponse
          * @description Authenticated user and active workspace context.
          */
@@ -637,6 +926,32 @@ export interface components {
             ctx?: Record<string, never>;
         };
         /**
+         * VerticalPackRead
+         * @description Vertical pack rules, restricted topics, and gates applied to a workspace.
+         */
+        VerticalPackRead: {
+            /**
+             * Vertical
+             * @enum {string}
+             */
+            vertical: "ecommerce" | "bank" | "islamic";
+            /** Requires Reviewer Approval */
+            requires_reviewer_approval: boolean;
+            /** Restricted Topics */
+            restricted_topics: string[];
+            /** Handoff Triggers */
+            handoff_triggers: string[];
+            /**
+             * Default Tone
+             * @enum {string}
+             */
+            default_tone: "friendly" | "formal" | "concise";
+            /** Default Greeting En */
+            default_greeting_en: string;
+            /** Default Greeting Bn */
+            default_greeting_bn: string;
+        };
+        /**
          * VocabularyCreate
          * @description Request body for adding a domain vocabulary term.
          */
@@ -743,6 +1058,237 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list_agent_versions_api_v1_agents_versions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentVersionListResponse"];
+                };
+            };
+        };
+    };
+    create_agent_version_api_v1_agents_versions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentVersionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentVersionRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_agent_version_api_v1_agents_versions__version_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentVersionRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    generate_agent_version_api_v1_agents_generate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentGenerateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentVersionRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_agent_version_api_v1_agents_versions__version_id__restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentVersionRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_agent_version_api_v1_agents_versions__version_id__publish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentVersionRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_vertical_pack_api_v1_agents_vertical_pack_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerticalPackRead"];
+                };
+            };
+        };
+    };
+    list_audit_logs_api_v1_audit_logs_get: {
+        parameters: {
+            query?: {
+                entity_type?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditLogListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     google_login_api_v1_auth_google_login_get: {
         parameters: {
             query?: never;

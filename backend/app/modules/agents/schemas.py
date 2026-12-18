@@ -1,0 +1,91 @@
+"""Pydantic v2 contracts for agent versions, vertical packs, and audit logs (F5-1)."""
+
+import uuid
+from datetime import datetime
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+VerticalKind = Literal["ecommerce", "bank", "islamic"]
+AgentTone = Literal["friendly", "formal", "concise"]
+AgentLanguage = Literal["bn", "en", "mixed"]
+AgentVersionStatus = Literal["draft", "not_ready", "needs_fixes", "ready", "live", "retired"]
+
+
+class AgentGenerateRequest(BaseModel):
+    """Request body to generate an initial agent config from vertical defaults."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+
+
+class AgentVersionCreate(BaseModel):
+    """Request body to create a new immutable agent version."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=120)
+    tone: AgentTone
+    voice: str = Field(min_length=1, max_length=80)
+    greeting: str = Field(min_length=1, max_length=500)
+    languages: list[AgentLanguage] = Field(min_length=1)
+
+
+class AgentVersionRead(BaseModel):
+    """Public representation of an immutable agent version."""
+
+    id: uuid.UUID
+    workspace_id: uuid.UUID
+    version_number: int
+    vertical: VerticalKind
+    name: str
+    tone: AgentTone
+    voice: str
+    greeting: str
+    languages: list[AgentLanguage]
+    knowledge_release: int
+    config_snapshot: dict[str, Any]
+    status: AgentVersionStatus
+    reviewer_approved_by: uuid.UUID | None = None
+    reviewer_approved_at: datetime | None = None
+    created_by: uuid.UUID
+    created_at: datetime
+
+
+class AgentVersionListResponse(BaseModel):
+    """List wrapper for workspace agent versions."""
+
+    items: list[AgentVersionRead]
+
+
+class VerticalPackRead(BaseModel):
+    """Vertical pack rules, restricted topics, and gates applied to a workspace."""
+
+    vertical: VerticalKind
+    requires_reviewer_approval: bool
+    restricted_topics: list[str]
+    handoff_triggers: list[str]
+    default_tone: AgentTone
+    default_greeting_en: str
+    default_greeting_bn: str
+
+
+class AuditLogRead(BaseModel):
+    """Immutable audit log entry (NFR-S-06)."""
+
+    id: uuid.UUID
+    workspace_id: uuid.UUID
+    actor_id: uuid.UUID
+    actor_role: str
+    action: str
+    entity_type: str
+    entity_id: uuid.UUID
+    details: dict[str, Any]
+    created_at: datetime
+
+
+class AuditLogListResponse(BaseModel):
+    """List wrapper for workspace audit log entries."""
+
+    items: list[AuditLogRead]
