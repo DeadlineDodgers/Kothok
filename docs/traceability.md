@@ -14,7 +14,7 @@ Status values: `Planned` → `Designed` → `In progress` → `Implemented` → 
 | UI-02 | The dashboard shall let the user switch the interface language betw… | P1 | F0 (F0-6) | architecture.md §5 | #7 | frontend/src/components/LanguageSwitcher.tsx, frontend/src/i18n/routing.ts | frontend/src/components/LanguageSwitcher.test.tsx | In progress |
 | UI-03 | The dashboard shall be usable on screens from 360 px wide (mobile)… | P1 | F0 (F0-6) | architecture.md §5 | #7 | frontend/src/components/DashboardShell.tsx | frontend/src/components/DashboardShell.test.tsx | In progress |
 | UI-04 | The widget shall show a launcher button that opens a panel with cha… | P1 | Cross-cutting | architecture.md | | | | Planned |
-| UI-05 | Long-running operations (crawling, extraction, test runs) shall sho… | P1 | Cross-cutting | architecture.md | | | | Planned |
+| UI-05 | Long-running operations (crawling, extraction, test runs) shall sho… | P1 | Cross-cutting | architecture.md, `04-design/F02-sources-ingestion.md` | #24 | | | Designed |
 | HW-01 | Voice mode shall use the end customer's device microphone and speak… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | CI-01 | All external traffic shall use HTTPS/WSS (TLS 1.2 or later). | P1 | Cross-cutting | architecture.md | | | | Planned |
 | CI-02 | The dashboard shall communicate with the backend through a versione… | P1 | F0 (F0-8) | architecture.md §5.2, §6.3 | #9 | frontend/src/api/schema.d.ts, frontend/src/api/client.ts, Makefile (`api-client`) | frontend/src/api/client.test.ts | Implemented |
@@ -28,17 +28,17 @@ Status values: `Planned` → `Designed` → `In progress` → `Implemented` → 
 | FR-1.06 | The system shall check the user's role in the workspace on every AP… | P1 | F1 | `04-design/F01-auth-workspaces.md` | | | | Planned |
 | FR-1.07 | The system shall let a user who belongs to several workspaces switc… | P1 | F1 | `04-design/F01-auth-workspaces.md` | | | | Planned |
 | FR-1.08 | The system shall provide a development-only sign-in stub that is di… | P1 | F0 (F0-9), F1 | `04-design/F01-auth-workspaces.md` | #10 | `backend/app/modules/auth/router.py`, `service.py` | `backend/tests/test_dev_auth.py` | In progress |
-| FR-2.01 | The system shall let owners and staff add a website URL as a source. | P1 | F2 | `04-design/F02-sources-ingestion.md` | | | | Planned |
-| FR-2.02 | The system shall crawl only pages on the same domain as the source… | P1 | F2 | `04-design/F02-sources-ingestion.md` | | | | Planned |
-| FR-2.03 | The system shall fetch pages with a plain HTTP client first and ren… | P1 | F2 | `04-design/F02-sources-ingestion.md` | | | | Planned |
-| FR-2.04 | The system shall accept uploaded PDF, DOCX, TXT, Markdown, and CSV… | P1 | F2 | `04-design/F02-sources-ingestion.md` | | | | Planned |
-| FR-2.05 | The system shall extract Bangla text as correct Unicode and shall w… | P1 | F2 | `04-design/F02-sources-ingestion.md` | | | | Planned |
-| FR-2.06 | The system shall let owners and staff enter facts and notes manually. | P1 | F2 | `04-design/F02-sources-ingestion.md` | | | | Planned |
-| FR-2.07 | The system shall let owners and staff add vocabulary terms with spe… | P1 | F2 | `04-design/F02-sources-ingestion.md` | | | | Planned |
-| FR-2.08 | The system shall show each source's status (pending, processing, do… | P1 | F2 | `04-design/F02-sources-ingestion.md` | | | | Planned |
-| FR-2.09 | The system shall store a content hash for every crawled page. | P1 | F2 | `04-design/F02-sources-ingestion.md` | | | | Planned |
-| FR-2.10 | The system shall split content into chunks along its structure (hea… | P1 | F2 | `04-design/F02-sources-ingestion.md` | | | | Planned |
-| FR-2.11 | The system shall delete a source's chunks, facts, and files when th… | P1 | F2 | `04-design/F02-sources-ingestion.md` | | | | Planned |
+| FR-2.01 | The system shall let owners and staff add a website URL as a source. | P1 | F2 | `04-design/F02-sources-ingestion.md` | #24 | | | Designed |
+| FR-2.02 | The system shall crawl only pages on the same domain as the source… | P1 | F2 | `04-design/F02-sources-ingestion.md` | #24 | | | Designed |
+| FR-2.03 | The system shall fetch pages with a plain HTTP client first and ren… | P1 | F2 | `04-design/F02-sources-ingestion.md` | #24 | | | Designed |
+| FR-2.04 | The system shall accept uploaded PDF, DOCX, TXT, Markdown, and CSV… | P1 | F2 | `04-design/F02-sources-ingestion.md` | #24 | | | Designed |
+| FR-2.05 | The system shall extract Bangla text as correct Unicode and shall w… | P1 | F2 | `04-design/F02-sources-ingestion.md` | #24 | | | Designed |
+| FR-2.06 | The system shall let owners and staff enter facts and notes manually. | P1 | F2 | `04-design/F02-sources-ingestion.md` | #24 | | | Designed |
+| FR-2.07 | The system shall let owners and staff add vocabulary terms with spe… | P1 | F2 | `04-design/F02-sources-ingestion.md` | #24 | | | Designed |
+| FR-2.08 | The system shall show each source's status (pending, processing, do… | P1 | F2 | `04-design/F02-sources-ingestion.md` | #24 | | | Designed |
+| FR-2.09 | The system shall store a content hash for every crawled page. | P1 | F2 | `04-design/F02-sources-ingestion.md` | #24 | | | Designed |
+| FR-2.10 | The system shall split content into chunks along its structure (hea… | P1 | F2 | `04-design/F02-sources-ingestion.md` | #24 | | | Designed |
+| FR-2.11 | The system shall delete a source's chunks, facts, and files when th… | P1 | F2 | `04-design/F02-sources-ingestion.md` | #24 | | | Designed |
 | FR-3.01 | The system shall extract structured facts from ingested content acc… | P1 | F3 | `04-design/F03-facts-approval.md` | | | | Planned |
 | FR-3.02 | The system shall link every extracted fact to its source (page URL… | P1 | F3 | `04-design/F03-facts-approval.md` | | | | Planned |
 | FR-3.03 | The system shall flag expected facts that were not found in any sou… | P1 | F3 | `04-design/F03-facts-approval.md` | | | | Planned |
@@ -124,14 +124,14 @@ Status values: `Planned` → `Designed` → `In progress` → `Implemented` → 
 | NFR-P-03 | The Answer Engine's own processing (excluding model provider time)… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-P-04 | Answers served from the answer cache or fact lookup shall start wit… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-P-05 | Dashboard API requests, excluding long-running jobs, shall respond… | P1 | Cross-cutting | architecture.md | | | | Planned |
-| NFR-P-06 | The system shall ingest a 100-page website within 10 minutes. | P1 | Cross-cutting | architecture.md | | | | Planned |
+| NFR-P-06 | The system shall ingest a 100-page website within 10 minutes. | P1 | Cross-cutting | architecture.md, `04-design/F02-sources-ingestion.md` | #24 | | | Designed |
 | NFR-P-07 | The production server shall support at least 10 simultaneous chat s… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-P-08 | The JavaScript that the widget loads before voice mode is started s… | P1 | F8 | `04-design/F08-chat-widget.md` | | | | Planned |
 | NFR-P-09 | The widget shall download the LiveKit client only after the end cus… | P1 | F8, F9 | `04-design/F08-chat-widget.md` | | | | Planned |
 | NFR-S-01 | The system shall prevent any workspace from reading or changing ano… | P1 | F0 (F0-5) | ADR-0007 | #6 | `backend/app/core/db.py`, `backend/app/core/rls.py`, `backend/alembic/versions/0001_add_rls_probes_pattern.py` | `backend/tests/test_db_unit.py`, `backend/tests/test_rls_isolation.py` | In progress |
 | NFR-S-02 | The system shall not store user passwords. | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-S-03 | Secrets shall be read only from environment variables and shall nev… | P1 | F0 (F0-4) | architecture.md | #5 | `backend/app/core/config.py` | `backend/tests/test_health.py` | In progress |
-| NFR-S-04 | The crawler shall refuse private, loopback, link-local, and cloud-m… | P1 | Cross-cutting | architecture.md | | | | Planned |
+| NFR-S-04 | The crawler shall refuse private, loopback, link-local, and cloud-m… | P1 | Cross-cutting | architecture.md, `04-design/F02-sources-ingestion.md` | #24 | | | Designed |
 | NFR-S-05 | State-changing dashboard requests shall be protected against cross-… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-S-06 | The system shall keep an audit log of fact approvals, agent version… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-S-07 | Uploaded files shall be checked for type and size and stored outsid… | P1 | Cross-cutting | ADR-0017 | #3 (signed URLs) | scripts/check-storage.sh | `make check-storage` (signed URLs only; type and size checks in F2-3) | In progress |
@@ -153,7 +153,7 @@ Status values: `Planned` → `Designed` → `In progress` → `Implemented` → 
 | NFR-M-04 | Documentation affected by a change shall be updated in the same pul… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-PO-01 | All backend services shall run from the same Docker Compose definit… | P1 | F0 (F0-2) | architecture.md §12 | #3 | docker-compose.yml, docker-compose.override.yml | CI check planned in F0-3 | In progress |
 | NFR-PO-02 | All environment-specific settings shall come from environment varia… | P1 | F0 (F0-4) | architecture.md | #5 | `backend/app/core/config.py`, `docker-compose.yml` | `backend/tests/test_health.py` | In progress |
-| NFR-PO-03 | File storage shall use the S3 API so that the storage provider can… | P1 | Cross-cutting | architecture.md | | | | Planned |
+| NFR-PO-03 | File storage shall use the S3 API so that the storage provider can… | P1 | Cross-cutting | architecture.md, `04-design/F02-sources-ingestion.md` | #24 | | | Designed |
 | NFR-L-01 | The system shall understand customer input in Bangla script, Englis… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-L-02 | The system shall store and display Bangla text as Unicode without c… | P1 | F0 (F0-6) | architecture.md §5.2 | #7 | frontend/src/app/globals.css (@fontsource/noto-sans-bengali) | frontend/src/i18n/messages.test.ts | In progress |
 | NFR-L-03 | All dashboard and widget text shall be translatable, with complete… | P1 | F0 (F0-6) | ADR-0020 | #7 | frontend/messages/bn.json, frontend/messages/en.json, frontend/eslint.config.mjs | frontend/src/i18n/messages.test.ts | In progress |
