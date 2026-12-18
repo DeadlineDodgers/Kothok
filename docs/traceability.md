@@ -50,7 +50,7 @@ Status values: `Planned` → `Designed` → `In progress` → `Implemented` → 
 | FR-4.01 | The system shall answer questions using only approved content of th… | P1 | F4 | `04-design/F04-answer-engine.md` | | | | Planned |
 | FR-4.02 | The system shall return a pre-verified cached answer when a questio… | P1 | F4 | `04-design/F04-answer-engine.md` | | | | Planned |
 | FR-4.03 | The system shall answer structured questions (price, charge, hours,… | P1 | F4 | `04-design/F04-answer-engine.md` | | | | Planned |
-| FR-4.04 | The system shall retrieve content with combined semantic (vector) a… | P1 | F4 | `04-design/F04-answer-engine.md` | | | | Planned |
+| FR-4.04 | The system shall retrieve content with combined semantic (vector) a… | P1 | F4 (F4-2) | `04-design/F04-answer-engine.md` | #37 | `answer_engine/retrieval.sql`, `answer_engine/retrieval.py` | `tests/test_hybrid_search.py` | Implemented |
 | FR-4.05 | The system shall rerank retrieved content within a configurable tim… | P1 | F4 | `04-design/F04-answer-engine.md` | | | | Planned |
 | FR-4.06 | The system shall stream answers token by token to chat and sentence… | P1 | F4 | `04-design/F04-answer-engine.md` | | | | Planned |
 | FR-4.07 | The system shall reply that it is not sure and offer a handoff when… | P1 | F4 | `04-design/F04-answer-engine.md` | | | | Planned |
@@ -121,7 +121,7 @@ Status values: `Planned` → `Designed` → `In progress` → `Implemented` → 
 | FR-12.07 | The system shall alert the owner when a regression run lowers the s… | P2 | F12 | `04-design/F12-change-detection.md` | | | | Planned |
 | NFR-P-01 | The system shall start playing the voice answer within 1.5 s (p50)… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-P-02 | The system shall deliver the first chat token within 1.0 s (p50) af… | P1 | Cross-cutting | architecture.md | | | | Planned |
-| NFR-P-03 | The Answer Engine's own processing (excluding model provider time)… | P1 | Cross-cutting | architecture.md | | | | Planned |
+| NFR-P-03 | The Answer Engine's own processing (excluding model provider time)… | P1 | F4 (F4-2) | architecture.md, `04-design/F04-answer-engine.md` | #37 | `answer_engine/retrieval.sql`, `answer_engine/retrieval.py` | `tests/test_hybrid_search.py` (`EXPLAIN ANALYZE`) | In progress |
 | NFR-P-04 | Answers served from the answer cache or fact lookup shall start wit… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-P-05 | Dashboard API requests, excluding long-running jobs, shall respond… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-P-06 | The system shall ingest a 100-page website within 10 minutes. | P1 | Cross-cutting | architecture.md, `04-design/F02-sources-ingestion.md` | #24 | | | Designed |

@@ -75,10 +75,16 @@ sequenceDiagram
 ## 3. Build log
 
 ### F4-1: Answer Engine design; embedding job on seed chunks
-- **What changed:**
-- **Why this way:**
-- **Rejected:**
-- **Read this file:**
+- **What changed:** Added `F04-answer-engine.md`, `app/worker.py`, `answer_engine/jobs.py` (`embed_chunks_job`), and `tests/test_embed_job.py`.
+- **Why this way:** Batch embedding runs in the `arq` `worker` so `api` and `voice-agent` never block the event loop.
+- **Rejected:** Embedding inside request handlers.
+- **Read this file:** [backend/app/modules/answer_engine/jobs.py](../../backend/app/modules/answer_engine/jobs.py)
+
+### F4-2: Hybrid search in one SQL query
+- **What changed:** Added `answer_engine/retrieval.sql` (pgvector cosine + `pg_trgm` `similarity`/`word_similarity` + RRF in one query), `answer_engine/retrieval.py` (`hybrid_search`, `explain_hybrid_search`), and `tests/test_hybrid_search.py`.
+- **Why this way:** One SQL round trip filters by `workspace_id`, `review_status = 'approved'`, release window (`release_from` / `release_to`), and `FORCE ROW LEVEL SECURITY` while merging semantic and Bangla/English trigram signals (`ADR-0010`, `ADR-0026`).
+- **Rejected:** Two separate DB round trips merged in Python, or PostgreSQL full-text search (no Bangla stemmer).
+- **Read this file:** [backend/app/modules/answer_engine/retrieval.sql](../../backend/app/modules/answer_engine/retrieval.sql)
 
 ## 4. Debrief
 
