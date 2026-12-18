@@ -7,6 +7,7 @@ from app.core.config import Settings, get_settings
 from app.core.errors import register_exception_handlers
 from app.core.logging import RequestIDMiddleware, configure_logging
 from app.modules.auth.router import router as auth_router
+from app.modules.auth.service import CSRFMiddleware
 from app.modules.conversations.ws import router as chat_router
 from app.modules.sources.router import router as sources_router
 from app.modules.workspaces.router import router as workspaces_router
@@ -27,6 +28,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         application.dependency_overrides[get_settings] = lambda: settings
 
     application.add_middleware(RequestIDMiddleware)
+    application.add_middleware(CSRFMiddleware)
     # The dashboard runs on another origin and sends the session cookie.
     application.add_middleware(
         CORSMiddleware,

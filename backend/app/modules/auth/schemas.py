@@ -22,6 +22,13 @@ class AuthUserResponse(BaseModel):
 
     user_id: uuid.UUID
     email: str
+    workspace_id: uuid.UUID | None = None
+    role: str | None = None
+
+
+class WorkspaceUser(AuthUserResponse):
+    """Authenticated user guaranteed to have an active workspace and role."""
+
     workspace_id: uuid.UUID
     role: str
 

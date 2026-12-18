@@ -53,13 +53,14 @@ async def chat_socket(
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return
     user = _authenticate(websocket, settings)
-    if user is None:
+    if user is None or user.workspace_id is None:
         _logger.warning("chat_socket_rejected", reason="session")
         await websocket.close(code=CLOSE_UNAUTHORIZED)
         return
+    workspace_id = user.workspace_id
 
     await websocket.accept()
-    log = _logger.bind(workspace_id=str(user.workspace_id))
+    log = _logger.bind(workspace_id=str(workspace_id))
     try:
         while True:
             raw = await websocket.receive_text()
@@ -70,7 +71,7 @@ async def chat_socket(
                 continue
 
             # Workspace comes from the signed cookie, never from the message.
-            request = AnswerRequest(workspace_id=user.workspace_id, question=question.text)
+            request = AnswerRequest(workspace_id=workspace_id, question=question.text)
             try:
                 async for chunk in engine.stream_answer(request):
                     if chunk.text:
