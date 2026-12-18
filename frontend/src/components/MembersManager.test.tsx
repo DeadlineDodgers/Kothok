@@ -161,4 +161,32 @@ describe("MembersManager (F1-4)", () => {
       screen.queryByRole("button", { name: enMessages.members.inviteSubmit }),
     ).not.toBeInTheDocument();
   });
+
+  it("asks a user without a workspace to create one and skips the members call", async () => {
+    getMock.mockResolvedValueOnce({
+      data: {
+        user_id: "u3",
+        email: "new@demo.local",
+        workspace_id: null,
+        role: null,
+      },
+      response: { status: 200 },
+    });
+
+    render(
+      <NextIntlClientProvider locale="en" messages={enMessages}>
+        <MembersManager />
+      </NextIntlClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(enMessages.members.noWorkspace),
+      ).toBeInTheDocument();
+    });
+    expect(
+      screen.getByRole("link", { name: enMessages.common.newWorkspace }),
+    ).toHaveAttribute("href", "/workspaces/new");
+    expect(getMock).toHaveBeenCalledTimes(1);
+  });
 });

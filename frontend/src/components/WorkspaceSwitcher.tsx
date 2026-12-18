@@ -29,7 +29,7 @@ export function WorkspaceSwitcher() {
           return;
         }
         setSignedIn(true);
-        setActiveWorkspaceId(meRes.data.workspace_id);
+        setActiveWorkspaceId(meRes.data.workspace_id ?? null);
 
         const listRes = await apiClient.GET("/api/v1/workspaces");
         if (!cancelled && listRes.data) {
@@ -53,7 +53,7 @@ export function WorkspaceSwitcher() {
         body: { workspace_id: nextWorkspaceId },
       });
       if (data) {
-        setActiveWorkspaceId(data.workspace_id);
+        setActiveWorkspaceId(data.workspace_id ?? null);
         router.refresh();
       }
     } finally {

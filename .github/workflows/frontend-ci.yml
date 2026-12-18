@@ -1,0 +1,96 @@
+name: Frontend CI
+
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint-and-test:
+    name: Frontend lint, type-check, test, and build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      # Build-time value only; no backend is called in CI
+      NEXT_PUBLIC_API_URL: http://localhost:8000
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm (version from package.json)
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: frontend/package.json
+
+      - name: Set up Node.js 22 (same as frontend/Dockerfile)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.14.0"
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: ESLint
+        run: pnpm lint
+
+      - name: TypeScript type check
+        run: pnpm typecheck
+
+      - name: Vitest
+        run: pnpm test
+
+      - name: Next.js build (sizes in the job summary)
+        run: |
+          pnpm build | tee build.log
+          { echo '### Dashboard bundle size (no limit yet)'; echo '```'; sed -n '/^Route/,/^$/p' build.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+  api-client:
+    name: API client matches OpenAPI
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv and Python 3.12
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: "backend/uv.lock"
+
+      - name: Export OpenAPI from the backend
+        working-directory: backend
+        run: |
+          uv sync --frozen
+          uv run python -c "import json; from app.main import app; print(json.dumps(app.openapi()))" > ../frontend/openapi.json
+
+      - name: Set up pnpm (version from package.json)
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: frontend/package.json
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.14.0"
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      # Same steps as `make api-client`; a diff means someone skipped it (AGENTS.md rule 9)
+      - name: Regenerate client and fail on diff
+        working-directory: frontend
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm generate:api
+          rm openapi.json
+          git diff --exit-code src/api/schema.d.ts || { echo "schema.d.ts is out of date: run 'make api-client' and commit the result"; exit 1; }
