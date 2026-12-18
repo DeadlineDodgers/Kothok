@@ -77,7 +77,7 @@ Priority: **P1** = course project build · **P2** = MVP for real pilots · **P3*
 ### A. Core platform
 
 #### 4.1 Accounts, Workspaces, and Tenant Isolation (P1)
-- Sign up / log in with Google (OAuth); our own session JWT in an httpOnly cookie. No passwords stored.
+- Sign up / log in with Google (OAuth); our own session (opaque token in an httpOnly cookie, stored hashed in the database). No passwords stored.
 - One workspace per business. Each one is a **separate context environment**: its own sources, facts, knowledge base, agents, tests, and conversations.
 - Strict isolation: every query is filtered by tenant. **Cross-tenant leakage tests** are part of the verification suite.
 - Roles and permissions checked on every API route.

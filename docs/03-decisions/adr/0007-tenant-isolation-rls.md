@@ -12,6 +12,7 @@ All business tables have `workspace_id`. PostgreSQL **Row-Level Security** with 
 
 **Finding the workspace before it is known** uses only these narrow paths:
 - **Signed-in users:** `app.user_id` is set from the session. An extra read-only policy lets users see their own `membership` rows, the `workspace` rows they belong to, and their own `app_user` row (plus teammates who share a `membership` in the active `app.workspace_id`).
+- **Sign-in and session lookup:** `upsert_app_user(p_google_sub, p_email, p_name)` finds or creates the user by Google id and returns only the user id; `resolve_session(p_token_hash)` returns only the user id and active workspace id of a valid, unrevoked session. Both run before `app.user_id` is known.
 - **Pending invites at sign-in:** the database function `accept_pending_invites(p_email, p_user_id)` matches pending `invite` rows by email, inserts `membership` rows, and marks `accepted_at` before a workspace is selected.
 - **Widgets:** the database function `resolve_widget(public_key)` returns only the widget id, workspace id, and allowed domains.
 - **Scheduled jobs:** the database function `list_workspace_ids()` returns only ids; each workspace is then processed in its own tenant session.

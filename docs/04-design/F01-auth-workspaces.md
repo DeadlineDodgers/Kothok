@@ -1,6 +1,6 @@
 # F1: Auth, Workspaces, and Roles, Design
 
-**Version:** 0.2 · **Date:** 2026-12-18 · **Owner:** Samidul Islam (B) · **Reviewers:** Md Hasan Jamil (A), Muhammad Rahatul Islam (C) · **Status:** In review
+**Version:** 0.3 · **Date:** 2026-12-18 · **Owner:** Samidul Islam (B) · **Reviewers:** Md Hasan Jamil (A), Muhammad Rahatul Islam (C) · **Status:** In review
 
 ## 1. Summary
 
@@ -27,7 +27,7 @@ This feature lets dashboard users sign in with Google (without passwords), creat
 ## 3. User flow
 
 1. User opens `/en/sign-in` (or `/bn/sign-in`) and clicks **Sign in with Google** (or **Dev Login** locally).
-2. Backend redirects to Google OAuth, verifies the callback, upserts `app_user`, calls `accept_pending_invites(email, user_id)`, creates a `session` row, and sets an `httpOnly` session cookie + readable `kothok_csrf` cookie.
+2. Backend redirects to Google OAuth, verifies the callback, calls `upsert_app_user(google_sub, email, name)`, calls `accept_pending_invites(email, user_id)`, creates a `session` row, and sets an `httpOnly` session cookie + readable `kothok_csrf` cookie.
 3. User lands on `/dashboard`:
    - If they have no workspace, they create one (`/workspaces/new`: name, website URL, vertical, languages, timezone) and automatically become its `owner`.
    - If they belong to multiple workspaces, they can switch active workspace from the workspace switcher.
@@ -40,12 +40,16 @@ Every workspace-scoped endpoint checks the caller's role via `Depends(require_ro
 | Action | `owner` | `staff` | `reviewer` |
 |---|---|---|---|
 | View workspace, sources, facts, agent, tests | Yes | Yes | Yes |
-| Add, edit, or delete sources (`F2`) | Yes | Yes | No |
-| Approve or edit facts / source text (`F3`) | Yes | Yes | Yes (domain reviewer for bank/Islamic) |
-| Edit agent settings & prompts (`F5`) | Yes | Yes | No |
-| Run verification & view reports (`F6`–`F7`) | Yes | Yes | Yes |
-| Publish agent version (`F7` / `VR-B-04`, `VR-I-03`) | Yes | No | Approves bank/Islamic gate |
-| Invite members & change roles (`F1-3`) | Yes | No | No |
+| Add or delete sources, manual notes, vocabulary (`FR-2.01`, `FR-2.06`, `FR-2.07`) | Yes | Yes | No |
+| Re-crawl a website source (`FR-12.01`) | Yes | No | No |
+| Approve, edit, or reject facts and source text (`FR-3.05`, `FR-3.08`) | Yes | No | Yes |
+| Edit agent settings, restore a version (`FR-5.02`, `FR-5.04`) | Yes | No | No |
+| Add custom scenarios, override a verdict (`FR-6.04`, `FR-7.04`) | Yes | No | Yes |
+| Run verification and view reports (`F6`–`F7`) | Yes | Yes | Yes |
+| Publish an agent version (`FR-8.02`); reviewer approval required by bank/Islamic packs (`FR-7.06`) | Yes | No | Gives the required approval |
+| Invite members and change roles (`FR-1.05`) | Yes | No | No |
+
+Staff add content but never approve it, so the person who adds a fact is not the person who checks it.
 
 ## 4. API contract
 
@@ -107,7 +111,7 @@ sequenceDiagram
     G-->>U: 302 /auth/google/callback?code=...
     U->>A: GET /auth/google/callback
     A->>G: Exchange code for ID token
-    A->>D: Upsert app_user, accept_pending_invites(), insert session
+    A->>D: upsert_app_user(), accept_pending_invites(), insert session
     A-->>U: Set httpOnly session + CSRF cookies, 302 /dashboard
 ```
 
