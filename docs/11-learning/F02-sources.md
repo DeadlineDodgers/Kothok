@@ -99,6 +99,7 @@ frontend/src/api/schema.d.ts               Regenerated via make api-client
 - **Why this way:** Kept `POST /sources/manual` as a stub because `source_page` (where manual text lives) is added in F2-3; kept `workspace` FK out until F1-3 creates the `workspace` table (`TODO(#33)`).
 - **Rejected:** Editing `core/db.py` in this PR to add a shared session-factory dependency (shared `core/` changes should be agreed with Samidul first, so we kept `_session_factory_for_url` local with `TODO(#25)`), adding `source_page`/`knowledge_chunk` early (belongs to F2-3/F2-5), or rejecting deletes on `processing` sources.
 - **Read this file:** [backend/alembic/versions/0002_add_source_table.py](../../backend/alembic/versions/0002_add_source_table.py) and [backend/tests/test_sources_api.py](../../backend/tests/test_sources_api.py)
+- **Merged `dev` (#51):** Switched `router.py` to `current_workspace_user` / `WorkspaceUser`, re-pointed `0002_add_source_table` to `0002_app_user_session` (single head), and verified `CSRFMiddleware` (`X-CSRF-Token`) in tests.
 
 ## 4. Debrief
 

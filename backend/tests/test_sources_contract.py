@@ -19,6 +19,7 @@ def _login(client: TestClient, workspace_id: uuid.UUID) -> None:
         json={"email": "owner@example.com", "workspace_id": str(workspace_id), "role": "owner"},
     )
     assert res.status_code == 200
+    client.headers["X-CSRF-Token"] = client.cookies["kothok_csrf"]
 
 
 def test_sources_routes_require_session_cookie() -> None:

@@ -24,19 +24,24 @@ def _make_async_client(test_database_url: str) -> AsyncClient:
     return AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
 
 
-async def _login_cookie(
+async def _login_cookies(
     client: AsyncClient,
     workspace_id: uuid.UUID,
     *,
     role: str = "owner",
     email: str = "owner@example.com",
-) -> str:
+) -> tuple[dict[str, str], dict[str, str]]:
     res = await client.post(
         "/api/v1/auth/dev-login",
         json={"email": email, "workspace_id": str(workspace_id), "role": role},
     )
     assert res.status_code == 200
-    return res.cookies["kothok_session"]
+    session_cookie = res.cookies["kothok_session"]
+    csrf_token = res.cookies["kothok_csrf"]
+    return (
+        {"kothok_session": session_cookie, "kothok_csrf": csrf_token},
+        {"X-CSRF-Token": csrf_token},
+    )
 
 
 async def _cleanup_factory(database_url: str) -> None:
@@ -46,20 +51,29 @@ async def _cleanup_factory(database_url: str) -> None:
 
 
 async def test_sources_crud_and_validation(test_database_url: str) -> None:
-    """Create, list, get, delete URL sources; verify 403, 404, 422, and updated_at."""
+    """Create, list, get, delete URL sources; verify 403 (role & CSRF), 404, 422, updated_at."""
     ws_id = uuid.uuid4()
     try:
         async with _make_async_client(test_database_url) as client:
-            owner_cookie = await _login_cookie(client, ws_id, role="owner")
-            reviewer_cookie = await _login_cookie(
+            owner_cookies, owner_csrf = await _login_cookies(client, ws_id, role="owner")
+            rev_cookies, rev_csrf = await _login_cookies(
                 client, ws_id, role="reviewer", email="rev@example.com"
             )
+
+            # 403: POST with session cookie but missing X-CSRF-Token header
+            no_csrf = await client.post(
+                "/api/v1/sources/url",
+                json={"url": "https://shop.example.com/faq"},
+                cookies=owner_cookies,
+            )
+            assert no_csrf.status_code == 403
 
             # Happy path: create URL source
             create_res = await client.post(
                 "/api/v1/sources/url",
                 json={"url": "https://shop.example.com/faq", "title": "Shop FAQ"},
-                cookies={"kothok_session": owner_cookie},
+                cookies=owner_cookies,
+                headers=owner_csrf,
             )
             assert create_res.status_code == 201
             created = create_res.json()
@@ -70,17 +84,11 @@ async def test_sources_crud_and_validation(test_database_url: str) -> None:
             assert created["page_count"] == 0
 
             # List & get
-            list_res = await client.get(
-                "/api/v1/sources",
-                cookies={"kothok_session": owner_cookie},
-            )
+            list_res = await client.get("/api/v1/sources", cookies=owner_cookies)
             assert list_res.status_code == 200
             assert [item["id"] for item in list_res.json()["items"]] == [src_id]
 
-            get_res = await client.get(
-                f"/api/v1/sources/{src_id}",
-                cookies={"kothok_session": owner_cookie},
-            )
+            get_res = await client.get(f"/api/v1/sources/{src_id}", cookies=owner_cookies)
             assert get_res.status_code == 200
             assert get_res.json()["title"] == "Shop FAQ"
 
@@ -88,7 +96,8 @@ async def test_sources_crud_and_validation(test_database_url: str) -> None:
             bad_scheme = await client.post(
                 "/api/v1/sources/url",
                 json={"url": "ftp://example.com/file"},
-                cookies={"kothok_session": owner_cookie},
+                cookies=owner_cookies,
+                headers=owner_csrf,
             )
             assert bad_scheme.status_code == 422
 
@@ -96,14 +105,16 @@ async def test_sources_crud_and_validation(test_database_url: str) -> None:
             too_long = await client.post(
                 "/api/v1/sources/url",
                 json={"url": long_url},
-                cookies={"kothok_session": owner_cookie},
+                cookies=owner_cookies,
+                headers=owner_csrf,
             )
             assert too_long.status_code == 422
 
             extra_field = await client.post(
                 "/api/v1/sources/url",
                 json={"url": "https://example.com/", "status": "done"},
-                cookies={"kothok_session": owner_cookie},
+                cookies=owner_cookies,
+                headers=owner_csrf,
             )
             assert extra_field.status_code == 422
 
@@ -111,20 +122,22 @@ async def test_sources_crud_and_validation(test_database_url: str) -> None:
             rev_create = await client.post(
                 "/api/v1/sources/url",
                 json={"url": "https://example.com/"},
-                cookies={"kothok_session": reviewer_cookie},
+                cookies=rev_cookies,
+                headers=rev_csrf,
             )
             assert rev_create.status_code == 403
 
             rev_delete = await client.delete(
                 f"/api/v1/sources/{src_id}",
-                cookies={"kothok_session": reviewer_cookie},
+                cookies=rev_cookies,
+                headers=rev_csrf,
             )
             assert rev_delete.status_code == 403
 
             # 404: unknown ID
             missing_res = await client.get(
                 f"/api/v1/sources/{uuid.uuid4()}",
-                cookies={"kothok_session": owner_cookie},
+                cookies=owner_cookies,
             )
             assert missing_res.status_code == 404
 
@@ -134,24 +147,19 @@ async def test_sources_crud_and_validation(test_database_url: str) -> None:
                 await session.execute(
                     update(Source).where(Source.id == uuid.UUID(src_id)).values(status="processing")
                 )
-            proc_res = await client.get(
-                f"/api/v1/sources/{src_id}",
-                cookies={"kothok_session": owner_cookie},
-            )
+            proc_res = await client.get(f"/api/v1/sources/{src_id}", cookies=owner_cookies)
             assert proc_res.status_code == 200
             assert proc_res.json()["status"] == "processing"
             assert proc_res.json()["updated_at"] >= created["updated_at"]
 
             del_res = await client.delete(
                 f"/api/v1/sources/{src_id}",
-                cookies={"kothok_session": owner_cookie},
+                cookies=owner_cookies,
+                headers=owner_csrf,
             )
             assert del_res.status_code == 204
             assert (
-                await client.get(
-                    f"/api/v1/sources/{src_id}",
-                    cookies={"kothok_session": owner_cookie},
-                )
+                await client.get(f"/api/v1/sources/{src_id}", cookies=owner_cookies)
             ).status_code == 404
     finally:
         await _cleanup_factory(test_database_url)
@@ -163,38 +171,38 @@ async def test_sources_api_isolates_workspaces(test_database_url: str) -> None:
     ws_y = uuid.uuid4()
     try:
         async with _make_async_client(test_database_url) as client:
-            cookie_x = await _login_cookie(client, ws_x, email="x@example.com")
-            cookie_y = await _login_cookie(client, ws_y, email="y@example.com")
+            cookies_x, csrf_x = await _login_cookies(client, ws_x, email="x@example.com")
+            cookies_y, csrf_y = await _login_cookies(client, ws_y, email="y@example.com")
 
             create_res = await client.post(
                 "/api/v1/sources/url",
                 json={"url": "https://tenant-x.example.com/"},
-                cookies={"kothok_session": cookie_x},
+                cookies=cookies_x,
+                headers=csrf_x,
             )
             assert create_res.status_code == 201
             src_x_id = create_res.json()["id"]
 
             # Workspace Y cannot list, get, or delete Workspace X's source
-            list_y = await client.get("/api/v1/sources", cookies={"kothok_session": cookie_y})
+            list_y = await client.get("/api/v1/sources", cookies=cookies_y)
             assert list_y.status_code == 200
             assert list_y.json()["items"] == []
 
-            get_y = await client.get(
-                f"/api/v1/sources/{src_x_id}",
-                cookies={"kothok_session": cookie_y},
-            )
+            get_y = await client.get(f"/api/v1/sources/{src_x_id}", cookies=cookies_y)
             assert get_y.status_code == 404
 
             del_y = await client.delete(
                 f"/api/v1/sources/{src_x_id}",
-                cookies={"kothok_session": cookie_y},
+                cookies=cookies_y,
+                headers=csrf_y,
             )
             assert del_y.status_code == 404
 
             # Cleanup as Workspace X
             del_x = await client.delete(
                 f"/api/v1/sources/{src_x_id}",
-                cookies={"kothok_session": cookie_x},
+                cookies=cookies_x,
+                headers=csrf_x,
             )
             assert del_x.status_code == 204
     finally:

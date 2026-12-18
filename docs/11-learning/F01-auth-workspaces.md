@@ -78,10 +78,10 @@ sequenceDiagram
 ## 3. Build log
 
 ### F1-2: Google sign-in and session cookie
-- **What changed:**
-- **Why this way:**
-- **Rejected:**
-- **Read this file:**
+- **What changed:** Added `AppUser` & `Session` models (`auth/models.py`), migration `0002_add_app_user_and_session.py` with `FORCE ROW LEVEL SECURITY` and `SECURITY DEFINER` auth functions, Authlib Google OAuth (`auth/oauth.py`), double-submit CSRF (`verify_csrf`), and tests (`test_google_oauth_and_csrf.py`).
+- **Why this way:** Storing only `SHA-256(token)` in `session` enables instant logout revocation without storing raw tokens, and narrow `SECURITY DEFINER` functions resolve sessions before `app.workspace_id` is known.
+- **Rejected:** Storing raw tokens in DB; checking OAuth state in memory (breaks across restarts/workers).
+- **Read this file:** [backend/app/modules/auth/service.py](../../backend/app/modules/auth/service.py)
 
 ## 4. Debrief
 

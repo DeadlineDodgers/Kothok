@@ -5,8 +5,8 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, status
 
-from app.modules.auth.schemas import AuthUserResponse
-from app.modules.auth.service import current_user
+from app.modules.auth.schemas import AuthUserResponse, WorkspaceUser
+from app.modules.auth.service import current_user, current_workspace_user
 from app.modules.workspaces.schemas import (
     InviteCreate,
     InviteRead,
@@ -61,7 +61,7 @@ async def create_workspace(
 @router.get("/{workspace_id}", response_model=WorkspaceRead)
 async def get_workspace(
     workspace_id: uuid.UUID,
-    _user: AuthUserResponse = Depends(current_user),  # noqa: B008
+    _user: WorkspaceUser = Depends(current_workspace_user),  # noqa: B008
 ) -> WorkspaceRead:
     """Get a single workspace."""
     # TODO(#33): Check membership role and query inside tenant_session(workspace_id).
@@ -79,7 +79,7 @@ async def get_workspace(
 @router.get("/{workspace_id}/members", response_model=list[MemberRead])
 async def list_members(
     workspace_id: uuid.UUID,
-    user: AuthUserResponse = Depends(current_user),  # noqa: B008
+    user: WorkspaceUser = Depends(current_workspace_user),  # noqa: B008
 ) -> list[MemberRead]:
     """List members of a workspace."""
     # TODO(#33): Check membership and query memberships inside tenant_session(workspace_id).
@@ -103,7 +103,7 @@ async def list_members(
 async def create_invite(
     workspace_id: uuid.UUID,
     body: InviteCreate,
-    _user: AuthUserResponse = Depends(current_user),  # noqa: B008
+    _user: WorkspaceUser = Depends(current_workspace_user),  # noqa: B008
 ) -> InviteRead:
     """Invite a teammate by email with a workspace role (FR-1.05)."""
     # TODO(#33): Require owner role + CSRF, insert invite inside tenant_session(workspace_id).
@@ -122,7 +122,7 @@ async def update_member_role(
     workspace_id: uuid.UUID,
     user_id: uuid.UUID,
     body: MemberRoleUpdate,
-    _user: AuthUserResponse = Depends(current_user),  # noqa: B008
+    _user: WorkspaceUser = Depends(current_workspace_user),  # noqa: B008
 ) -> MemberRead:
     """Update a workspace member's role (FR-1.05)."""
     # TODO(#33): Require owner role + CSRF, enforce last-owner guard, update in DB.

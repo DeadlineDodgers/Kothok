@@ -1,7 +1,7 @@
 """Add source table with workspace_id index and RLS policy (F2-2).
 
 Revision ID: 0002_add_source_table
-Revises: 0001_rls_probes
+Revises: 0002_app_user_session
 Create Date: 2026-12-18 17:20:00.000000
 """
 
@@ -14,7 +14,7 @@ from alembic import op
 from app.core.rls import disable_rls_sql, enable_rls_sql
 
 revision: str = "0002_add_source_table"
-down_revision: str | Sequence[str] | None = "0001_rls_probes"
+down_revision: str | Sequence[str] | None = "0002_app_user_session"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

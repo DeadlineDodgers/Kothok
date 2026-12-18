@@ -15,14 +15,15 @@ async def test_f1_auth_and_workspace_contract_stubs() -> None:
         unauth = await client.get("/api/v1/workspaces")
         assert unauth.status_code == 401
 
-        # Google OAuth stub endpoints exist
+        # Google OAuth unconfigured returns 503
         g_login = await client.get("/api/v1/auth/google/login")
-        assert g_login.status_code == 200
+        assert g_login.status_code == 503
 
         # Sign in with dev-login to exercise authenticated contract stubs
         login = await client.post("/api/v1/auth/dev-login", json={})
         assert login.status_code == 200
         user = login.json()
+        csrf_headers = {"X-CSRF-Token": client.cookies["kothok_csrf"]}
 
         ws_list = await client.get("/api/v1/workspaces")
         assert ws_list.status_code == 200
@@ -35,6 +36,7 @@ async def test_f1_auth_and_workspace_contract_stubs() -> None:
                 "website_url": "https://dhakabooks.example",
                 "vertical": "ecommerce",
             },
+            headers=csrf_headers,
         )
         assert created.status_code == 201
         ws_id = created.json()["id"]
@@ -45,12 +47,14 @@ async def test_f1_auth_and_workspace_contract_stubs() -> None:
         invite = await client.post(
             f"/api/v1/workspaces/{ws_id}/invites",
             json={"email": "staff@dhakabooks.example", "role": "staff"},
+            headers=csrf_headers,
         )
         assert invite.status_code == 201
 
         updated = await client.patch(
             f"/api/v1/workspaces/{ws_id}/members/{user['user_id']}",
             json={"role": "reviewer"},
+            headers=csrf_headers,
         )
         assert updated.status_code == 200
         assert updated.json()["role"] == "reviewer"
@@ -58,8 +62,9 @@ async def test_f1_auth_and_workspace_contract_stubs() -> None:
         switched = await client.post(
             "/api/v1/auth/switch-workspace",
             json={"workspace_id": str(uuid.UUID(ws_id))},
+            headers=csrf_headers,
         )
         assert switched.status_code == 200
 
-        logged_out = await client.post("/api/v1/auth/logout")
+        logged_out = await client.post("/api/v1/auth/logout", headers=csrf_headers)
         assert logged_out.status_code == 204
