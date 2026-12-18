@@ -6,6 +6,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 DEFAULT_DEV_WORKSPACE_ID = uuid.UUID("01933b4a-0000-7000-8000-000000000001")
+WorkspaceRole = Literal["owner", "staff", "reviewer"]
 
 
 class DevLoginRequest(BaseModel):
@@ -13,7 +14,7 @@ class DevLoginRequest(BaseModel):
 
     email: str = "owner@demo.local"
     workspace_id: uuid.UUID = DEFAULT_DEV_WORKSPACE_ID
-    role: Literal["owner", "staff", "reviewer"] = "owner"
+    role: WorkspaceRole = "owner"
 
 
 class AuthUserResponse(BaseModel):
@@ -23,3 +24,9 @@ class AuthUserResponse(BaseModel):
     email: str
     workspace_id: uuid.UUID
     role: str
+
+
+class SwitchWorkspaceRequest(BaseModel):
+    """Request body to switch active workspace."""
+
+    workspace_id: uuid.UUID
