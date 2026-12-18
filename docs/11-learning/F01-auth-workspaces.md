@@ -8,7 +8,7 @@
 
 - [x] Stage 1: Map
 - [x] Stage 2: Skeleton
-- [ ] Stage 3: Build
+- [x] Stage 3: Build
 - [ ] Stage 4: Debrief
 
 ## 1. The big picture
@@ -88,6 +88,12 @@ sequenceDiagram
 - **Why this way:** `create_workspace_for_user` atomically creates the workspace and owner membership, `user_session` uses `app.user_id` for `GET /workspaces`, and `tenant_session` + `FORCE ROW LEVEL SECURITY` isolates all workspace data.
 - **Rejected:** Allowing direct `INSERT` on `workspace` without an owner membership; trusting `{workspace_id}` in URL paths without matching the active session.
 - **Read this file:** [backend/app/modules/workspaces/service.py](../../backend/app/modules/workspaces/service.py)
+
+### F1-4: Sign-in, workspace and members pages
+- **What changed:** Added `credentials: "include"` + `kothok_csrf` `X-CSRF-Token` middleware in `api/client.ts`, `/sign-in` (`SignInCard`), `/workspaces/new` (`WorkspaceCreateForm`), `/settings/members` (`MembersManager`), `WorkspaceSwitcher` in `DashboardShell`, `en`/`bn` translations, and Vitest component tests.
+- **Why this way:** Attaching `X-CSRF-Token` once in `openapi-fetch` middleware ensures every mutating API call includes the double-submit cookie without duplicating header logic across forms, and all user-facing strings use `next-intl` keys (`en` + `bn`).
+- **Rejected:** Reading cookies or calling `fetch` directly inside individual components (bypasses generated types and CSRF middleware).
+- **Read this file:** [frontend/src/api/client.ts](../../frontend/src/api/client.ts)
 
 ## 4. Debrief
 

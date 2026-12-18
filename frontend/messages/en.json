@@ -16,9 +16,80 @@
       "tests": "Tests",
       "conversations": "Conversations",
       "handoffs": "Handoffs",
-      "settings": "Settings"
+      "settings": "Members & Roles"
     },
-    "comingSoon": "Upcoming module"
+    "comingSoon": "Upcoming module",
+    "signIn": "Sign in",
+    "signOut": "Sign out",
+    "newWorkspace": "New workspace",
+    "switchWorkspace": "Active workspace",
+    "loading": "Loading…",
+    "roles": {
+      "owner": "Owner",
+      "staff": "Staff",
+      "reviewer": "Reviewer"
+    }
+  },
+  "auth": {
+    "title": "Sign in to Kothok",
+    "subtitle": "Manage your verified AI voice and chat agents.",
+    "googleButton": "Sign in with Google",
+    "orDivider": "or local development",
+    "devTitle": "Dev Login (local only)",
+    "emailLabel": "Email",
+    "workspaceIdLabel": "Workspace ID",
+    "roleLabel": "Role",
+    "devSubmit": "Sign in (Dev)",
+    "signingIn": "Signing in…",
+    "devFailed": "Dev sign-in failed. Check that the API is running with DEV_LOGIN_ENABLED=true.",
+    "oauthFailed": "Google sign-in could not be completed. Please try again.",
+    "accountConflict": "This email is already linked to a different Google account."
+  },
+  "workspaces": {
+    "title": "Create a workspace",
+    "subtitle": "Set up a separate tenant for your business website and knowledge base.",
+    "nameLabel": "Business or workspace name",
+    "namePlaceholder": "e.g. Dhaka Electronics",
+    "websiteLabel": "Website URL",
+    "websitePlaceholder": "https://example.com",
+    "verticalLabel": "Vertical",
+    "verticals": {
+      "ecommerce": "E-commerce shop",
+      "bank": "Bank & MFS",
+      "islamic": "Islamic knowledge site"
+    },
+    "languagesLabel": "Supported languages",
+    "languageBn": "Bangla (bn)",
+    "languageEn": "English (en)",
+    "timezoneLabel": "Timezone",
+    "submit": "Create workspace",
+    "creating": "Creating…",
+    "languageRequired": "Select at least one language.",
+    "createFailed": "Could not create workspace. Check the fields and try again."
+  },
+  "members": {
+    "title": "Members & Roles",
+    "subtitle": "Invite teammates and manage access for this workspace.",
+    "unauthenticated": "Please sign in to view workspace members.",
+    "loadFailed": "Could not load workspace members.",
+    "table": {
+      "name": "Name",
+      "email": "Email",
+      "role": "Role",
+      "joined": "Joined"
+    },
+    "inviteTitle": "Invite a teammate",
+    "inviteEmailLabel": "Teammate email",
+    "inviteEmailPlaceholder": "teammate@example.com",
+    "inviteRoleLabel": "Role",
+    "inviteSubmit": "Send invite",
+    "inviting": "Sending…",
+    "inviteSuccess": "Invite saved. They will join automatically when they sign in.",
+    "inviteFailed": "Could not create invite.",
+    "roleUpdated": "Member role updated.",
+    "lastOwnerError": "A workspace must keep at least one owner.",
+    "roleUpdateFailed": "Could not update member role.",
+    "ownerOnlyNotice": "Only workspace owners can invite teammates or change roles."
   },
   "landing": {
     "badge": "Bangla-first verified agents",

@@ -16,9 +16,80 @@
       "tests": "পরীক্ষা",
       "conversations": "কথোপকথন",
       "handoffs": "হ্যান্ডঅফ",
-      "settings": "সেটিংস"
+      "settings": "সদস্য ও ভূমিকা"
     },
-    "comingSoon": "আসন্ন মডিউল"
+    "comingSoon": "আসন্ন মডিউল",
+    "signIn": "সাইন ইন",
+    "signOut": "সাইন আউট",
+    "newWorkspace": "নতুন ওয়ার্কস্পেস",
+    "switchWorkspace": "সক্রিয় ওয়ার্কস্পেস",
+    "loading": "লোড হচ্ছে…",
+    "roles": {
+      "owner": "মালিক (Owner)",
+      "staff": "কর্মী (Staff)",
+      "reviewer": "পর্যালোচক (Reviewer)"
+    }
+  },
+  "auth": {
+    "title": "কথকে সাইন ইন করুন",
+    "subtitle": "আপনার যাচাইকৃত এআই ভয়েস ও চ্যাট এজেন্ট পরিচালনা করুন।",
+    "googleButton": "Google দিয়ে সাইন ইন করুন",
+    "orDivider": "অথবা লোকাল ডেভেলপমেন্ট",
+    "devTitle": "ডেভ লগইন (শুধু লোকাল)",
+    "emailLabel": "ইমেইল",
+    "workspaceIdLabel": "ওয়ার্কস্পেস আইডি",
+    "roleLabel": "ভূমিকা",
+    "devSubmit": "সাইন ইন (ডেভ)",
+    "signingIn": "সাইন ইন হচ্ছে…",
+    "devFailed": "ডেভ সাইন ইন ব্যর্থ হয়েছে। API কি DEV_LOGIN_ENABLED=true দিয়ে চলছে?",
+    "oauthFailed": "Google সাইন ইন সম্পন্ন করা যায়নি। আবার চেষ্টা করুন।",
+    "accountConflict": "এই ইমেইলটি ইতিমধ্যেই অন্য একটি Google অ্যাকাউন্টের সাথে যুক্ত।"
+  },
+  "workspaces": {
+    "title": "নতুন ওয়ার্কস্পেস তৈরি করুন",
+    "subtitle": "আপনার ব্যবসার ওয়েবসাইট ও জ্ঞানের উৎসের জন্য একটি আলাদা টেন্যান্ট সেট আপ করুন।",
+    "nameLabel": "ব্যবসা বা ওয়ার্কস্পেসের নাম",
+    "namePlaceholder": "যেমন: ঢাকা ইলেকট্রনিক্স",
+    "websiteLabel": "ওয়েবসাইট URL",
+    "websitePlaceholder": "https://example.com",
+    "verticalLabel": "খাত (Vertical)",
+    "verticals": {
+      "ecommerce": "ই-কমার্স শপ",
+      "bank": "ব্যাংক ও এমএফএস",
+      "islamic": "ইসলামিক জ্ঞানভিত্তিক সাইট"
+    },
+    "languagesLabel": "সমর্থিত ভাষা",
+    "languageBn": "বাংলা (bn)",
+    "languageEn": "ইংরেজি (en)",
+    "timezoneLabel": "সময় অঞ্চল (Timezone)",
+    "submit": "ওয়ার্কস্পেস তৈরি করুন",
+    "creating": "তৈরি হচ্ছে…",
+    "languageRequired": "অন্তত একটি ভাষা নির্বাচন করুন।",
+    "createFailed": "ওয়ার্কস্পেস তৈরি করা যায়নি। তথ্যগুলো পরীক্ষা করে আবার চেষ্টা করুন।"
+  },
+  "members": {
+    "title": "সদস্য ও ভূমিকা",
+    "subtitle": "সহকর্মীদের আমন্ত্রণ জানান এবং এই ওয়ার্কস্পেসের অ্যাক্সেস পরিচালনা করুন।",
+    "unauthenticated": "ওয়ার্কস্পেসের সদস্যদের দেখতে অনুগ্রহ করে সাইন ইন করুন।",
+    "loadFailed": "ওয়ার্কস্পেসের সদস্যদের লোড করা যায়নি।",
+    "table": {
+      "name": "নাম",
+      "email": "ইমেইল",
+      "role": "ভূমিকা",
+      "joined": "যোগদান"
+    },
+    "inviteTitle": "সহকর্মীকে আমন্ত্রণ জানান",
+    "inviteEmailLabel": "সহকর্মীর ইমেইল",
+    "inviteEmailPlaceholder": "teammate@example.com",
+    "inviteRoleLabel": "ভূমিকা",
+    "inviteSubmit": "আমন্ত্রণ পাঠান",
+    "inviting": "পাঠানো হচ্ছে…",
+    "inviteSuccess": "আমন্ত্রণ সংরক্ষিত হয়েছে। তিনি সাইন ইন করলে স্বয়ংক্রিয়ভাবে যুক্ত হবেন।",
+    "inviteFailed": "আমন্ত্রণ পাঠানো যায়নি।",
+    "roleUpdated": "সদস্যের ভূমিকা হালনাগাদ হয়েছে।",
+    "lastOwnerError": "একটি ওয়ার্কস্পেসে অন্তত একজন মালিক (owner) থাকতে হবে।",
+    "roleUpdateFailed": "সদস্যের ভূমিকা হালনাগাদ করা যায়নি।",
+    "ownerOnlyNotice": "শুধুমাত্র ওয়ার্কস্পেস মালিকরাই সহকর্মীদের আমন্ত্রণ জানাতে বা ভূমিকা পরিবর্তন করতে পারেন।"
   },
   "landing": {
     "badge": "বাংলা-প্রথম যাচাইকৃত এজেন্ট",
