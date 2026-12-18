@@ -7,7 +7,7 @@ from authlib.integrations.httpx_client import AsyncOAuth2Client  # type: ignore[
 from fastapi import Depends
 
 from app.core.config import Settings, get_settings
-from app.core.errors import AppError
+from app.core.errors import AppError, UnauthorizedError
 
 GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
@@ -21,6 +21,7 @@ class GoogleUserInfo:
     sub: str
     email: str
     name: str
+    email_verified: bool = True
 
 
 class GoogleOAuthProvider(Protocol):
@@ -59,10 +60,14 @@ class AuthlibGoogleOAuth:
             resp.raise_for_status()
             data: dict[str, Any] = resp.json()
 
+        if not bool(data.get("email_verified", False)):
+            raise UnauthorizedError("Google email is not verified")
+
         return GoogleUserInfo(
             sub=str(data["sub"]),
             email=str(data["email"]).lower(),
             name=str(data.get("name") or data["email"]),
+            email_verified=True,
         )
 
 

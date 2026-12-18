@@ -23,7 +23,7 @@ from app.modules.auth.service import (
     set_auth_cookies,
     sign_session,
     sign_state,
-    upsert_google_user_and_create_session,
+    upsert_app_user_and_create_session,
     verify_csrf,
     verify_state,
 )
@@ -69,7 +69,7 @@ async def google_callback(
         raise AppError("Invalid OAuth state", code="invalid_oauth_state", status_code=400)
 
     user_info = await oauth.exchange_code(code, _google_redirect_uri(settings))
-    raw_token = await upsert_google_user_and_create_session(user_info)
+    raw_token = await upsert_app_user_and_create_session(user_info)
     csrf_token = secrets.token_urlsafe(24)
 
     redirect_url = f"{settings.frontend_url.rstrip('/')}/dashboard"

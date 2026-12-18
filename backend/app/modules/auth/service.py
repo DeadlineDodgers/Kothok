@@ -9,19 +9,23 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 from fastapi import Depends, Request, Response
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
+from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 
 from app.core.config import Settings, get_settings
 from app.core.db import get_session_factory, uuid7
 from app.core.errors import ForbiddenError, UnauthorizedError
 from app.modules.auth.oauth import GoogleUserInfo
-from app.modules.auth.schemas import DEFAULT_DEV_WORKSPACE_ID, AuthUserResponse
+from app.modules.auth.schemas import AuthUserResponse, WorkspaceUser
 
 SESSION_COOKIE_NAME = "kothok_session"
 CSRF_COOKIE_NAME = "kothok_csrf"
 CSRF_HEADER_NAME = "X-CSRF-Token"
 OAUTH_STATE_COOKIE_NAME = "kothok_oauth_state"
 SESSION_TTL_DAYS = 7
+_STATE_CHANGING_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+_CSRF_EXEMPT_PATHS = frozenset({"/api/v1/auth/dev-login"})
 
 
 def _sign(payload: str, secret: str) -> str:
@@ -114,8 +118,30 @@ def verify_csrf(request: Request) -> None:
         raise ForbiddenError("Invalid CSRF token")
 
 
-async def upsert_google_user_and_create_session(user_info: GoogleUserInfo) -> str:
-    """Persist Google user and create a server-side session row; return raw token."""
+class CSRFMiddleware(BaseHTTPMiddleware):
+    """Enforce CSRF on every cookie-authenticated state-changing request (NFR-S-05)."""
+
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
+        if (
+            request.method in _STATE_CHANGING_METHODS
+            and SESSION_COOKIE_NAME in request.cookies
+            and request.url.path not in _CSRF_EXEMPT_PATHS
+        ):
+            try:
+                verify_csrf(request)
+            except ForbiddenError as exc:
+                return JSONResponse(
+                    status_code=exc.status_code,
+                    content={"code": exc.code, "message": exc.message, "details": exc.details},
+                )
+        return await call_next(request)
+
+
+async def upsert_app_user_and_create_session(user_info: GoogleUserInfo) -> str:
+    """Persist verified Google user and create a server-side session; return raw token."""
+    if not user_info.email_verified:
+        raise UnauthorizedError("Google email is not verified")
+
     raw_token = secrets.token_urlsafe(32)
     token_digest = hash_token(raw_token)
     expires_at = datetime.now(UTC) + timedelta(days=SESSION_TTL_DAYS)
@@ -124,12 +150,12 @@ async def upsert_google_user_and_create_session(user_info: GoogleUserInfo) -> st
     async with factory() as session, session.begin():
         user_id: uuid.UUID = (
             await session.execute(
-                text("SELECT upsert_google_user(:id, :email, :name, :sub)"),
+                text("SELECT upsert_app_user(:id, :sub, :email, :name)"),
                 {
                     "id": uuid7(),
+                    "sub": user_info.sub,
                     "email": user_info.email,
                     "name": user_info.name,
-                    "sub": user_info.sub,
                 },
             )
         ).scalar_one()
@@ -159,17 +185,19 @@ async def _resolve_db_session(raw_token: str) -> AuthUserResponse:
         ).first()
     if row is None:
         raise UnauthorizedError("Invalid or expired session")
-    workspace_id = row.workspace_id or DEFAULT_DEV_WORKSPACE_ID
+    workspace_id = uuid.UUID(str(row.workspace_id)) if row.workspace_id else None
+    # Role is resolved from membership in F1-3; never hard-code a role here.
     return AuthUserResponse(
         user_id=uuid.UUID(str(row.user_id)),
         email=str(row.email),
-        workspace_id=uuid.UUID(str(workspace_id)),
-        role="owner",
+        workspace_id=workspace_id,
+        role=None,
     )
 
 
 async def revoke_db_session(raw_token: str) -> None:
     """Revoke a server-side session row if token is an opaque DB token."""
+    # TODO(#32): Add arq cron job in scheduler to purge expired and revoked sessions.
     if "." in raw_token:
         return
     token_digest = hash_token(raw_token)
@@ -190,5 +218,21 @@ async def current_user(
     if not token:
         raise UnauthorizedError("Not authenticated")
     if "." in token:
+        if settings.app_env == "production":
+            raise UnauthorizedError("Dev session tokens are disabled in production")
         return verify_session(token, settings.session_secret)
     return await _resolve_db_session(token)
+
+
+async def current_workspace_user(
+    user: AuthUserResponse = Depends(current_user),  # noqa: B008
+) -> WorkspaceUser:
+    """Require an active workspace and role on workspace-scoped routes (FR-1.06)."""
+    if user.workspace_id is None or user.role is None:
+        raise ForbiddenError("Create or choose a workspace first")
+    return WorkspaceUser(
+        user_id=user.user_id,
+        email=user.email,
+        workspace_id=user.workspace_id,
+        role=user.role,
+    )

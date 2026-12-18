@@ -36,6 +36,7 @@ async def test_f1_auth_and_workspace_contract_stubs() -> None:
                 "website_url": "https://dhakabooks.example",
                 "vertical": "ecommerce",
             },
+            headers=csrf_headers,
         )
         assert created.status_code == 201
         ws_id = created.json()["id"]
@@ -46,12 +47,14 @@ async def test_f1_auth_and_workspace_contract_stubs() -> None:
         invite = await client.post(
             f"/api/v1/workspaces/{ws_id}/invites",
             json={"email": "staff@dhakabooks.example", "role": "staff"},
+            headers=csrf_headers,
         )
         assert invite.status_code == 201
 
         updated = await client.patch(
             f"/api/v1/workspaces/{ws_id}/members/{user['user_id']}",
             json={"role": "reviewer"},
+            headers=csrf_headers,
         )
         assert updated.status_code == 200
         assert updated.json()["role"] == "reviewer"
