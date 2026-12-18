@@ -107,6 +107,7 @@ frontend/src/api/schema.d.ts               Regenerated via make api-client
 - **Why this way:** The API process only saves the file and returns; the slow parsing happens later in the worker (AGENTS.md rule 5). The `FileStorage` and `JobQueue` interfaces keep the rest of the code independent of SeaweedFS and Redis, so tests use fakes and the provider can change later (NFR-PO-03). The job id is the source id, so the same source can never be queued twice.
 - **Rejected:** Reading the whole upload into memory before checking its size (we read it in 1 MB pieces and stop at the limit); trusting the client's `Content-Type` header (a browser can send anything); inserting the row before uploading (an insert failure would leave an orphan file, so we upload first and delete the object if the insert fails).
 - **Read this file:** [backend/app/modules/sources/upload.py](../../backend/app/modules/sources/upload.py) — it holds the type and size checks in one readable place.
+- **Merged `dev` (#53):** re-pointed `0003_add_source_page_table` to `0003_workspace_membership` (one head), switched write routes to `require_role("owner", "staff")`, and moved the workspace FK TODO to #54. The job is queued by its short arq name `ingest_file_job`.
 - **F2-3 Slice B** (parse job and Bangla check) is a separate PR on top of this one.
 
 ## 4. Debrief

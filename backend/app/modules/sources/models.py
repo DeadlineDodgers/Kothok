@@ -22,7 +22,7 @@ class Source(TenantMixin, Base):
         primary_key=True,
         default=uuid7,
     )
-    # TODO(#33): add FK to workspace once the workspace table exists in F1-3.
+    # TODO(#54): add FK to workspace (needs a seeded dev workspace first).
     kind: Mapped[str] = mapped_column(String(16), nullable=False)
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     url: Mapped[str | None] = mapped_column(String(2000), nullable=True)

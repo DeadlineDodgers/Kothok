@@ -115,7 +115,7 @@ export interface paths {
         put?: never;
         /**
          * Switch Workspace
-         * @description Switch the signed-in user's active workspace.
+         * @description Switch the signed-in user's active workspace (FR-1.07).
          */
         post: operations["switch_workspace_api_v1_auth_switch_workspace_post"];
         delete?: never;
