@@ -8,6 +8,7 @@ from app.core.errors import register_exception_handlers
 from app.core.logging import RequestIDMiddleware, configure_logging
 from app.modules.auth.router import router as auth_router
 from app.modules.conversations.ws import router as chat_router
+from app.modules.sources.router import router as sources_router
 from app.modules.workspaces.router import router as workspaces_router
 
 
@@ -38,6 +39,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(auth_router, prefix="/api/v1")
     application.include_router(workspaces_router, prefix="/api/v1")
     application.include_router(chat_router, prefix="/api/v1")
+    application.include_router(sources_router, prefix="/api/v1")
 
     @application.get("/health", tags=["system"])
     async def health() -> dict[str, str]:
