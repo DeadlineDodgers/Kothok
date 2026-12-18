@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import Settings, get_settings
 from app.core.errors import register_exception_handlers
 from app.core.logging import RequestIDMiddleware, configure_logging
+from app.modules.agents.router import router as agents_router
 from app.modules.auth.router import router as auth_router
 from app.modules.auth.service import CSRFMiddleware
 from app.modules.conversations.ws import router as chat_router
@@ -38,6 +39,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_headers=["Content-Type", "X-Request-ID", "X-CSRF-Token"],
     )
     register_exception_handlers(application)
+    application.include_router(agents_router, prefix="/api/v1")
     application.include_router(auth_router, prefix="/api/v1")
     application.include_router(workspaces_router, prefix="/api/v1")
     application.include_router(chat_router, prefix="/api/v1")

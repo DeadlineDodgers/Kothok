@@ -1,0 +1,129 @@
+# F05: Agent Builder & Vertical Packs, Walkthrough
+
+**Version:** 0.1 · **Date:** 2026-12-18 · **Owner:** Md Hasan Jamil · **Status:** Draft
+
+**Design:** [F05-agent-builder.md](../04-design/F05-agent-builder.md) · **Level:** Standard · **Issue:** [#42](https://github.com/DeadlineDodgers/Kothok/issues/42) (F5-1: [#43](https://github.com/DeadlineDodgers/Kothok/issues/43))
+
+## Progress
+
+- [x] Stage 1: Map
+- [x] Stage 2: Skeleton
+- [ ] Stage 3: Build
+- [ ] Stage 4: Debrief
+
+## 1. The big picture
+
+Each business in Kothok needs its own AI agent personality (name, tone, voice, greeting) while strictly obeying the safety rules of its industry (`ecommerce`, `bank`, or `islamic`). Feature F5 saves every configuration change as a **new immutable version** pinned to a specific knowledge release, enforces vertical safety rules and AI-disclosure greetings, and records every change in a shared **audit log**.
+
+*Figure 1: How agent versions and vertical packs fit together.*
+
+```mermaid
+flowchart TB
+    A[Owner edits agent settings] --> B[Schema + AI-disclosure check]
+    B --> C[Vertical pack rules attached]
+    C --> D[New immutable agent_version saved]
+    D --> E[Entry written to audit_log]
+    E --> F[Ready + reviewer gate -> live]
+```
+
+*This diagram shows how every configuration change is validated against the vertical pack, saved as a new immutable version, and recorded in the audit log.*
+
+**Planned files**
+
+```
+docs/04-design/F05-agent-builder.md         Full design doc, API contract, ERD, vertical rules
+backend/app/modules/agents/__init__.py      Agents module package
+backend/app/modules/agents/schemas.py       Pydantic v2 contracts (AgentVersionRead, AuditLogRead, ...)
+backend/app/modules/agents/router.py        /api/v1/agents/* and /api/v1/audit-logs routes
+backend/app/modules/agents/service.py       Stubbed service handlers (real DB in F5-2)
+backend/app/verticals/__init__.py           Vertical packs package (populated in F5-3)
+backend/tests/test_agents_contract.py       Contract & auth (401) tests for F5-1
+```
+
+**Read first** (up to three)
+
+| Read | Why |
+|---|---|
+| [F05-agent-builder.md](../04-design/F05-agent-builder.md) | Defines the API contract, `agent_version` & `audit_log` tables, and vertical gates |
+| [ADR-0026](../03-decisions/adr/0026-versioned-approved-knowledge.md) | Explains why each `agent_version` is pinned to a `knowledge_release` |
+| [SRS §3 FR-5 & Appendix C](../01-requirements/srs.md) | Lists `FR-5.01`–`FR-5.07`, `NFR-S-06`, and all `VR-*` vertical rules |
+
+## 2. The skeleton
+
+**Run it:** `make lint && make test` (or `make up` and call `POST /api/v1/agents/versions` after `POST /api/v1/auth/dev-login`).
+
+*Figure 2: One request through the real files.*
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant R as router.py
+    participant A as require_role("owner")
+    participant S as service.py
+    U->>R: POST /api/v1/agents/versions
+    R->>A: check session cookie & role
+    A-->>R: workspace_id, user_id
+    R->>S: create_version(workspace_id, user_id, body)
+    S-->>R: example AgentVersionRead (draft)
+    R-->>U: 201 Created
+```
+
+**Actual files added in Stage 2**
+
+```
+backend/app/modules/agents/__init__.py      Agents module package
+backend/app/modules/agents/schemas.py       Pydantic v2 contracts (AgentVersionRead, VerticalPackRead, AuditLogRead)
+backend/app/modules/agents/router.py        /api/v1/agents/* and /api/v1/audit-logs routes
+backend/app/modules/agents/service.py       Stub handlers returning fixed example data
+backend/app/verticals/__init__.py           Vertical packs package (populated in F5-3)
+backend/app/main.py                         Registers agents_router under /api/v1
+backend/tests/test_agents_contract.py       Proves 401 without cookie and contract shapes with cookie
+frontend/src/api/schema.d.ts                Regenerated via make api-client
+```
+
+**Tour** (in the order the code runs)
+
+1. [backend/app/main.py](../../backend/app/main.py): mounts `agents_router` under `/api/v1`.
+2. [backend/app/modules/agents/router.py](../../backend/app/modules/agents/router.py): checks `require_role(...)` from the session cookie and passes `user.workspace_id` to the service.
+3. [backend/app/modules/agents/schemas.py](../../backend/app/modules/agents/schemas.py): defines the exact Pydantic v2 request/response shapes and SRS status literals (`draft | not_ready | needs_fixes | ready | live | retired`).
+4. [backend/app/modules/agents/service.py](../../backend/app/modules/agents/service.py): returns fixed example data (`TODO(#44)` / `TODO(#45)` mark where F5-2 and F5-3 replace each stub).
+5. [backend/tests/test_agents_contract.py](../../backend/tests/test_agents_contract.py): verifies `401` without a session cookie and the contract shapes with an owner session.
+
+**Still fake:** All `service.py` functions return hardcoded example `AgentVersionRead` / `VerticalPackRead` / `AuditLogRead` objects; `F5-2` replaces them with real DB tables, RLS, and `audit_log`, and `F5-3` populates `backend/app/verticals/`.
+
+## 3. Build log
+
+### F5-1: Agent design and contract
+
+- **What changed:**
+- **Why this way:**
+- **Rejected:**
+- **Read this file:**
+
+## 4. Debrief
+
+### What happened
+
+### Why
+
+| Decision | Reason | Trade-off |
+|---|---|---|
+| | | |
+
+### Where to look when it breaks
+
+| Symptom | Look in |
+|---|---|
+| | |
+
+### What to read
+
+| Order | Read (exact section) | Why | Minutes |
+|---|---|---|---|
+| 1 | | | |
+
+### Try it yourself
+
+### Worth revisiting
+
+- 
