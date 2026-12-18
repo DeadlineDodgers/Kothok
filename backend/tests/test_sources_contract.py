@@ -45,18 +45,10 @@ def test_sources_routes_require_session_cookie() -> None:
 
 
 def test_sources_and_vocabulary_contract_shapes() -> None:
-    """Stub routes for F2-3..F2-6 keep 403 role checks and return 501 not_implemented."""
+    """Upload is real in F2-3; manual and vocabulary stay 501 until F2-6."""
     client = _make_client()
     ws_id = uuid.uuid4()
     _login(client, ws_id)
-
-    upload_res = client.post(
-        "/api/v1/sources/upload",
-        files={"file": ("catalog.pdf", b"%PDF-1.4 stub", "application/pdf")},
-        data={"title": "Catalog"},
-    )
-    assert upload_res.status_code == 501
-    assert upload_res.json()["code"] == "not_implemented"
 
     manual_res = client.post(
         "/api/v1/sources/manual",
@@ -79,3 +71,17 @@ def test_sources_and_vocabulary_contract_shapes() -> None:
     del_vocab = client.delete(f"/api/v1/vocabulary/{uuid.uuid4()}")
     assert del_vocab.status_code == 501
     assert del_vocab.json()["code"] == "not_implemented"
+
+
+def test_upload_rejects_a_file_that_is_not_a_pdf() -> None:
+    """The upload route checks the file content, not just its name (F2-3)."""
+    client = _make_client()
+    _login(client, uuid.uuid4())
+
+    res = client.post(
+        "/api/v1/sources/upload",
+        files={"file": ("catalog.pdf", b"not a pdf at all", "application/pdf")},
+        data={"title": "Catalog"},
+    )
+    assert res.status_code == 400
+    assert res.json()["code"] == "invalid_file"

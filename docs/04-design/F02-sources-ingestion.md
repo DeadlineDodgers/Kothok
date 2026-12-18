@@ -81,7 +81,7 @@ erDiagram
 *Each source belongs to a workspace, holds one or more parsed/crawled pages, and produces structure-aware chunks; vocabulary terms belong directly to the workspace.*
 
 - **`source`**: `id` (UUIDv7 PK), `workspace_id` (UUID NOT NULL), `kind` (`url | file | manual`), `title` (TEXT), `url` (TEXT nullable), `s3_key` (TEXT nullable), `status` (`pending | processing | done | failed`), `error_reason` (TEXT nullable), `page_count` (INT default 0), `created_at` (TIMESTAMPTZ), `updated_at` (TIMESTAMPTZ). Index: `(workspace_id, status, created_at)`. *(Implemented in F2-2 via `0002_add_source_table.py` and `modules/sources/models.py`, without FK to `workspace` until F1-3.)*
-- **`source_page`**: `id` (UUIDv7 PK), `workspace_id` (UUID NOT NULL), `source_id` (FK → `source.id` ON DELETE CASCADE), `url` (TEXT nullable), `content_hash` (TEXT, SHA-256 for FR-2.09), `title` (TEXT nullable), `raw_text` (TEXT), `is_legacy_bangla` (BOOLEAN default false, FR-2.05), `created_at` (TIMESTAMPTZ). Index: `(workspace_id, source_id)`.
+- **`source_page`**: `id` (UUIDv7 PK), `workspace_id` (UUID NOT NULL), `source_id` (FK → `source.id` ON DELETE CASCADE), `url` (TEXT nullable), `content_hash` (TEXT, SHA-256 for FR-2.09), `title` (TEXT nullable), `raw_text` (TEXT), `is_legacy_bangla` (BOOLEAN default false, FR-2.05), `created_at` (TIMESTAMPTZ). Index: `(workspace_id, source_id)`. *(Implemented in F2-3 via `0003_add_source_page_table.py` and `modules/sources/models.py`.)*
 - **`knowledge_chunk`**: `id` (UUIDv7 PK), `workspace_id` (UUID NOT NULL), `source_id` (FK → `source.id` ON DELETE CASCADE), `source_page_id` (FK → `source_page.id` ON DELETE CASCADE), `content` (TEXT), `heading_path` (TEXT nullable), `review_status` (TEXT default `'pending'`, exact name from ADR-0026; F2 always writes `pending`), `release_from` (INT nullable, empty in F2; set by F3-6), `release_to` (INT nullable, empty in F2; set by F3-6), `created_at` (TIMESTAMPTZ). Index: `(workspace_id, source_id)`, `(workspace_id, review_status)`.
   - *Note:* Do **not** add the `embedding` column in F2. Its vector dimension depends on the model chosen in F11-3. **F4-1 adds `embedding` after F11-3.**
 - **`vocabulary_term`**: `id` (UUIDv7 PK), `workspace_id` (UUID NOT NULL), `term` (TEXT), `variants` (TEXT[] / JSONB list of strings), `pronunciation` (TEXT nullable), `created_at` (TIMESTAMPTZ). Index: `(workspace_id, term)`.
@@ -162,7 +162,46 @@ Does **not** touch the chat/voice hot path directly. Ingestion runs asynchronous
 | Verification scenarios | Crawled/uploaded text becomes traceable `knowledge_chunk` rows; `localhost` URLs refused |
 | Frontend / E2E | Upload/URL form shows `pending` → `done`/`failed` status; vocabulary CRUD works in `bn` and `en` |
 
-## 13. Open questions
+## 13. F2-3 implementation notes
+
+**Built in Slice A (upload and storage).** `POST /api/v1/sources/upload` accepts PDF, DOCX, TXT, Markdown, and CSV up to 20 MB, stores the file in SeaweedFS, inserts the `source` row, and queues `ingest_file_job`. `source_page` was created by migration `0003_add_source_page_table.py`.
+
+**Planned for Slice B (parse job and Bangla check).** `ingest_file_job` will download the file, parse it, and write `source_page` rows with `content_hash` (SHA-256) and `is_legacy_bangla`. Text will be stored NFC-normalised (NFR-L-02).
+
+**Job name and queue.** The API queues the job by its short arq name `ingest_file_job` on the `ingest` queue, with the source id as the job id. Slice B must register `ingest_file_job` in `WorkerSettings.functions` and set `queue_name = "ingest"`; otherwise queued jobs never run.
+
+### 13.1 Libraries and licences
+
+| Library | Licence | Why this one |
+|---|---|---|
+| `aioboto3` | Apache-2.0 | Async S3 client; matches the async code style and never blocks the event loop (AGENTS.md rule 5) |
+| `pypdf` | BSD-3-Clause | Pure-Python PDF text extraction; no compiled parts, so the image stays simple |
+| `python-docx` | MIT | Reads DOCX paragraphs and tables |
+
+**Rejected: PyMuPDF (AGPL-3.0).** PyMuPDF extracts PDF text faster and better than `pypdf`, but its AGPL licence would require our whole project to be AGPL. `pypdf` gives us permissive terms for the same feature. `pdfplumber` (MIT) was also considered and rejected for now: it pulls in a PDF renderer and adds about 55 MB, which we can add later if `pypdf` cannot read a real customer's document.
+
+### 13.2 File type and size checks (FR-2.04, NFR-S-07)
+
+The client's `Content-Type` header is **ignored** — only the bytes decide. A file is accepted when its extension and its content agree:
+
+| Extension | Content check |
+|---|---|
+| `.pdf` | starts with `%PDF` |
+| `.docx` | a zip archive containing `word/document.xml` |
+| `.txt`, `.md`, `.markdown`, `.csv` | decodes as UTF-8 (incremental decoder over the whole file) |
+
+Wrong type → `400`. Over 20 MB → `413`. The upload is read in 1 MB pieces and the reader stops as soon as the limit is passed, so a large upload is never held whole in memory.
+
+### 13.3 Legacy Bangla detection (FR-2.05)
+
+`is_legacy_bangla` marks a page whose Bangla text uses an **old, non-Unicode font** (Bijoy and its family). Two checks, in order:
+
+1. **Font names.** The PDF's `/BaseFont` entries or the DOCX run fonts are inspected for known legacy fonts — `SutonnyMJ`, and any font whose name ends in `MJ` (the Bijoy convention: SutonnyMJ, SolaimanMJ,-calibri-free variants such as `NirmalaUI` are Unicode and are not matched).
+2. **Letter ratio (backup).** If the font names are unavailable, the text itself is measured: the page is flagged when it has almost no Bangla letters (fewer than 1 % of letters fall in the Bangla block `U+0980`–`U+09FF`) **and** it shows Bijoy-style ASCII patterns (many of `i`/`I`, `n`/`N`, `u`/`U` followed by `c`, `v`/`V`, `b`/`B` followed by `h`, often mixed with stray `Á` `Ë` `Ì` `Ñ` `Ò` `×`).
+
+**Limits of this rule — it is a warning, not a proof.** It can miss a legacy document whose glyphs were already mapped back to Unicode, and it can flag an English document that happens to contain those letters. The owner sees a warning that the document may not display correctly and is asked to upload a Unicode version; the document is never blocked or silently changed.
+
+## 14. Open questions
 
 - [ ] Confirm with Samidul (`F4-1`) whether `F4-1` needs `knowledge_chunk` table before `F2-2` is merged.
 - [ ] Accept [ADR-0026](../03-decisions/adr/0026-versioned-approved-knowledge.md) as a team.
