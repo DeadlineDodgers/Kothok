@@ -166,9 +166,9 @@ Does **not** touch the chat/voice hot path directly. Ingestion runs asynchronous
 
 **Built in Slice A (upload and storage).** `POST /api/v1/sources/upload` accepts PDF, DOCX, TXT, Markdown, and CSV up to 20 MB, stores the file in SeaweedFS, inserts the `source` row, and queues `ingest_file_job`. `source_page` was created by migration `0003_add_source_page_table.py`.
 
-**Planned for Slice B (parse job and Bangla check).** `ingest_file_job` will download the file, parse it, and write `source_page` rows with `content_hash` (SHA-256) and `is_legacy_bangla`. Text will be stored NFC-normalised (NFR-L-02).
+**Built in Slice B (parse job and Bangla check).** `ingest_file_job` downloads the file from S3, parses it in `asyncio.to_thread` (`pypdf`, `python-docx` with 100 MB uncompressed zip-bomb guard, or UTF-8), normalises text to NFC (`NFR-L-02`), checks for legacy Bangla fonts (stripping PDF subset tags like `ABCDEF+SutonnyMJ`), enforces a 5 million character cap and empty/scanned check (`"No text found. Is this a scanned PDF?"`), and writes `source_page` rows idempotently inside `tenant_session`. Temporary storage/DB errors retry up to 3 times; permanent errors fail immediately.
 
-**Job name and queue.** The API queues the job by its short arq name `ingest_file_job` on the `ingest` queue, with the source id as the job id. Slice B must register `ingest_file_job` in `WorkerSettings.functions` and set `queue_name = "ingest"`; otherwise queued jobs never run.
+**Job name and queue.** The API queues `ingest_file_job` on the `ingest` queue with the source ID as job ID. `IngestWorkerSettings` in `backend/app/worker.py` registers `ingest_file_job` with `queue_name = "ingest"` and `max_tries = 3` (leaving Samidul's `WorkerSettings` unchanged, per ADR-0014).
 
 ### 13.1 Libraries and licences
 
@@ -194,12 +194,13 @@ Wrong type → `400`. Over 20 MB → `413`. The upload is read in 1 MB pieces an
 
 ### 13.3 Legacy Bangla detection (FR-2.05)
 
-`is_legacy_bangla` marks a page whose Bangla text uses an **old, non-Unicode font** (Bijoy and its family). Two checks, in order:
+`is_legacy_bangla` marks a page whose Bangla text uses an **old, non-Unicode font** (Bijoy and its family). Three checks, in order:
 
-1. **Font names.** The PDF's `/BaseFont` entries or the DOCX run fonts are inspected for known legacy fonts — `SutonnyMJ`, and any font whose name ends in `MJ` (the Bijoy convention: SutonnyMJ, SolaimanMJ,-calibri-free variants such as `NirmalaUI` are Unicode and are not matched).
-2. **Letter ratio (backup).** If the font names are unavailable, the text itself is measured: the page is flagged when it has almost no Bangla letters (fewer than 1 % of letters fall in the Bangla block `U+0980`–`U+09FF`) **and** it shows Bijoy-style ASCII patterns (many of `i`/`I`, `n`/`N`, `u`/`U` followed by `c`, `v`/`V`, `b`/`B` followed by `h`, often mixed with stray `Á` `Ë` `Ì` `Ñ` `Ò` `×`).
+1. **Real Bangla letters win.** If the page has real Bangla Unicode letters (at least 5, or at least 2 % of its characters, in the block `U+0980`–`U+09FF`), it is Unicode and is **never** flagged, whatever its font is called. Example: `SutonnyOMJ` is the Unicode version of Sutonny, so Unicode text in it is not flagged.
+2. **Font names.** Otherwise, the PDF `/BaseFont` entries (with the 6-letter subset prefix such as `ABCDEF+` removed) and the DOCX run and style fonts (for example `Normal`) are checked for `Sutonny` or a name ending in `MJ` (the Bijoy convention: `SutonnyMJ`, `NikoshMJ`).
+3. **Marker characters (backup).** Without font names, the page is flagged when it has at least 20 non-space characters and Bijoy marker characters (such as `†`, `‡`, `¨`, `©`, `È`) make up at least 4 % of them. Plain English, including all-caps price lists, is not flagged.
 
-**Limits of this rule — it is a warning, not a proof.** It can miss a legacy document whose glyphs were already mapped back to Unicode, and it can flag an English document that happens to contain those letters. The owner sees a warning that the document may not display correctly and is asked to upload a Unicode version; the document is never blocked or silently changed.
+**Limits of this rule — it is a warning, not a proof.** It can miss a legacy document whose glyphs were already mapped back to Unicode or that uses few marker characters, and a non-Bangla document full of those symbols could be flagged. The owner sees a warning that the document may not display correctly and is asked to upload a Unicode version; the document is never blocked or silently changed.
 
 ## 14. Open questions
 
