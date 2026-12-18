@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     s3_access_key: str = ""
     s3_secret_key: str = ""
     s3_bucket: str = "app"
+    langfuse_host: str = ""
+    langfuse_public_key: str = ""
+    langfuse_secret_key: str = ""
 
     @model_validator(mode="after")
     def _validate_production_secrets(self) -> "Settings":

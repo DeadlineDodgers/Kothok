@@ -120,8 +120,8 @@ Status values: `Planned` → `Designed` → `In progress` → `Implemented` → 
 | FR-12.06 | The system shall keep the current live version, with its own knowle… | P1 | F12 | `04-design/F12-change-detection.md` | | | | Planned |
 | FR-12.07 | The system shall alert the owner when a regression run lowers the s… | P2 | F12 | `04-design/F12-change-detection.md` | | | | Planned |
 | NFR-P-01 | The system shall start playing the voice answer within 1.5 s (p50)… | P1 | Cross-cutting | architecture.md | | | | Planned |
-| NFR-P-02 | The system shall deliver the first chat token within 1.0 s (p50) af… | P1 | Cross-cutting | architecture.md | | | | Planned |
-| NFR-P-03 | The Answer Engine's own processing (excluding model provider time)… | P1 | F4 (F4-2) | architecture.md, `04-design/F04-answer-engine.md` | #37 | `answer_engine/retrieval.sql`, `answer_engine/retrieval.py` | `tests/test_hybrid_search.py` (`EXPLAIN ANALYZE`) | In progress |
+| NFR-P-02 | The system shall deliver the first chat token within 1.0 s (p50) af… | P1 | F4 (F4-4) | architecture.md, `04-design/F04-answer-engine.md` §10 | #35 | `app/core/tracing.py` (`llm_first_token` span) | `tests/test_tracing.py`, `scripts/benchmark_latency.py` | In progress |
+| NFR-P-03 | The Answer Engine's own processing (excluding model provider time)… | P1 | F4 (F4-2, F4-4) | architecture.md, `04-design/F04-answer-engine.md` §10 | #35, #37 | `answer_engine/retrieval.sql`, `app/core/tracing.py` (`own_ms`) | `tests/test_hybrid_search.py`, `tests/test_tracing.py`, `scripts/benchmark_latency.py` | In progress |
 | NFR-P-04 | Answers served from the answer cache or fact lookup shall start wit… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-P-05 | Dashboard API requests, excluding long-running jobs, shall respond… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-P-06 | The system shall ingest a 100-page website within 10 minutes. | P1 | Cross-cutting | architecture.md, `04-design/F02-sources-ingestion.md` | #24 | | | Designed |

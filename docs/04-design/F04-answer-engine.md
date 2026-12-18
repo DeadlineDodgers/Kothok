@@ -105,6 +105,11 @@ flowchart TB
 
 **This is the hot path.** Budget (`architecture.md` §8): Answer Engine own work `<= 60 ms` p50 (`NFR-P-03`), first chat token `<= 1.0 s` p50 (`NFR-P-02`). `F4-4` adds Langfuse spans around embed, cache, retrieval, rerank, and LLM first token before `F4-5`/`F4-6` optimizations.
 
+**First latency baseline (`F4-4`, `backend/scripts/benchmark_latency.py`, n=25 against live PostgreSQL + `FakeEmbedder`/`FakeLLM`):**
+- `retrieve_ms`: `p50=11.16 ms`, `p95=15.30 ms`
+- `own_ms` (excluding model calls): `p50=11.32 ms`, `p95=15.46 ms` (within `<= 60 ms` `NFR-P-03` budget)
+- `total_ms`: `p50=11.71 ms`, `p95=15.55 ms`
+
 ## 11. Dependencies and stubs
 
 - **Depends on:** `F0-10` (done), `Embedder`/`Reranker`/`LLM` interfaces (`F0-7`), `knowledge_chunk` table (`F2-5` creates it; `F4` adds `embedding vector(N)` + indexes after `F11-3`), `facts` (`F3-4` / seed facts for `F4-5`).
