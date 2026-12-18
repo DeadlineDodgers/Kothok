@@ -52,7 +52,7 @@
 | Reranker | **Chat and voice**, skipped on a clear winner, hard ~120 ms timeout | Accuracy without breaking the voice budget | Chat only; never |
 | File storage | **SeaweedFS** (S3 API) on the server; backups to S3-compatible storage outside the server | Co-located and free; S3 API keeps us portable | MinIO (archived); local disk |
 | Tracing | **Langfuse Cloud (free tier)** by default; self-host on the server optional | Self-hosted Langfuse needs ClickHouse and more, too heavy for laptops | Prometheus only; logs only |
-| Auth | **Google OAuth** (Authlib) in FastAPI → our session JWT in an httpOnly cookie; our own roles | No passwords stored; roles stay ours | Clerk/Auth0, Auth.js |
+| Auth | **Google OAuth** (Authlib) in FastAPI → our own session (opaque token in an httpOnly cookie, hashed `session` row in PostgreSQL); our own roles | No passwords stored; roles stay ours | Clerk/Auth0, Auth.js |
 | Frontend | **Next.js (one app)** + TypeScript, Tailwind + shadcn/ui, TanStack Query, react-hook-form + zod, next-intl (Bangla/English) | SEO public pages + dashboard in one codebase | Vite SPA; separate landing site |
 | Widget | **Preact + Shadow DOM**, LiveKit client lazy-loaded | Tiny, can't break the host site's CSS | Vanilla TS; iframe |
 | Deployment | **Vercel (frontend + widget CDN)** + **Contabo VPS** in Singapore (everything else), after `v1.0` | Low cost; all latency-critical parts on one machine near Bangladesh; no cold starts; UDP expected | Render free (sleeps, no free workers, no UDP); Vercel for backend (no WebSockets/workers) |
@@ -431,7 +431,7 @@ As in the blueprint, Section 10, plus:
 
 ## 10. Security
 
-- **Auth:** Google OAuth → session JWT in an `httpOnly`, `Secure`, `SameSite=Lax` cookie on the shared parent domain; CSRF protection on state-changing routes.
+- **Auth:** Google OAuth → opaque session token in an `httpOnly`, `Secure`, `SameSite=Lax` cookie (stored hashed in `session`, so sign-out is immediate) on the shared parent domain; CSRF protection on state-changing routes.
 - **Widget:** public key + allowed-domain (`Origin`) check on chat connections and voice-token requests; Redis rate limits.
 - **Crawler:** SSRF guard (private ranges, localhost, metadata IPs, re-check after redirects), size and time limits.
 - **Prompt injection:** crawled/uploaded text is quoted data, never instructions; injection scenarios in every suite.

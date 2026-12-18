@@ -36,7 +36,7 @@ Every member also does: code reviews, writing tests for their features, and docu
 | ID | Feature | Owner | Backend work | Frontend work | Depends on | Unblocked early by |
 |---|---|---|---|---|---|---|
 | F0 | Foundation | **All** | Repo, Compose, DB base, CI, provider interfaces | Next.js shell, layout, API client | — | — |
-| F1 | Auth (Google OAuth), workspaces, roles, RLS | B | OAuth, session JWT, membership, RLS policies, `SET LOCAL` middleware | Sign-in, workspace create (vertical, languages), members page | F0 | Dev login stub (Day 2) |
+| F1 | Auth (Google OAuth), workspaces, roles, RLS | B | OAuth, DB-backed session, membership, RLS policies, `SET LOCAL` middleware | Sign-in, workspace create (vertical, languages), members page | F0 | Dev login stub (Day 2) |
 | F2 | Sources & ingestion + vocabulary | A | Source CRUD, S3 upload, crawler (httpx → Playwright), parsers, chunker, `ingest` jobs | Sources page, upload, status list, vocabulary page | F0, F1 | Dev login stub |
 | F3 | Facts & approval | A | Extraction jobs, missing/conflict detection, approve/edit API for facts and source text, knowledge releases | Fact and text review page, reviewer view | F2 | **Seed chunks** fixture |
 | F4 | Answer Engine & test chat | B | Cache, fact lookup, hybrid search, rerank, generation, `embed` jobs, chat API | Dashboard test chat with sources | F0, F3 | **Seed facts + chunks** fixture |

@@ -9,6 +9,7 @@ from app.core.logging import RequestIDMiddleware, configure_logging
 from app.modules.auth.router import router as auth_router
 from app.modules.conversations.ws import router as chat_router
 from app.modules.sources.router import router as sources_router
+from app.modules.workspaces.router import router as workspaces_router
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -32,10 +33,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_origins=[cfg.frontend_url],
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-        allow_headers=["Content-Type", "X-Request-ID"],
+        allow_headers=["Content-Type", "X-Request-ID", "X-CSRF-Token"],
     )
     register_exception_handlers(application)
     application.include_router(auth_router, prefix="/api/v1")
+    application.include_router(workspaces_router, prefix="/api/v1")
     application.include_router(chat_router, prefix="/api/v1")
     application.include_router(sources_router, prefix="/api/v1")
 
