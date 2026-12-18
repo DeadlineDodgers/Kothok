@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import re
+import time
 import uuid
 from collections.abc import AsyncIterator, Sequence
+from datetime import UTC, datetime
 from typing import Literal, Protocol, runtime_checkable
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -119,6 +121,12 @@ class GroundedAnswerEngine:
         self._min_rrf_score = min_rrf_score
         self._trace_sink = trace_sink or LangfuseSink()
 
+    async def aclose(self) -> None:
+        """Flush pending trace uploads and close tracer resources."""
+        aclose = getattr(self._trace_sink, "aclose", None)
+        if callable(aclose):
+            await aclose()
+
     async def stream_answer(self, request: AnswerRequest) -> AsyncIterator[AnswerChunk]:
         """Embed, retrieve approved chunks, and stream a grounded reply or 'not sure'."""
         trace = AnswerTrace(
@@ -181,17 +189,16 @@ class GroundedAnswerEngine:
             sent_any = False
             try:
                 trace.mark_llm_start()
-                with trace.span("llm_stream"):
-                    stream = (
-                        self._stream_voice_sentences(messages, source_ids)
-                        if request.channel == "voice"
-                        else self._stream_chat_tokens(messages, source_ids)
-                    )
-                    async for chunk in stream:
-                        if chunk.text:
-                            sent_any = True
-                            trace.mark_first_token()
-                        yield chunk
+                stream = (
+                    self._stream_voice_sentences(messages, source_ids, trace)
+                    if request.channel == "voice"
+                    else self._stream_chat_tokens(messages, source_ids, trace)
+                )
+                async for chunk in stream:
+                    if chunk.text:
+                        sent_any = True
+                        trace.mark_first_token()
+                    yield chunk
             except ProviderError as exc:
                 outcome = "provider_error"
                 _logger.warning(
@@ -214,40 +221,68 @@ class GroundedAnswerEngine:
         self,
         messages: Sequence[ChatMessage],
         source_ids: tuple[str, ...],
+        trace: AnswerTrace,
     ) -> AsyncIterator[AnswerChunk]:
         emitted_final = False
-        async for token in self._llm.stream(messages):
-            if token.is_final:
-                emitted_final = True
-                yield AnswerChunk(text=token.text, is_final=True, sources=source_ids)
-            else:
-                yield AnswerChunk(text=token.text, is_final=False, sources=())
-        if not emitted_final:
-            yield AnswerChunk(text="", is_final=True, sources=source_ids)
+        llm_start = datetime.now(UTC)
+        llm_wait_ms = 0.0
+        iterator = self._llm.stream(messages).__aiter__()
+        try:
+            while True:
+                t0 = time.perf_counter()
+                try:
+                    token = await iterator.__anext__()
+                except StopAsyncIteration:
+                    break
+                finally:
+                    llm_wait_ms += (time.perf_counter() - t0) * 1000.0
+                if token.is_final:
+                    emitted_final = True
+                    yield AnswerChunk(text=token.text, is_final=True, sources=source_ids)
+                else:
+                    yield AnswerChunk(text=token.text, is_final=False, sources=())
+            if not emitted_final:
+                yield AnswerChunk(text="", is_final=True, sources=source_ids)
+        finally:
+            trace.record_span("llm_stream", llm_start, datetime.now(UTC), llm_wait_ms)
 
     async def _stream_voice_sentences(
         self,
         messages: Sequence[ChatMessage],
         source_ids: tuple[str, ...],
+        trace: AnswerTrace,
     ) -> AsyncIterator[AnswerChunk]:
         buffer = ""
         sent_first = False
-        async for token in self._llm.stream(messages):
-            buffer += token.text
-            sentences, buffer = _split_complete_sentences(buffer)
-            for sentence in sentences:
-                if sentence.strip():
-                    prefix = " " if sent_first else ""
-                    sent_first = True
-                    yield AnswerChunk(
-                        text=f"{prefix}{sentence.strip()}",
-                        is_final=False,
-                        sources=(),
-                    )
-        remainder = buffer.strip()
-        prefix = " " if (sent_first and remainder) else ""
-        yield AnswerChunk(
-            text=f"{prefix}{remainder}" if remainder else "",
-            is_final=True,
-            sources=source_ids,
-        )
+        llm_start = datetime.now(UTC)
+        llm_wait_ms = 0.0
+        iterator = self._llm.stream(messages).__aiter__()
+        try:
+            while True:
+                t0 = time.perf_counter()
+                try:
+                    token = await iterator.__anext__()
+                except StopAsyncIteration:
+                    break
+                finally:
+                    llm_wait_ms += (time.perf_counter() - t0) * 1000.0
+                buffer += token.text
+                sentences, buffer = _split_complete_sentences(buffer)
+                for sentence in sentences:
+                    if sentence.strip():
+                        prefix = " " if sent_first else ""
+                        sent_first = True
+                        yield AnswerChunk(
+                            text=f"{prefix}{sentence.strip()}",
+                            is_final=False,
+                            sources=(),
+                        )
+            remainder = buffer.strip()
+            prefix = " " if (sent_first and remainder) else ""
+            yield AnswerChunk(
+                text=f"{prefix}{remainder}" if remainder else "",
+                is_final=True,
+                sources=source_ids,
+            )
+        finally:
+            trace.record_span("llm_stream", llm_start, datetime.now(UTC), llm_wait_ms)

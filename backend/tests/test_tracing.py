@@ -1,5 +1,6 @@
 """Unit tests for Answer Engine hot-path tracing and Langfuse sink (F4-4)."""
 
+import asyncio
 import json
 import uuid
 from collections.abc import Sequence
@@ -130,3 +131,60 @@ async def test_langfuse_sink_posts_batch_and_swallows_errors() -> None:
     await failing_sink.send(summary)
     await client.aclose()
     await failing_client.aclose()
+
+
+async def test_slow_consumer_time_counts_in_own_ms() -> None:
+    sink = InMemoryTraceSink()
+    chunk = RetrievedChunk(
+        id=uuid7(),
+        source_id=uuid7(),
+        source_page_id=None,
+        content="Dhaka delivery costs 60 BDT.",
+        heading_path="Delivery",
+        vec_rank=1,
+        trgm_rank=1,
+        rrf_score=0.032,
+    )
+    engine = GroundedAnswerEngine(
+        embedder=FakeEmbedder(),
+        llm=FakeLLM(response_text="one two three"),
+        retriever=_FakeRetriever([chunk]),
+        trace_sink=sink,
+    )
+
+    async for _ in engine.stream_answer(
+        AnswerRequest(workspace_id=uuid7(), question="Delivery?", release_version=1)
+    ):
+        await asyncio.sleep(0.02)
+
+    assert len(sink.traces) == 1
+    trace = sink.traces[0]
+    assert trace.own_ms >= 50.0
+    assert (trace.span_ms("llm_stream") or 0.0) < 20.0
+    assert uuid.UUID(trace.trace_id).version == 7
+
+
+async def test_langfuse_sink_aclose_waits_for_pending_and_closes_client() -> None:
+    delivered = 0
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        nonlocal delivered
+        delivered += 1
+        return httpx.Response(207, json={"successes": []})
+
+    settings = Settings(
+        langfuse_host="https://cloud.langfuse.example",
+        langfuse_public_key="pk-test",
+        langfuse_secret_key="sk-test",
+    )
+    sink = LangfuseSink(settings=settings)
+    sink._client = httpx.AsyncClient(transport=httpx.MockTransport(handler))  # noqa: SLF001
+
+    mem_sink = InMemoryTraceSink()
+    summary = AnswerTrace(workspace_id=uuid7(), channel="chat", sink=mem_sink).finish()
+    sink.emit(summary)
+    assert len(sink._pending) == 1  # noqa: SLF001
+
+    await sink.aclose(timeout=1.0)
+    assert delivered == 1
+    assert sink._client is None  # noqa: SLF001

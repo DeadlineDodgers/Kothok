@@ -1,5 +1,8 @@
 """FastAPI application factory and health endpoint."""
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -9,9 +12,20 @@ from app.core.logging import RequestIDMiddleware, configure_logging
 from app.modules.agents.router import router as agents_router
 from app.modules.auth.router import router as auth_router
 from app.modules.auth.service import CSRFMiddleware
+from app.modules.conversations.ws import get_answer_engine
 from app.modules.conversations.ws import router as chat_router
 from app.modules.sources.router import router as sources_router
 from app.modules.workspaces.router import router as workspaces_router
+
+
+@asynccontextmanager
+async def _lifespan(_application: FastAPI) -> AsyncIterator[None]:
+    yield
+    if get_answer_engine.cache_info().currsize > 0:
+        engine = get_answer_engine()
+        aclose = getattr(engine, "aclose", None)
+        if callable(aclose):
+            await aclose()
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -24,6 +38,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         version="0.1.0",
         docs_url="/docs" if cfg.app_env != "production" else None,
         redoc_url=None,
+        lifespan=_lifespan,
     )
     if settings is not None:
         application.dependency_overrides[get_settings] = lambda: settings
