@@ -23,6 +23,10 @@ from app.providers.registry import get_providers
 _logger = get_logger(__name__)
 _SENTENCE_END_RE = re.compile(r"(?<=[.!?।\n])\s+")
 
+# TODO(#38): tune this floor and add a cosine-similarity cutoff once F11 picks the real embedder.
+DEFAULT_MIN_RRF_SCORE = 0.015
+"""Minimum RRF score required before calling the LLM (rank 1 in one list with k=60 is ~0.0164)."""
+
 
 @runtime_checkable
 class ChunkRetriever(Protocol):
@@ -101,7 +105,7 @@ class GroundedAnswerEngine:
         embedder: Embedder | None = None,
         llm: LLM | None = None,
         retriever: ChunkRetriever | None = None,
-        min_rrf_score: float = 0.0,
+        min_rrf_score: float = DEFAULT_MIN_RRF_SCORE,
     ) -> None:
         providers = get_providers()
         self._embedder = embedder or providers.embedder
@@ -111,13 +115,28 @@ class GroundedAnswerEngine:
 
     async def stream_answer(self, request: AnswerRequest) -> AsyncIterator[AnswerChunk]:
         """Embed, retrieve approved chunks, and stream a grounded reply or 'not sure'."""
-        [query_embedding] = await self._embedder.embed([request.question])
-        chunks = await self._retriever.retrieve(
-            request.workspace_id,
-            request.question,
-            query_embedding,
-            request.release_version,
-        )
+        # TODO(#35): wrap embed, retrieve, and LLM first token in Langfuse spans (F4-4).
+        try:
+            [query_embedding] = await self._embedder.embed([request.question])
+            chunks = await self._retriever.retrieve(
+                request.workspace_id,
+                request.question,
+                query_embedding,
+                request.release_version,
+            )
+        except ProviderError as exc:
+            _logger.warning(
+                "answer_retrieval_failed",
+                workspace_id=str(request.workspace_id),
+                provider=exc.provider,
+                error=str(exc),
+            )
+            async for chunk in _stream_static_reply(
+                select_not_sure_reply(request.question),
+                channel=request.channel,
+            ):
+                yield chunk
+            return
 
         best_score = max((c.rrf_score for c in chunks), default=0.0)
         if not chunks or best_score < self._min_rrf_score:
@@ -141,13 +160,17 @@ class GroundedAnswerEngine:
             channel=request.channel,
         )
 
+        sent_any = False
         try:
-            if request.channel == "voice":
-                async for chunk in self._stream_voice_sentences(messages, source_ids):
-                    yield chunk
-            else:
-                async for chunk in self._stream_chat_tokens(messages, source_ids):
-                    yield chunk
+            stream = (
+                self._stream_voice_sentences(messages, source_ids)
+                if request.channel == "voice"
+                else self._stream_chat_tokens(messages, source_ids)
+            )
+            async for chunk in stream:
+                if chunk.text:
+                    sent_any = True
+                yield chunk
         except ProviderError as exc:
             _logger.warning(
                 "answer_provider_failed",
@@ -155,11 +178,13 @@ class GroundedAnswerEngine:
                 provider=exc.provider,
                 error=str(exc),
             )
-            async for chunk in _stream_static_reply(
-                select_not_sure_reply(request.question),
-                channel=request.channel,
-            ):
-                yield chunk
+            fallback = select_not_sure_reply(request.question)
+            if not sent_any:
+                async for chunk in _stream_static_reply(fallback, channel=request.channel):
+                    yield chunk
+            else:
+                # Never glue "not sure" onto a half-streamed word; emit a separate block.
+                yield AnswerChunk(text=f"\n\n{fallback}", is_final=True, sources=())
 
     async def _stream_chat_tokens(
         self,

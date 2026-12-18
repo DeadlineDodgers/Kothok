@@ -72,7 +72,12 @@ async def chat_socket(
                 continue
 
             # Workspace comes from the signed cookie, never from the message.
-            request = AnswerRequest(workspace_id=workspace_id, question=question.text)
+            # TODO(#44): read the active agent version's knowledge_release once F5-2 lands.
+            request = AnswerRequest(
+                workspace_id=workspace_id,
+                question=question.text,
+                release_version=1,
+            )
             try:
                 async for chunk in engine.stream_answer(request):
                     if chunk.text:

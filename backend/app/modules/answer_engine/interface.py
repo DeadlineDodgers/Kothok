@@ -15,9 +15,9 @@ class AnswerRequest:
 
     workspace_id: uuid.UUID
     question: str
+    release_version: int
     channel: Literal["chat", "voice"] = "chat"
     history: Sequence[ChatMessage] = ()
-    release_version: int = 1
 
 
 @dataclass(frozen=True, slots=True)

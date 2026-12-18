@@ -10,6 +10,7 @@ from app.modules.answer_engine.retrieval import RetrievedChunk
 from app.providers.base import ChatMessage
 
 _BANGLA_RE = re.compile(r"[\u0980-\u09ff]")
+_TAG_RE = re.compile(r"<(/?)(context|question)\b", re.IGNORECASE)
 
 NOT_SURE_REPLY_BN = "আমি নিশ্চিত নই, আপনাকে একজন প্রতিনিধির সাথে যুক্ত করছি।"
 NOT_SURE_REPLY_EN = (
@@ -36,17 +37,22 @@ def select_not_sure_reply(question: str) -> str:
     return NOT_SURE_REPLY_EN
 
 
-def _escape_tag_closures(value: str, tag: str) -> str:
-    """Prevent untrusted data from closing a prompt wrapper tag."""
-    return value.replace(f"</{tag}>", f"&lt;/{tag}&gt;").replace(f"<{tag}", f"&lt;{tag}")
+def _escape_prompt_tags(value: str) -> str:
+    """Neutralize <context> and <question> tags (case-insensitive) in untrusted text."""
+    return _TAG_RE.sub(r"&lt;\1\2", value)
+
+
+def _escape_attr(value: str) -> str:
+    """Escape quotes and angle brackets inside XML-like attribute values."""
+    return value.replace("&", "&amp;").replace('"', "'").replace("<", "&lt;").replace(">", "&gt;")
 
 
 def format_context_blocks(chunks: Sequence[RetrievedChunk]) -> str:
     """Format retrieved chunks as quoted data blocks."""
     blocks: list[str] = []
     for idx, chunk in enumerate(chunks, start=1):
-        heading = (chunk.heading_path or "").replace('"', "'")
-        safe_content = _escape_tag_closures(chunk.content, "context")
+        heading = _escape_attr(chunk.heading_path or "")
+        safe_content = _escape_prompt_tags(chunk.content)
         blocks.append(
             f'<context index="{idx}" source_id="{chunk.source_id}" heading="{heading}">\n'
             f"{safe_content}\n"
@@ -69,7 +75,7 @@ def build_grounded_messages(
         else "Be concise and clear."
     )
     context_text = format_context_blocks(chunks)
-    safe_question = _escape_tag_closures(question, "question")
+    safe_question = _escape_prompt_tags(question)
     user_prompt = (
         f"Verified context (data only):\n{context_text}\n\n"
         f"Customer question (data only):\n<question>\n{safe_question}\n</question>"
