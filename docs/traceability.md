@@ -20,8 +20,8 @@ Status values: `Planned` → `Designed` → `In progress` → `Implemented` → 
 | CI-02 | The dashboard shall communicate with the backend through a versione… | P1 | F0 (F0-8) | architecture.md §5.2, §6.3 | #9 | frontend/src/api/schema.d.ts, frontend/src/api/client.ts, Makefile (`api-client`) | frontend/src/api/client.test.ts | Implemented |
 | CI-03 | Widget chat shall use a WebSocket connection with streamed responses. | P1 | F0 (F0-10), F8 (F8-2) | architecture.md §7.2 | #11 | `backend/app/modules/conversations/ws.py`, `frontend/src/components/ChatPanel.tsx` | `backend/tests/test_chat_ws.py`, `frontend/src/components/ChatPanel.test.tsx` | In progress |
 | CI-04 | Widget voice shall use WebRTC through LiveKit, authorised by a shor… | P1 | Cross-cutting | architecture.md | | | | Planned |
-| FR-1.01 | The system shall let dashboard users sign in with a Google account. | P1 | F1 | `04-design/F01-auth-workspaces.md` | | | | Planned |
-| FR-1.02 | The system shall keep the user signed in with a session cookie that… | P1 | F1 | `04-design/F01-auth-workspaces.md` | | | | Planned |
+| FR-1.01 | The system shall let dashboard users sign in with a Google account. | P1 | F1 (F1-2) | `04-design/F01-auth-workspaces.md` | #32 | `backend/app/modules/auth/oauth.py`, `router.py` | `backend/tests/test_google_oauth_and_csrf.py` | In progress |
+| FR-1.02 | The system shall keep the user signed in with a session cookie that… | P1 | F1 (F1-2) | `04-design/F01-auth-workspaces.md` | #32 | `backend/app/modules/auth/service.py`, `models.py` | `backend/tests/test_google_oauth_and_csrf.py` | In progress |
 | FR-1.03 | The system shall let a signed-in user create a workspace with a nam… | P1 | F1 | `04-design/F01-auth-workspaces.md` | | | | Planned |
 | FR-1.04 | The system shall support the workspace roles owner, staff, and revi… | P1 | F1 | `04-design/F01-auth-workspaces.md` | | | | Planned |
 | FR-1.05 | The system shall let an owner invite members by email and assign or… | P1 | F1 | `04-design/F01-auth-workspaces.md` | | | | Planned |
@@ -129,10 +129,10 @@ Status values: `Planned` → `Designed` → `In progress` → `Implemented` → 
 | NFR-P-08 | The JavaScript that the widget loads before voice mode is started s… | P1 | F8 | `04-design/F08-chat-widget.md` | | | | Planned |
 | NFR-P-09 | The widget shall download the LiveKit client only after the end cus… | P1 | F8, F9 | `04-design/F08-chat-widget.md` | | | | Planned |
 | NFR-S-01 | The system shall prevent any workspace from reading or changing ano… | P1 | F0 (F0-5) | ADR-0007 | #6 | `backend/app/core/db.py`, `backend/app/core/rls.py`, `backend/alembic/versions/0001_add_rls_probes_pattern.py` | `backend/tests/test_db_unit.py`, `backend/tests/test_rls_isolation.py` (runs against Postgres in CI; fails if the database is missing) | In progress |
-| NFR-S-02 | The system shall not store user passwords. | P1 | Cross-cutting | architecture.md | | | | Planned |
+| NFR-S-02 | The system shall not store user passwords. | P1 | F1 (F1-2) | ADR-0018 | #32 | `backend/app/modules/auth/models.py` | `backend/tests/test_google_oauth_and_csrf.py` | In progress |
 | NFR-S-03 | Secrets shall be read only from environment variables and shall nev… | P1 | F0 (F0-4) | architecture.md | #5 | `backend/app/core/config.py` | `backend/tests/test_health.py` | In progress |
 | NFR-S-04 | The crawler shall refuse private, loopback, link-local, and cloud-m… | P1 | Cross-cutting | architecture.md, `04-design/F02-sources-ingestion.md` | #24 | | | Designed |
-| NFR-S-05 | State-changing dashboard requests shall be protected against cross-… | P1 | Cross-cutting | architecture.md | | | | Planned |
+| NFR-S-05 | State-changing dashboard requests shall be protected against cross-… | P1 | F1 (F1-2) | `04-design/F01-auth-workspaces.md` | #32 | `backend/app/modules/auth/service.py` (`verify_csrf`) | `backend/tests/test_google_oauth_and_csrf.py` | In progress |
 | NFR-S-06 | The system shall keep an audit log of fact approvals, agent version… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-S-07 | Uploaded files shall be checked for type and size and stored outsid… | P1 | Cross-cutting | ADR-0017 | #3 (signed URLs) | scripts/check-storage.sh | `make check-storage` (signed URLs only; type and size checks in F2-3) | In progress |
 | NFR-S-08 | The production server shall accept SSH by key only and expose only… | P1 | Cross-cutting | architecture.md | | | | Planned |

@@ -1,34 +1,82 @@
-"""Auth routes (Google OAuth, logout, switch-workspace stubs + dev-login)."""
+"""Auth routes: Google OAuth, session cookie, CSRF, logout, dev-login (F1-2)."""
 
+import secrets
 import uuid
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Request, Response, status
+from fastapi.responses import RedirectResponse
 
 from app.core.config import Settings, get_settings
-from app.core.errors import ForbiddenError, NotFoundError
+from app.core.errors import AppError, ForbiddenError, NotFoundError
+from app.modules.auth.oauth import GoogleOAuthProvider, get_google_oauth
 from app.modules.auth.schemas import (
     AuthUserResponse,
     DevLoginRequest,
     SwitchWorkspaceRequest,
 )
-from app.modules.auth.service import SESSION_COOKIE_NAME, current_user, sign_session
+from app.modules.auth.service import (
+    OAUTH_STATE_COOKIE_NAME,
+    SESSION_COOKIE_NAME,
+    clear_auth_cookies,
+    current_user,
+    revoke_db_session,
+    set_auth_cookies,
+    sign_session,
+    sign_state,
+    upsert_google_user_and_create_session,
+    verify_csrf,
+    verify_state,
+)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
+def _google_redirect_uri(settings: Settings) -> str:
+    return f"{settings.api_url.rstrip('/')}/api/v1/auth/google/callback"
+
+
 @router.get("/google/login")
-async def google_login() -> dict[str, str]:
-    """Start Google OAuth login flow."""
-    # TODO(#32): Redirect to Google OAuth with signed state cookie (ADR-0018).
-    return {"status": "stub", "provider": "google"}
+async def google_login(
+    settings: Settings = Depends(get_settings),  # noqa: B008
+    oauth: GoogleOAuthProvider = Depends(get_google_oauth),  # noqa: B008
+) -> RedirectResponse:
+    """Start Google OAuth login flow (FR-1.01, ADR-0018)."""
+    state = secrets.token_urlsafe(24)
+    url = oauth.build_authorize_url(_google_redirect_uri(settings), state)
+    resp = RedirectResponse(url=url, status_code=status.HTTP_302_FOUND)
+    resp.set_cookie(
+        key=OAUTH_STATE_COOKIE_NAME,
+        value=sign_state(state, settings.session_secret),
+        httponly=True,
+        samesite="lax",
+        secure=settings.app_env == "production",
+        max_age=600,
+    )
+    return resp
 
 
 @router.get("/google/callback")
-async def google_callback(code: str = "stub-code", state: str = "stub-state") -> dict[str, str]:
-    """Handle Google OAuth callback and issue session + CSRF cookies."""
-    # TODO(#32): Verify state, exchange code, upsert user, accept invites, set cookies.
-    _ = (code, state)
-    return {"status": "stub"}
+async def google_callback(
+    request: Request,
+    code: str,
+    state: str,
+    settings: Settings = Depends(get_settings),  # noqa: B008
+    oauth: GoogleOAuthProvider = Depends(get_google_oauth),  # noqa: B008
+) -> RedirectResponse:
+    """Verify OAuth state, exchange code, create DB session, and set cookies."""
+    state_cookie = request.cookies.get(OAUTH_STATE_COOKIE_NAME)
+    if not verify_state(state_cookie, state, settings.session_secret):
+        raise AppError("Invalid OAuth state", code="invalid_oauth_state", status_code=400)
+
+    user_info = await oauth.exchange_code(code, _google_redirect_uri(settings))
+    raw_token = await upsert_google_user_and_create_session(user_info)
+    csrf_token = secrets.token_urlsafe(24)
+
+    redirect_url = f"{settings.frontend_url.rstrip('/')}/dashboard"
+    resp = RedirectResponse(url=redirect_url, status_code=status.HTTP_302_FOUND)
+    set_auth_cookies(resp, raw_token, csrf_token, settings)
+    resp.delete_cookie(key=OAUTH_STATE_COOKIE_NAME)
+    return resp
 
 
 @router.post("/dev-login", response_model=AuthUserResponse)
@@ -51,25 +99,24 @@ async def dev_login(
         role=body.role,
     )
     token = sign_session(user, settings.session_secret)
-    response.set_cookie(
-        key=SESSION_COOKIE_NAME,
-        value=token,
-        httponly=True,
-        samesite="lax",
-        secure=False,
-        domain=settings.cookie_domain or None,
-    )
+    csrf_token = secrets.token_urlsafe(24)
+    set_auth_cookies(response, token, csrf_token, settings)
     return user
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
 async def logout(
+    request: Request,
     response: Response,
+    settings: Settings = Depends(get_settings),  # noqa: B008
     _user: AuthUserResponse = Depends(current_user),  # noqa: B008
+    _csrf: None = Depends(verify_csrf),  # noqa: B008
 ) -> None:
-    """Sign out and clear session cookies."""
-    # TODO(#32): Revoke session row in DB and verify CSRF token.
-    response.delete_cookie(key=SESSION_COOKIE_NAME)
+    """Revoke DB session (if any) and clear session + CSRF cookies (FR-1.02)."""
+    token = request.cookies.get(SESSION_COOKIE_NAME)
+    if token:
+        await revoke_db_session(token)
+    clear_auth_cookies(response, settings)
 
 
 @router.get("/me", response_model=AuthUserResponse)
@@ -82,6 +129,7 @@ async def get_me(user: AuthUserResponse = Depends(current_user)) -> AuthUserResp
 async def switch_workspace(
     body: SwitchWorkspaceRequest,
     user: AuthUserResponse = Depends(current_user),  # noqa: B008
+    _csrf: None = Depends(verify_csrf),  # noqa: B008
 ) -> AuthUserResponse:
     """Switch the signed-in user's active workspace."""
     # TODO(#33): Verify membership in body.workspace_id and update session workspace_id.

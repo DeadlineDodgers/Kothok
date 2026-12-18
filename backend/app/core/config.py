@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     cookie_domain: str = ""
     session_secret: str = "change-me"
     dev_login_enabled: bool = False
+    google_client_id: str = ""
+    google_client_secret: str = ""
     database_url: str = "postgresql+asyncpg://app:app@db:5432/app"
     database_admin_url: str = ""
     redis_url: str = "redis://redis:6379/0"
