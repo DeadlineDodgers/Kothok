@@ -93,12 +93,13 @@ frontend/src/api/schema.d.ts               Regenerated via make api-client
 
 ## 3. Build log
 
-### F2-1: Sources design and contract
+### F2-2: Source model, CRUD, statuses, deletion
 
-- **What changed:**
-- **Why this way:**
-- **Rejected:**
-- **Read this file:**
+- **What changed:** Added `Source` SQLAlchemy model (`modules/sources/models.py`), Alembic migration `0002_add_source_table.py` with `enable_rls_sql("source")`, real DB CRUD in `service.py` for URL sources (create, list, get, delete) inside `tenant_session(workspace_id)`, role checks (`owner`/`staff` only, `reviewer` gets `403`), URL `http`/`https` + 2000-char + `extra="forbid"` validation (`422`), and API + two-cookie RLS isolation tests in `tests/test_sources_api.py`.
+- **Why this way:** Kept `POST /sources/manual` as a stub because `source_page` (where manual text lives) is added in F2-3; kept `workspace` FK out until F1-3 creates the `workspace` table (`TODO(#33)`).
+- **Rejected:** Editing `core/db.py` in this PR to add a shared session-factory dependency (shared `core/` changes should be agreed with Samidul first, so we kept `_session_factory_for_url` local with `TODO(#25)`), adding `source_page`/`knowledge_chunk` early (belongs to F2-3/F2-5), or rejecting deletes on `processing` sources.
+- **Read this file:** [backend/alembic/versions/0002_add_source_table.py](../../backend/alembic/versions/0002_add_source_table.py) and [backend/tests/test_sources_api.py](../../backend/tests/test_sources_api.py)
+- **Merged `dev` (#51):** Switched `router.py` to `current_workspace_user` / `WorkspaceUser`, re-pointed `0002_add_source_table` to `0002_app_user_session` (single head), and verified `CSRFMiddleware` (`X-CSRF-Token`) in tests.
 
 ## 4. Debrief
 
@@ -128,3 +129,5 @@ frontend/src/api/schema.d.ts               Regenerated via make api-client
 
 - Why `router.py` ignores `workspace_id` in request bodies and reads `user.workspace_id` only from `current_user` (the signed `kothok_session` cookie)
 - Why missing or invalid `kothok_session` cookies return `401 Unauthorized` on every `/sources/*` and `/vocabulary/*` route
+- Why Workspace Y gets `404 Not Found` for Workspace X's source ID (RLS filters by `app.workspace_id`, so Postgres returns no row)
+- Why Alembic uses `DATABASE_ADMIN_URL` (`admin` owns tables) while `service.py` uses `DATABASE_URL` (`app` has `NOBYPASSRLS` so RLS is enforced on every query)

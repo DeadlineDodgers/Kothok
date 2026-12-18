@@ -2,19 +2,25 @@
 
 import uuid
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, HttpUrl
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, UrlConstraints
 
 SourceKind = Literal["url", "file", "manual"]
 SourceStatus = Literal["pending", "processing", "done", "failed"]
+HttpOrHttpsUrl = Annotated[
+    HttpUrl,
+    UrlConstraints(allowed_schemes=["http", "https"], max_length=2000),
+]
 
 
 class SourceUrlCreate(BaseModel):
     """Request body for adding a website URL source."""
 
-    url: HttpUrl
-    title: str | None = Field(default=None, max_length=200)
+    model_config = ConfigDict(extra="forbid")
+
+    url: HttpOrHttpsUrl
+    title: str | None = Field(default=None, min_length=1, max_length=200)
 
 
 class SourceManualCreate(BaseModel):
