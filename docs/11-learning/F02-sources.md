@@ -1,0 +1,130 @@
+# F02: Sources, Ingestion & Vocabulary, Walkthrough
+
+**Version:** 0.1 · **Date:** 2026-12-18 · **Owner:** Md Hasan Jamil · **Status:** Draft
+
+**Design:** [F02-sources-ingestion.md](../04-design/F02-sources-ingestion.md) · **Level:** Standard · **Issue:** [#23](https://github.com/DeadlineDodgers/Kothok/issues/23) (F2-1: [#24](https://github.com/DeadlineDodgers/Kothok/issues/24))
+
+## Progress
+
+- [x] Stage 1: Map
+- [x] Stage 2: Skeleton
+- [ ] Stage 3: Build
+- [ ] Stage 4: Debrief
+
+## 1. The big picture
+
+Businesses need a safe way to feed their website pages, documents (PDF, DOCX, TXT, Markdown, CSV), manual notes, and Bangla/English vocabulary into Kothok. Feature F2 accepts those inputs, runs crawling and parsing in background workers with strict security checks (SSRF guard, file size/type checks, legacy Bangla font detection), and splits the text into structure-aware chunks ready for fact extraction (F3) and search (F4).
+
+*Figure 1: How data moves through F2.*
+
+```mermaid
+flowchart TB
+    A[Owner adds URL, file, or note] --> B[API saves source as pending]
+    B --> C[File saved to SeaweedFS if upload]
+    B --> D[Worker runs ingest job]
+    D --> E[Pages saved with hash and Bangla check]
+    E --> F[Chunks saved as pending review]
+```
+
+*This diagram shows how user inputs are saved immediately by the API and processed asynchronously by background workers into pages and chunks.*
+
+**Planned files**
+
+```
+docs/04-design/F02-sources-ingestion.md     Full design doc, API contract, data model, security rules
+backend/app/modules/sources/__init__.py     Sources module package
+backend/app/modules/sources/schemas.py      Pydantic v2 request/response contracts
+backend/app/modules/sources/router.py       HTTP routes under /api/v1/sources and /vocabulary
+backend/app/modules/sources/service.py      Business logic (stubbed in F2-1, real in F2-2..F2-5)
+backend/app/modules/sources/jobs.py         arq worker job signatures on the ingest queue
+backend/tests/test_sources_contract.py      Contract & auth (401) tests for F2-1
+```
+
+**Read first** (up to three)
+
+| Read | Why |
+|---|---|
+| [F02-sources-ingestion.md](../04-design/F02-sources-ingestion.md) | Defines the API contract, 4 tables, crawl limits, and security rules |
+| [ADR-0016](../03-decisions/adr/0016-crawler-httpx-trafilatura-playwright.md) | Explains why the crawler tries plain HTTP before Playwright |
+| [ADR-0026](../03-decisions/adr/0026-versioned-approved-knowledge.md) | Explains `review_status` and knowledge releases (`release_from` / `release_to`) |
+
+## 2. The skeleton
+
+**Run it:** `make lint && make test` (or `make up` and call `POST /api/v1/sources/url` after `POST /api/v1/auth/dev-login`).
+
+*Figure 2: One request through the real files.*
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant R as router.py
+    participant A as current_user
+    participant S as service.py
+    U->>R: POST /api/v1/sources/url
+    R->>A: check session cookie
+    A-->>R: workspace_id
+    R->>S: create_url_source(workspace_id, body)
+    S-->>R: example SourceRead (pending)
+    R-->>U: 201 Created
+```
+
+**Actual files added in Stage 2**
+
+```
+backend/app/modules/sources/__init__.py    Sources module package
+backend/app/modules/sources/schemas.py     Pydantic v2 contracts (SourceRead, VocabularyRead, ...)
+backend/app/modules/sources/router.py      /api/v1/sources/* and /api/v1/vocabulary/* routes
+backend/app/modules/sources/service.py     Stub handlers returning fixed example data
+backend/app/modules/sources/jobs.py        Empty arq job signatures (ingest_file, crawl_site, chunk_source)
+backend/app/main.py                        Registers sources_router under /api/v1
+backend/tests/test_sources_contract.py     Proves 401 without cookie and contract shapes with cookie
+frontend/src/api/schema.d.ts               Regenerated via make api-client
+```
+
+**Tour** (in the order the code runs)
+
+1. [backend/app/main.py](../../backend/app/main.py): mounts `sources_router` under `/api/v1`.
+2. [backend/app/modules/sources/router.py](../../backend/app/modules/sources/router.py): validates the HTTP input and gets `user.workspace_id` from `current_user`.
+3. [backend/app/modules/sources/schemas.py](../../backend/app/modules/sources/schemas.py): defines the exact Pydantic v2 request and response shapes.
+4. [backend/app/modules/sources/service.py](../../backend/app/modules/sources/service.py): returns fixed example data (`TODO` comments mark which F2-2..F2-6 task replaces each stub).
+5. [backend/app/modules/sources/jobs.py](../../backend/app/modules/sources/jobs.py): holds the empty background job signatures for `F2-3`, `F2-4`, and `F2-5`.
+
+**Still fake:** All `service.py` functions return hardcoded example `SourceRead` / `VocabularyRead` objects and `jobs.py` functions are no-ops; `F2-2` through `F2-6` replace them with real DB, S3, crawler, and chunker logic.
+
+## 3. Build log
+
+### F2-1: Sources design and contract
+
+- **What changed:**
+- **Why this way:**
+- **Rejected:**
+- **Read this file:**
+
+## 4. Debrief
+
+### What happened
+
+### Why
+
+| Decision | Reason | Trade-off |
+|---|---|---|
+| | | |
+
+### Where to look when it breaks
+
+| Symptom | Look in |
+|---|---|
+| | |
+
+### What to read
+
+| Order | Read (exact section) | Why | Minutes |
+|---|---|---|---|
+| 1 | | | |
+
+### Try it yourself
+
+### Worth revisiting
+
+- Why `router.py` ignores `workspace_id` in request bodies and reads `user.workspace_id` only from `current_user` (the signed `kothok_session` cookie)
+- Why missing or invalid `kothok_session` cookies return `401 Unauthorized` on every `/sources/*` and `/vocabulary/*` route

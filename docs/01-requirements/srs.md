@@ -826,6 +826,6 @@ Maintained in [traceability.md](../traceability.md). Every requirement above has
 | TBD-1 | Target STT word error rate for Bangla (NFR-L-04) | Bangla benchmark (F11) | `@islamrahat` |
 | TBD-2 | Answer-cache similarity threshold and reranker skip margin | Tuning on the test set | `@cmidul` |
 | TBD-3 | Login method for bank staff who cannot use Google accounts | Bank pilot (P2) | `@cmidul` |
-| TBD-4 | Page and depth limits per plan (FR-2.02) | Pricing decision | `@j-ami-l` |
+| TBD-4 | Page and depth limits per plan (FR-2.02) | Default: 100 pages max, depth 3 ([F02-sources-ingestion.md](../04-design/F02-sources-ingestion.md)) | `@j-ami-l` |
 | TBD-5 | Chunk-count threshold between exact and HNSW vector search | Benchmark on seed data | `@j-ami-l` |
 | TBD-6 | Recording retention period default (FR-10.08) | Privacy review (P2) | `@cmidul` |
