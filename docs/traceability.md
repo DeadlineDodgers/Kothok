@@ -47,19 +47,19 @@ Status values: `Planned` → `Designed` → `In progress` → `Implemented` → 
 | FR-3.06 | The system shall use only approved facts and approved content for a… | P1 | F3 | `04-design/F03-facts-approval.md` | | | | Planned |
 | FR-3.07 | The system shall record who approved, edited, or rejected each fact… | P1 | F3 | `04-design/F03-facts-approval.md` | | | | Planned |
 | FR-3.08 | The system shall let owners and reviewers approve or reject the tex… | P1 | F3 | `04-design/F03-facts-approval.md` | | | | Planned |
-| FR-4.01 | The system shall answer questions using only approved content of th… | P1 | F4 | `04-design/F04-answer-engine.md` | | | | Planned |
+| FR-4.01 | The system shall answer questions using only approved content of th… | P1 | F4 (F4-3) | `04-design/F04-answer-engine.md` | #35 | `answer_engine/engine.py`, `answer_engine/prompts/grounded.py` | `tests/test_grounded_answer_engine.py` | Implemented |
 | FR-4.02 | The system shall return a pre-verified cached answer when a questio… | P1 | F4 | `04-design/F04-answer-engine.md` | | | | Planned |
 | FR-4.03 | The system shall answer structured questions (price, charge, hours,… | P1 | F4 | `04-design/F04-answer-engine.md` | | | | Planned |
 | FR-4.04 | The system shall retrieve content with combined semantic (vector) a… | P1 | F4 (F4-2) | `04-design/F04-answer-engine.md` | #37 | `answer_engine/retrieval.sql`, `answer_engine/retrieval.py` | `tests/test_hybrid_search.py` | Implemented |
 | FR-4.05 | The system shall rerank retrieved content within a configurable tim… | P1 | F4 | `04-design/F04-answer-engine.md` | | | | Planned |
-| FR-4.06 | The system shall stream answers token by token to chat and sentence… | P1 | F4 | `04-design/F04-answer-engine.md` | | | | Planned |
-| FR-4.07 | The system shall reply that it is not sure and offer a handoff when… | P1 | F4 | `04-design/F04-answer-engine.md` | | | | Planned |
+| FR-4.06 | The system shall stream answers token by token to chat and sentence… | P1 | F4 (F4-3) | `04-design/F04-answer-engine.md` | #35 | `answer_engine/engine.py` (`_stream_chat_tokens`, `_stream_voice_sentences`) | `tests/test_grounded_answer_engine.py` | Implemented |
+| FR-4.07 | The system shall reply that it is not sure and offer a handoff when… | P1 | F4 (F4-3) | `04-design/F04-answer-engine.md` | #35 | `answer_engine/engine.py`, `answer_engine/prompts/grounded.py` | `tests/test_grounded_answer_engine.py` | Implemented |
 | FR-4.08 | The system shall record every question it could not answer as an un… | P1 | F4 | `04-design/F04-answer-engine.md` | | | | Planned |
-| FR-4.09 | The system shall reply in the language the customer used (Bangla, E… | P1 | F4 | `04-design/F04-answer-engine.md` | | | | Planned |
+| FR-4.09 | The system shall reply in the language the customer used (Bangla, E… | P1 | F4 (F4-3) | `04-design/F04-answer-engine.md` | #35 | `answer_engine/prompts/grounded.py` | `tests/test_grounded_answer_engine.py` | Implemented |
 | FR-4.10 | The test chat shall show the sources used for each answer. | P1 | F4 | `04-design/F04-answer-engine.md` | | | | Planned |
 | FR-4.11 | The system shall not serve a cached answer linked to a fact in any… | P1 | F4 | `04-design/F04-answer-engine.md` | | | | Planned |
-| FR-4.12 | The system shall not state that an action (order placed, card block… | P1 | F4 | `04-design/F04-answer-engine.md` | | | | Planned |
-| FR-4.13 | The system shall treat retrieved and crawled text as data and shall… | P1 | F4 | `04-design/F04-answer-engine.md` | | | | Planned |
+| FR-4.12 | The system shall not state that an action (order placed, card block… | P1 | F4 (F4-3) | `04-design/F04-answer-engine.md` | #35 | `answer_engine/prompts/grounded.py` (`SYSTEM_PROMPT`) | `tests/test_grounded_answer_engine.py` | Implemented |
+| FR-4.13 | The system shall treat retrieved and crawled text as data and shall… | P1 | F4 (F4-3) | `04-design/F04-answer-engine.md` | #35 | `answer_engine/prompts/grounded.py` (`format_context_blocks`) | `tests/test_grounded_answer_engine.py` | Implemented |
 | FR-5.01 | The system shall generate an agent configuration from the approved… | P1 | F5 | `04-design/F05-agent-builder.md` | | | | Planned |
 | FR-5.02 | The system shall let the owner set the agent's name, tone, voice, g… | P1 | F5 | `04-design/F05-agent-builder.md` | | | | Planned |
 | FR-5.03 | Every agent greeting shall disclose that the customer is talking to… | P1 | F5 | `04-design/F05-agent-builder.md` | | | | Planned |
@@ -120,8 +120,8 @@ Status values: `Planned` → `Designed` → `In progress` → `Implemented` → 
 | FR-12.06 | The system shall keep the current live version, with its own knowle… | P1 | F12 | `04-design/F12-change-detection.md` | | | | Planned |
 | FR-12.07 | The system shall alert the owner when a regression run lowers the s… | P2 | F12 | `04-design/F12-change-detection.md` | | | | Planned |
 | NFR-P-01 | The system shall start playing the voice answer within 1.5 s (p50)… | P1 | Cross-cutting | architecture.md | | | | Planned |
-| NFR-P-02 | The system shall deliver the first chat token within 1.0 s (p50) af… | P1 | Cross-cutting | architecture.md | | | | Planned |
-| NFR-P-03 | The Answer Engine's own processing (excluding model provider time)… | P1 | F4 (F4-2) | architecture.md, `04-design/F04-answer-engine.md` | #37 | `answer_engine/retrieval.sql`, `answer_engine/retrieval.py` | `tests/test_hybrid_search.py` (`EXPLAIN ANALYZE`) | In progress |
+| NFR-P-02 | The system shall deliver the first chat token within 1.0 s (p50) af… | P1 | F4 (F4-4) | architecture.md, `04-design/F04-answer-engine.md` §10 | #35 | `app/core/tracing.py` (`llm_first_token` span) | `tests/test_tracing.py`, `scripts/benchmark_latency.py` | In progress |
+| NFR-P-03 | The Answer Engine's own processing (excluding model provider time)… | P1 | F4 (F4-2, F4-4) | architecture.md, `04-design/F04-answer-engine.md` §10 | #35, #37 | `answer_engine/retrieval.sql`, `app/core/tracing.py` (`own_ms`) | `tests/test_hybrid_search.py`, `tests/test_tracing.py`, `scripts/benchmark_latency.py` | In progress |
 | NFR-P-04 | Answers served from the answer cache or fact lookup shall start wit… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-P-05 | Dashboard API requests, excluding long-running jobs, shall respond… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-P-06 | The system shall ingest a 100-page website within 10 minutes. | P1 | Cross-cutting | architecture.md, `04-design/F02-sources-ingestion.md` | #24 | | | Designed |

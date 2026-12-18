@@ -8,7 +8,8 @@ from pydantic import BaseModel, ValidationError
 from app.core.config import Settings, get_settings
 from app.core.errors import UnauthorizedError
 from app.core.logging import get_logger
-from app.modules.answer_engine.interface import AnswerEngine, AnswerRequest, StubAnswerEngine
+from app.modules.answer_engine.engine import GroundedAnswerEngine
+from app.modules.answer_engine.interface import AnswerEngine, AnswerRequest
 from app.modules.auth.schemas import AuthUserResponse
 from app.modules.auth.service import SESSION_COOKIE_NAME, verify_session
 from app.modules.conversations.schemas import ChatDelta, ChatDone, ChatError, ChatQuestion
@@ -22,8 +23,8 @@ CLOSE_UNAUTHORIZED = 4401
 
 @lru_cache
 def get_answer_engine() -> AnswerEngine:
-    """The stub until the real engine lands in F4."""
-    return StubAnswerEngine()
+    """Return the grounded Answer Engine (F4-3)."""
+    return GroundedAnswerEngine()
 
 
 def _authenticate(websocket: WebSocket, settings: Settings) -> AuthUserResponse | None:
@@ -71,7 +72,12 @@ async def chat_socket(
                 continue
 
             # Workspace comes from the signed cookie, never from the message.
-            request = AnswerRequest(workspace_id=workspace_id, question=question.text)
+            # TODO(#44): read the active agent version's knowledge_release once F5-2 lands.
+            request = AnswerRequest(
+                workspace_id=workspace_id,
+                question=question.text,
+                release_version=1,
+            )
             try:
                 async for chunk in engine.stream_answer(request):
                     if chunk.text:

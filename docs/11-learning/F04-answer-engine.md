@@ -86,6 +86,18 @@ sequenceDiagram
 - **Rejected:** Two separate DB round trips merged in Python, or PostgreSQL full-text search (no Bangla stemmer).
 - **Read this file:** [backend/app/modules/answer_engine/retrieval.sql](../../backend/app/modules/answer_engine/retrieval.sql)
 
+### F4-3: Grounded, streamed answers and the "not sure" path
+- **What changed:** Added `answer_engine/prompts/grounded.py` (system prompt + `<context>`/`<question>` tag escaping + localized `NOT_SURE_REPLY_BN`/`EN`), `answer_engine/engine.py` (`GroundedAnswerEngine`, `PostgresRetriever`, chat token & voice sentence streaming, provider-timeout fallback), wired `ws.py` (`get_answer_engine`), and added `tests/test_grounded_answer_engine.py`.
+- **Why this way:** Skipping the LLM completely when `hybrid_search` returns no approved chunks prevents hallucination (`FR-4.07`), and wrapping retrieved text in escaped `<context>` blocks separates data from instructions (`FR-4.13`).
+- **Rejected:** Letting the LLM answer from general knowledge when retrieval is empty, or building prompts inline inside `ws.py`.
+- **Read this file:** [backend/app/modules/answer_engine/engine.py](../../backend/app/modules/answer_engine/engine.py)
+
+### F4-4: Langfuse spans and the first latency baseline
+- **What changed:** Added `app/core/tracing.py` (`AnswerTrace`, `LangfuseSink`, `InMemoryTraceSink`), `LANGFUSE_*` settings in `app/core/config.py`, wired `embed`, `retrieve`, `llm_first_token`, and `llm_stream` spans into `GroundedAnswerEngine`, added `tests/test_tracing.py` and `scripts/benchmark_latency.py`, and recorded the first baseline (`own_ms p50=11.32 ms`, `retrieve_ms p50=11.16 ms`).
+- **Why this way:** Fire-and-forget ingestion via a shared `httpx.AsyncClient` (`asyncio.create_task`) keeps Langfuse off the critical path, and `structlog` logs every trace locally even when `LANGFUSE_*` keys are unset.
+- **Rejected:** Synchronous Langfuse SDK flushes on the hot path (adds latency and failure coupling).
+- **Read this file:** [backend/app/core/tracing.py](../../backend/app/core/tracing.py)
+
 ## 4. Debrief
 
 ### What happened
