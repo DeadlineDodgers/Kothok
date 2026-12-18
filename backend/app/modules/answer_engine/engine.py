@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.db import tenant_session
 from app.core.logging import get_logger
+from app.core.tracing import AnswerTrace, LangfuseSink, TraceSink
 from app.modules.answer_engine.interface import AnswerChunk, AnswerRequest
 from app.modules.answer_engine.prompts.grounded import (
     build_grounded_messages,
@@ -106,85 +107,105 @@ class GroundedAnswerEngine:
         llm: LLM | None = None,
         retriever: ChunkRetriever | None = None,
         min_rrf_score: float = DEFAULT_MIN_RRF_SCORE,
+        trace_sink: TraceSink | None = None,
     ) -> None:
         providers = get_providers()
         self._embedder = embedder or providers.embedder
         self._llm = llm or providers.llm
         self._retriever = retriever or PostgresRetriever()
         self._min_rrf_score = min_rrf_score
+        self._trace_sink = trace_sink or LangfuseSink()
 
     async def stream_answer(self, request: AnswerRequest) -> AsyncIterator[AnswerChunk]:
         """Embed, retrieve approved chunks, and stream a grounded reply or 'not sure'."""
-        # TODO(#35): wrap embed, retrieve, and LLM first token in Langfuse spans (F4-4).
-        try:
-            [query_embedding] = await self._embedder.embed([request.question])
-            chunks = await self._retriever.retrieve(
-                request.workspace_id,
-                request.question,
-                query_embedding,
-                request.release_version,
-            )
-        except ProviderError as exc:
-            _logger.warning(
-                "answer_retrieval_failed",
-                workspace_id=str(request.workspace_id),
-                provider=exc.provider,
-                error=str(exc),
-            )
-            async for chunk in _stream_static_reply(
-                select_not_sure_reply(request.question),
-                channel=request.channel,
-            ):
-                yield chunk
-            return
-
-        best_score = max((c.rrf_score for c in chunks), default=0.0)
-        if not chunks or best_score < self._min_rrf_score:
-            _logger.info(
-                "answer_not_sure_fallback",
-                workspace_id=str(request.workspace_id),
-                reason="no_approved_match",
-            )
-            async for chunk in _stream_static_reply(
-                select_not_sure_reply(request.question),
-                channel=request.channel,
-            ):
-                yield chunk
-            return
-
-        source_ids = tuple(dict.fromkeys(str(c.source_id) for c in chunks))
-        messages = build_grounded_messages(
-            request.question,
-            chunks,
-            history=request.history,
+        trace = AnswerTrace(
+            workspace_id=request.workspace_id,
             channel=request.channel,
+            sink=self._trace_sink,
         )
-
-        sent_any = False
+        outcome = "grounded"
+        chunk_count = 0
         try:
-            stream = (
-                self._stream_voice_sentences(messages, source_ids)
-                if request.channel == "voice"
-                else self._stream_chat_tokens(messages, source_ids)
-            )
-            async for chunk in stream:
-                if chunk.text:
-                    sent_any = True
-                yield chunk
-        except ProviderError as exc:
-            _logger.warning(
-                "answer_provider_failed",
-                workspace_id=str(request.workspace_id),
-                provider=exc.provider,
-                error=str(exc),
-            )
-            fallback = select_not_sure_reply(request.question)
-            if not sent_any:
-                async for chunk in _stream_static_reply(fallback, channel=request.channel):
+            try:
+                with trace.span("embed"):
+                    [query_embedding] = await self._embedder.embed([request.question])
+                with trace.span("retrieve"):
+                    chunks = await self._retriever.retrieve(
+                        request.workspace_id,
+                        request.question,
+                        query_embedding,
+                        request.release_version,
+                    )
+            except ProviderError as exc:
+                outcome = "retrieval_error"
+                _logger.warning(
+                    "answer_retrieval_failed",
+                    workspace_id=str(request.workspace_id),
+                    provider=exc.provider,
+                    error=str(exc),
+                )
+                async for chunk in _stream_static_reply(
+                    select_not_sure_reply(request.question),
+                    channel=request.channel,
+                ):
                     yield chunk
-            else:
-                # Never glue "not sure" onto a half-streamed word; emit a separate block.
-                yield AnswerChunk(text=f"\n\n{fallback}", is_final=True, sources=())
+                return
+
+            chunk_count = len(chunks)
+            best_score = max((c.rrf_score for c in chunks), default=0.0)
+            if not chunks or best_score < self._min_rrf_score:
+                outcome = "not_sure"
+                _logger.info(
+                    "answer_not_sure_fallback",
+                    workspace_id=str(request.workspace_id),
+                    reason="no_approved_match",
+                )
+                async for chunk in _stream_static_reply(
+                    select_not_sure_reply(request.question),
+                    channel=request.channel,
+                ):
+                    yield chunk
+                return
+
+            source_ids = tuple(dict.fromkeys(str(c.source_id) for c in chunks))
+            messages = build_grounded_messages(
+                request.question,
+                chunks,
+                history=request.history,
+                channel=request.channel,
+            )
+
+            sent_any = False
+            try:
+                trace.mark_llm_start()
+                with trace.span("llm_stream"):
+                    stream = (
+                        self._stream_voice_sentences(messages, source_ids)
+                        if request.channel == "voice"
+                        else self._stream_chat_tokens(messages, source_ids)
+                    )
+                    async for chunk in stream:
+                        if chunk.text:
+                            sent_any = True
+                            trace.mark_first_token()
+                        yield chunk
+            except ProviderError as exc:
+                outcome = "provider_error"
+                _logger.warning(
+                    "answer_provider_failed",
+                    workspace_id=str(request.workspace_id),
+                    provider=exc.provider,
+                    error=str(exc),
+                )
+                fallback = select_not_sure_reply(request.question)
+                if not sent_any:
+                    async for chunk in _stream_static_reply(fallback, channel=request.channel):
+                        yield chunk
+                else:
+                    # Never glue "not sure" onto a half-streamed word; emit a separate block.
+                    yield AnswerChunk(text=f"\n\n{fallback}", is_final=True, sources=())
+        finally:
+            trace.finish(outcome=outcome, chunk_count=chunk_count)
 
     async def _stream_chat_tokens(
         self,

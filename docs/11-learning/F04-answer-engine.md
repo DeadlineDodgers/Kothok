@@ -92,6 +92,12 @@ sequenceDiagram
 - **Rejected:** Letting the LLM answer from general knowledge when retrieval is empty, or building prompts inline inside `ws.py`.
 - **Read this file:** [backend/app/modules/answer_engine/engine.py](../../backend/app/modules/answer_engine/engine.py)
 
+### F4-4: Langfuse spans and the first latency baseline
+- **What changed:** Added `app/core/tracing.py` (`AnswerTrace`, `LangfuseSink`, `InMemoryTraceSink`), `LANGFUSE_*` settings in `app/core/config.py`, wired `embed`, `retrieve`, `llm_first_token`, and `llm_stream` spans into `GroundedAnswerEngine`, added `tests/test_tracing.py` and `scripts/benchmark_latency.py`, and recorded the first baseline (`own_ms p50=11.32 ms`, `retrieve_ms p50=11.16 ms`).
+- **Why this way:** Fire-and-forget ingestion via a shared `httpx.AsyncClient` (`asyncio.create_task`) keeps Langfuse off the critical path, and `structlog` logs every trace locally even when `LANGFUSE_*` keys are unset.
+- **Rejected:** Synchronous Langfuse SDK flushes on the hot path (adds latency and failure coupling).
+- **Read this file:** [backend/app/core/tracing.py](../../backend/app/core/tracing.py)
+
 ## 4. Debrief
 
 ### What happened
