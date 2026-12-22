@@ -108,6 +108,14 @@ frontend/src/api/schema.d.ts                Regenerated via make api-client
 - **Not built yet:** Publish and restore answer `501` until slice B. The vertical pack rules are still fake (F5-3).
 - **Read this file:** [service.py](../../backend/app/modules/agents/service.py), function `_save_draft`
 
+### F5-2 slice B: Publish and restore
+
+- **What changed:** Publish makes a `ready` version live. Restore makes a `retired` version live again with its old settings and knowledge. Both retire the version they replace and write an audit entry, in one transaction. Bank and Islamic versions need a reviewer's approval.
+- **Why this way:** Customers never see two live versions or none in the middle of a swap. The database allows only one live version, so two clicks at once cannot break it.
+- **Rejected:** Copying an old version into a new one on restore (it would lose the tested knowledge release).
+- **Still fake:** Nothing sets `ready` yet (F6 and F7 will), and chat does not read the live version yet.
+- **Read this file:** [service.py](../../backend/app/modules/agents/service.py), function `_make_live`
+
 ## 4. Debrief
 
 ### What happened

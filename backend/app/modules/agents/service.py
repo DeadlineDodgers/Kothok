@@ -1,13 +1,14 @@
-"""Agent versions and the shared audit log (F5-2); publish and restore come in slice B."""
+"""Agent versions, publish and restore, and the shared audit log (F5-2)."""
 
 import uuid
-from typing import Any, cast
+from typing import Any, Literal, cast
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select, text, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import tenant_session, uuid7
-from app.core.errors import AppError, NotFoundError
+from app.core.errors import ConflictError, NotFoundError
 from app.modules.agents.models import AgentVersion, AuditLog
 from app.modules.agents.schemas import (
     AgentGenerateRequest,
@@ -24,6 +25,10 @@ from app.modules.workspaces.schemas import WorkspaceRead
 from app.modules.workspaces.service import get_workspace
 
 DEFAULT_VOICE = "bn-BD-default"
+
+# TODO(#45): read this from the vertical pack once F5-3 lands.
+REVIEWED_VERTICALS = frozenset({"bank", "islamic"})
+"""Verticals whose versions need a reviewer's approval (VR-B-04, VR-I-03)."""
 
 
 def _to_read(row: AgentVersion) -> AgentVersionRead:
@@ -133,26 +138,86 @@ async def _save_draft(
         return _to_read(row)
 
 
-async def restore_version(
-    workspace_id: uuid.UUID,
-    actor_id: uuid.UUID,
-    version_id: uuid.UUID,
-) -> AgentVersionRead:
-    """Make a retired version live again and retire the current live version."""
-    # TODO(#44): swap retired -> live (no new row), retire old live, and write audit_log.
-    _ = (workspace_id, actor_id, version_id)
-    raise AppError("Restore is not implemented yet", code="not_implemented", status_code=501)
+async def publish_version(actor: WorkspaceUser, version_id: uuid.UUID) -> AgentVersionRead:
+    """Make a ready version live and retire the one it replaces."""
+    return await _make_live(
+        actor, version_id, from_status="ready", action="agent_version.published"
+    )
 
 
-async def publish_version(
-    workspace_id: uuid.UUID,
-    actor_id: uuid.UUID,
+async def restore_version(actor: WorkspaceUser, version_id: uuid.UUID) -> AgentVersionRead:
+    """Make a retired version live again with its own knowledge release (ADR-0026)."""
+    return await _make_live(
+        actor, version_id, from_status="retired", action="agent_version.restored"
+    )
+
+
+async def _make_live(
+    actor: WorkspaceUser,
     version_id: uuid.UUID,
+    *,
+    from_status: Literal["ready", "retired"],
+    action: str,
 ) -> AgentVersionRead:
-    """Publish a ready version to live (enforcing reviewer gate for bank/islamic)."""
-    # TODO(#44): verify status == 'ready' and reviewer approval, set live, write audit_log.
-    _ = (workspace_id, actor_id, version_id)
-    raise AppError("Publish is not implemented yet", code="not_implemented", status_code=501)
+    """Swap the live version and write the audit entry in one transaction."""
+    in_workspace = AgentVersion.workspace_id == actor.workspace_id
+    try:
+        async with tenant_session(actor.workspace_id) as session:
+            target = await session.scalar(
+                select(AgentVersion).where(in_workspace, AgentVersion.id == version_id)
+            )
+            if target is None:
+                raise NotFoundError("Agent version not found")
+            if target.vertical in REVIEWED_VERTICALS and target.reviewer_approved_at is None:
+                raise ConflictError(
+                    "A reviewer must approve this version first",
+                    code="reviewer_approval_required",
+                )
+
+            replaced_number = await session.scalar(
+                update(AgentVersion)
+                .where(in_workspace, AgentVersion.status == "live", AgentVersion.id != version_id)
+                .values(status="retired")
+                .returning(AgentVersion.version_number)
+            )
+            # Check the status again while updating, in case another request just changed it.
+            row = await session.scalar(
+                update(AgentVersion)
+                .where(
+                    in_workspace,
+                    AgentVersion.id == version_id,
+                    AgentVersion.status == from_status,
+                )
+                .values(status="live")
+                .returning(AgentVersion)
+                .execution_options(populate_existing=True)
+            )
+            if row is None:
+                raise ConflictError(
+                    f"Only a {from_status} version can be made live this way",
+                    code=f"version_not_{from_status}",
+                )
+            await record_audit_event(
+                session,
+                workspace_id=actor.workspace_id,
+                actor_id=actor.user_id,
+                actor_role=actor.role,
+                action=action,
+                entity_type="agent_version",
+                entity_id=row.id,
+                details={
+                    "version_number": row.version_number,
+                    "replaced_version_number": replaced_number,
+                },
+            )
+            return _to_read(row)
+    except IntegrityError as exc:
+        if "uq_agent_version_ws_live" not in str(exc.orig):
+            raise
+        raise ConflictError(
+            "Another version was made live at the same time, please check and try again",
+            code="live_version_changed",
+        ) from exc
 
 
 async def get_vertical_pack(workspace_id: uuid.UUID) -> VerticalPackRead:
