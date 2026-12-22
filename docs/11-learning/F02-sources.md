@@ -156,6 +156,27 @@ flowchart TB
 - **Not built yet:** The Sources page (slice 2). Vocabulary is saved, but search and voice do not use it yet.
 - **Read this file:** [service.py](../../backend/app/modules/sources/service.py), functions `create_manual_source` and `create_vocabulary_term`
 
+### F2-6 Slice 2: Sources page and worker
+
+*What the owner sees after saving a note:*
+
+```mermaid
+flowchart TB
+    A[Owner saves a note] --> B[List shows: Waiting]
+    B --> C[Worker reads the note]
+    B --> D[Page asks again every 3 seconds]
+    C --> E[List shows: Done]
+    D --> E
+```
+
+*The worker does the job, and the page keeps asking until nothing is waiting.*
+
+- **What changed:** The "Sources" menu opens a page to upload files, write notes, and add special words, in Bangla and English. `make up` now starts a `worker`; before, nothing read the queue on a laptop, so sources stayed "Waiting" forever.
+- **Why this way:** Asking every 3 seconds is simple and stops when all sources are finished. If a note fails, its text stays in the form, so nobody types it twice.
+- **Rejected:** A WebSocket for the status (more code for a page that is open for a minute); a website link form now (without the crawler it would wait forever).
+- **Not built yet:** Website links (F2-4), and the warning for old Bangla fonts. The reason for a failed source is in English only.
+- **Read this file:** [SourcesManager.tsx](../../frontend/src/components/SourcesManager.tsx)
+
 ## 4. Debrief
 
 ### What happened
