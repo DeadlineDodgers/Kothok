@@ -36,11 +36,11 @@ Feature F2 lets workspace owners and staff add knowledge sources—website URLs,
 
 1. An owner or staff member opens the **Sources** page (`/[locale]/(dashboard)/sources`) in Bangla or English.
 2. They add a source by:
-   - pasting a website URL (`POST /api/v1/sources/url`),
+   - pasting a website URL (`POST /api/v1/sources/url`; the page says "coming soon" until the crawler exists in F2-4),
    - uploading a PDF, DOCX, TXT, Markdown, or CSV file up to 20 MB (`POST /api/v1/sources/upload`), or
    - typing a manual note (`POST /api/v1/sources/manual`).
-3. The source appears immediately with status `pending`, then updates to `processing` while the worker crawls/parses and chunks it, and finally `done` (or `failed` with a plain-language reason).
-4. If a file or page uses legacy non-Unicode Bangla fonts (such as Bijoy ANSI), the dashboard flags it with a warning so the user can upload a Unicode version.
+3. The source appears immediately with status `pending`, then updates to `processing` while the worker crawls/parses and chunks it, and finally `done` (or `failed` with a plain-language reason). While a file or note is not finished, the page asks for the list again 3 seconds after the last answer. Reviewers can look but not change anything.
+4. If a file or page uses legacy non-Unicode Bangla fonts (such as Bijoy ANSI), the dashboard flags it with a warning so the user can upload a Unicode version. *(Not on the page yet: `SourceRead` does not return the flag.)*
 5. On the **Vocabulary** section of the page, they add domain terms, spelling variants, and pronunciation hints (`POST /api/v1/vocabulary`).
 6. Deleting a source (`DELETE /api/v1/sources/{id}`) removes its S3 file, pages, chunks, and (once F3 exists) linked facts.
 
@@ -126,6 +126,7 @@ stateDiagram-v2
   - `ingest_file_job(workspace_id, source_id)` — downloads from SeaweedFS, parses PDF/DOCX/TXT/MD/CSV, runs Bangla Unicode/legacy-font check, saves `source_page`, then triggers chunking.
   - `crawl_site_job(workspace_id, source_id)` — checks `robots.txt`, crawls same-domain pages up to 100 pages / depth 3 using `httpx` + `trafilatura` first and Playwright fallback only when main content is too small (`FR-2.03`), computes SHA-256 `content_hash`, saves `source_page`, then triggers chunking.
   - `chunk_source_job(workspace_id, source_id)` — splits `source_page` text along headings, FAQ items, and CSV/product rows into `knowledge_chunk` rows (`review_status = "pending"`), then marks `source.status = "done"`.
+- **Compose service:** `worker` runs `IngestWorkerSettings` and starts with `make up`. Without it, every source stays `pending`.
 - **Idempotency:** Each job deletes any partial `source_page` / `knowledge_chunk` rows for that `source_id` before writing, so retrying up to 3 times never creates duplicates.
 
 ## 8. Edge cases and failures

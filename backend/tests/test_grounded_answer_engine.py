@@ -446,7 +446,12 @@ async def test_postgres_retriever_isolates_workspaces(test_database_url: str) ->
         ws_a_chunks = [
             c
             async for c in engine.stream_answer(
-                AnswerRequest(workspace_id=ws_a, question=question, release_version=1)
+                AnswerRequest(
+                    workspace_id=ws_a,
+                    question=question,
+                    release_version=1,
+                    rules=("Answer only from verified context.",),
+                )
             )
         ]
         assert "".join(c.text for c in ws_a_chunks) == "৬০ টাকা।"
@@ -455,7 +460,12 @@ async def test_postgres_retriever_isolates_workspaces(test_database_url: str) ->
         ws_b_chunks = [
             c
             async for c in engine.stream_answer(
-                AnswerRequest(workspace_id=ws_b, question=question, release_version=1)
+                AnswerRequest(
+                    workspace_id=ws_b,
+                    question=question,
+                    release_version=1,
+                    rules=("Answer only from verified context.",),
+                )
             )
         ]
         assert "".join(c.text for c in ws_b_chunks) == NOT_SURE_REPLY_BN

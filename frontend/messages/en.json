@@ -92,6 +92,74 @@
     "roleUpdateFailed": "Could not update member role.",
     "ownerOnlyNotice": "Only workspace owners can invite teammates or change roles."
   },
+  "sources": {
+    "title": "Sources",
+    "subtitle": "Add what your agent should know. A person must review new content before the agent can use it.",
+    "unauthenticated": "Please sign in to manage your sources.",
+    "noWorkspace": "Create or choose a workspace first, then you can add sources.",
+    "loadFailed": "Could not load your sources. Reload the page to try again.",
+    "readOnlyNotice": "Only owners and staff can add or delete sources and words.",
+    "websiteSoon": "Adding a website link is coming soon.",
+    "upload": {
+      "title": "Upload a file",
+      "label": "File",
+      "hint": "PDF, DOCX, TXT, Markdown, or CSV, up to 20 MB.",
+      "submit": "Upload",
+      "submitting": "Uploading…",
+      "added": "File added. We are reading it now.",
+      "tooLarge": "This file is larger than 20 MB.",
+      "invalid": "We cannot read this file. Use PDF, DOCX, TXT, Markdown, or CSV. Save text and CSV files as UTF-8.",
+      "failed": "Could not upload the file. Please try again."
+    },
+    "note": {
+      "title": "Write a note",
+      "titleLabel": "Title",
+      "titlePlaceholder": "e.g. Delivery charge inside Dhaka",
+      "contentLabel": "Text",
+      "contentPlaceholder": "e.g. 60 taka. It takes 2 days.",
+      "submit": "Save note",
+      "submitting": "Saving…",
+      "added": "Note added. We are reading it now.",
+      "failed": "Could not save the note. Your text is still here, so please try again."
+    },
+    "list": {
+      "title": "Your sources",
+      "empty": "No sources yet. Upload a file or write a note to start.",
+      "delete": "Delete",
+      "deleteLabel": "Delete {title}",
+      "deleteConfirm": "Delete “{title}”? Its text is removed too, and you cannot undo this.",
+      "deleteFailed": "Could not delete it. Please try again."
+    },
+    "kinds": {
+      "url": "Website",
+      "file": "File",
+      "manual": "Note"
+    },
+    "statuses": {
+      "pending": "Waiting",
+      "processing": "Reading…",
+      "done": "Done",
+      "failed": "Failed"
+    },
+    "vocabulary": {
+      "title": "Special words",
+      "subtitle": "Add brand and product names, with the different ways people write them.",
+      "termLabel": "Word",
+      "termPlaceholder": "e.g. bKash",
+      "variantsLabel": "Other spellings",
+      "variantsHint": "Put a comma between them, up to 20.",
+      "variantsPlaceholder": "e.g. বিকাশ, b-kash",
+      "pronunciationLabel": "How to say it (optional)",
+      "pronunciationPlaceholder": "e.g. bee-kash",
+      "submit": "Add word",
+      "submitting": "Adding…",
+      "added": "Word added.",
+      "exists": "This word is already in your list.",
+      "failed": "Could not add the word. Check the fields and try again.",
+      "empty": "No words yet.",
+      "deleteConfirm": "Delete “{term}”?"
+    }
+  },
   "landing": {
     "badge": "Bangla-first verified agents",
     "title": "AI voice and chat agents proved right before launch",
@@ -118,13 +186,17 @@
   },
   "chat": {
     "title": "Try the chat",
-    "subtitle": "Thin slice: a fake reply from the Answer Engine stub, streamed word by word.",
+    "subtitle": "Ask a question and see which sources the answer used.",
     "open": "Try the chat",
     "placeholder": "Type a question",
     "send": "Send",
+    "clear": "Clear chat",
     "empty": "No messages yet.",
     "user": "You: ",
     "agent": "Agent: ",
+    "sourcesLabel": "Sources:",
+    "noSources": "No matching sources",
+    "unknownSource": "Unknown source",
     "failed": "Something went wrong. Please try again.",
     "status": {
       "connecting": "Connecting…",
@@ -132,5 +204,36 @@
       "loginFailed": "Could not sign in. Is the api running with DEV_LOGIN_ENABLED=true?",
       "closed": "Disconnected. Reload the page to reconnect."
     }
+  },
+  "agentSettings": {
+    "title": "Agent Settings",
+    "subtitle": "Configure your agent's personality, greeting, and languages. Every save creates a new version, so old ones are never lost.",
+    "loading": "Loading your settings…",
+    "loadError": "Could not load your settings. Reload the page to try again.",
+    "nameLabel": "Agent Name",
+    "namePlaceholder": "e.g. Kothok Shop Assistant",
+    "toneLabel": "Tone",
+    "tones": {
+      "friendly": "Friendly",
+      "formal": "Formal",
+      "concise": "Concise"
+    },
+    "voiceLabel": "Voice",
+    "greetingLabel": "Greeting",
+    "greetingPlaceholder": "Hello! I am an AI virtual assistant...",
+    "disclosureHint": "Must disclose that the customer is talking to an AI or virtual assistant.",
+    "languagesLabel": "Supported Languages",
+    "languages": {
+      "bn": "Bangla",
+      "en": "English",
+      "mixed": "Banglish (Mixed)"
+    },
+    "languageRequired": "Select at least one language.",
+    "disclosureMissing": "Greeting must disclose that the customer is talking to an AI or virtual assistant.",
+    "saveButton": "Save New Version",
+    "saving": "Saving…",
+    "saved": "New agent version saved as draft.",
+    "saveError": "Could not save agent version. Please check your inputs and try again.",
+    "ownerOnlyNotice": "Only workspace owners can change these settings."
   }
 }

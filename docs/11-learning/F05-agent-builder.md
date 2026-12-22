@@ -132,12 +132,20 @@ frontend/src/api/schema.d.ts                Regenerated via make api-client
 - **Still fake:** `generate` does not use approved facts from F3 yet.
 - **Read this file:** [bank.py](../../backend/app/verticals/bank.py)
 
-### F5-4 (#84): Vertical rules in the Answer Engine
+### F5-3 follow-up (#84): Vertical rules in the Answer Engine
 
 - **What changed:** Added `live_agent_policy` in `agents/service.py` (reading `rules`, `restricted_topics`, and `handoff_triggers` from the live version's `config_snapshot` or falling back to the current pack), wired them into `AnswerRequest`, `GroundedAnswerEngine`, `build_grounded_messages`, and `conversations/ws.py`, made `GroundedAnswerEngine` fail closed ("not sure") if `rules` is empty, and seeded real `workspace` rows in `scripts/seed.py`.
 - **Why this way:** Passing vertical rules on every turn keeps `GroundedAnswerEngine` stateless and guarantees no answer is generated without vertical safety rules (`FR-5.06`).
 - **Rejected:** Catching missing-workspace errors in `live_agent_policy` and guessing a vertical pack (a bank workspace could silently get shop rules).
 - **Read this file:** [grounded.py](../../backend/app/modules/answer_engine/prompts/grounded.py)
+
+### F5-4: Agent settings page
+
+- **What changed:** The "Agent" menu opens a form with the name, tone, voice, greeting, and languages. It starts from the latest version, or from the vertical pack when nothing is saved yet. Saving always creates a new version.
+- **Why this way:** If loading fails, we show an error and no form. An empty form could make the owner save over good settings by mistake. Switching the workspace reloads the whole page; before this, shop A's settings stayed in the form and could be saved into bank B. Staff and reviewers can read the form but not change it, because only owners may save.
+- **Rejected:** Plain `fetch` (it has no CSRF token, so every save fails with 403).
+- **Not built yet:** The list of old versions, and the publish and restore buttons.
+- **Read this file:** [page.tsx](../../frontend/src/app/%5Blocale%5D/(dashboard)/agent/page.tsx)
 
 ## 4. Debrief
 

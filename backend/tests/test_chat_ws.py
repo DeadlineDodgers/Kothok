@@ -73,7 +73,14 @@ class RecordingEngine:
 
 
 def _client(engine: object | None = None) -> TestClient:
-    app = create_app(Settings(app_env="local", session_secret=SECRET, frontend_url=FRONTEND))
+    app = create_app(
+        Settings(
+            app_env="local",
+            session_secret=SECRET,
+            frontend_url=FRONTEND,
+            dev_login_enabled=True,
+        )
+    )
     if engine is not None:
         app.dependency_overrides[get_answer_engine] = lambda: engine
     return TestClient(app)

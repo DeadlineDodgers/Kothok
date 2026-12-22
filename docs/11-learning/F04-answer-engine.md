@@ -110,6 +110,12 @@ sequenceDiagram
 - **Rejected:** Unbounded reranking or skipping reranking in voice without measuring first (`ADR-0012`).
 - **Read this file:** [backend/app/modules/answer_engine/rerank.py](../../backend/app/modules/answer_engine/rerank.py)
 
+### F4-7: Test chat page with sources
+- **What changed:** Updated `frontend/src/components/ChatPanel.tsx` to store and display deduplicated `sources` from `ChatDone` (with source titles loaded once from `GET /api/v1/sources` when the page opens, links when the source has a URL, `"Unknown source"` for missing IDs, `"No matching sources"` when empty, and a `"Clear chat"` button), added `bn`/`en` keys in `frontend/messages/`, and added tests in `ChatPanel.test.tsx`.
+- **Why this way:** Showing sources inline per agent turn lets workspace owners verify grounding (`FR-4.10`) without altering the existing `/api/v1/ws/chat` schema.
+- **Rejected:** Looking up source titles again for every answer (extra requests for a list that rarely changes).
+- **Read this file:** [frontend/src/components/ChatPanel.tsx](../../frontend/src/components/ChatPanel.tsx)
+
 ## 4. Debrief
 
 ### What happened
