@@ -36,7 +36,7 @@ const NAV_ITEMS: readonly {
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
   { key: "overview", href: "/dashboard", active: true, icon: LayoutDashboard },
-  { key: "sources", href: "/dashboard", icon: Database },
+  { key: "sources", href: "/sources", active: true, icon: Database },
   { key: "facts", href: "/dashboard", icon: FileCheck2 },
   { key: "agent", href: "/agent", active: true, icon: Bot },
   { key: "tests", href: "/dashboard", icon: FlaskConical },
