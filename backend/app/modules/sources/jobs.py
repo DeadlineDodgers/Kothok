@@ -304,6 +304,8 @@ async def _chunk_source(
             )
             page_texts = [(p.id, p.raw_text) for p in pages]
             is_csv = bool(row.s3_key and row.s3_key.lower().endswith(".csv"))
+            # A typed note has its title in a separate field, so the text may not repeat it.
+            doc_title = row.title if row.kind == "manual" else None
     except SQLAlchemyError as exc:
         if job_try < MAX_INGEST_TRIES:
             raise Retry(defer=2**job_try) from exc
@@ -314,7 +316,7 @@ async def _chunk_source(
         out: list[tuple[uuid.UUID, list[ChunkDraft]]] = []
         total = 0
         for page_id, raw_text in page_texts:
-            drafts = chunk_text(raw_text, is_csv=is_csv)
+            drafts = chunk_text(raw_text, is_csv=is_csv, doc_title=doc_title)
             total += len(drafts)
             if total > MAX_CHUNKS_PER_SOURCE:
                 raise PermanentParseError("Source exceeds 20,000 chunk limit")

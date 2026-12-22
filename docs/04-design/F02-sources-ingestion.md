@@ -60,7 +60,7 @@ All routes live under `/api/v1`, require a signed-in user (`current_user`), and 
 | POST | `/api/v1/vocabulary` | `VocabularyCreate` (`term`, `variants`, `pronunciation`) | `VocabularyRead` (`201`) | owner, staff |
 | DELETE | `/api/v1/vocabulary/{id}` | Path: `id` (`UUID`) | `204 No Content` | owner, staff |
 
-**Manual notes (`POST /api/v1/sources/manual`):** Stored as a `source` with `kind = "manual"`. Its text is stored in `source_page` and split into `knowledge_chunk` rows (with `review_status = "pending"`). Structured key-value facts and approvals remain in F3. The API saves the source and its one page together, then queues `chunk_source_job`.
+**Manual notes (`POST /api/v1/sources/manual`):** Stored as a `source` with `kind = "manual"`. Its text is stored in `source_page` and split into `knowledge_chunk` rows (with `review_status = "pending"`). Structured key-value facts and approvals remain in F3. The API saves the source and its one page together, then queues `chunk_source_job`. The job puts the note's title first in every chunk (`content` and `heading_path`), because search and the reviewer only see the chunk.
 
 **Error codes:** `400` (unsupported file type or invalid URL), `401` (not signed in), `403` (insufficient role), `404` (source or term not found in this workspace), `409` (the term is already in the vocabulary), `413` (file exceeds 20 MB), `422` (validation error, or URL blocked by SSRF guard).
 

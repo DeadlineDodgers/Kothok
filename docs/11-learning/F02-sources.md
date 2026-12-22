@@ -151,6 +151,7 @@ flowchart TB
 
 - **What changed:** `POST /sources/manual` and the three `/vocabulary` routes really save now. Migration `0006` adds the `vocabulary_term` table with RLS.
 - **Why this way:** A note uses the same tables and the same chunking job as an uploaded file, so review (F3) and search (F4) need no special case for it. The database itself stops the same term from being saved twice, even when two people add it at once.
+- **The title is copied into every chunk:** A note called "Delivery charge inside Dhaka" may only say "60 taka". Without the title, search cannot find it and nobody knows what costs 60 taka.
 - **Rejected:** Checking for a duplicate term with a query first (two requests at the same moment would both pass); chunking the note inside the API request (AGENTS.md rule 5).
 - **Not built yet:** The Sources page (slice 2). Vocabulary is saved, but search and voice do not use it yet.
 - **Read this file:** [service.py](../../backend/app/modules/sources/service.py), functions `create_manual_source` and `create_vocabulary_term`

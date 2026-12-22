@@ -85,6 +85,20 @@ async def test_manual_note_is_saved_queued_and_chunked_for_review(db_url: str) -
             assert (await session.scalars(select(SourcePage))).all() == []
 
 
+async def test_note_title_reaches_its_chunks(db_url: str) -> None:
+    ws_id = uuid.uuid4()
+    body = {"title": "Delivery charge inside Dhaka", "content": "60 taka. It takes 2 days."}
+    async with _signed_in(db_url, FakeQueue(), ws_id) as client:
+        note_id = (await client.post(MANUAL, json=body)).json()["id"]
+    await chunk_source_job({"job_try": 1}, ws_id, note_id, database_url=db_url)
+
+    factory = _session_factory_for_url(db_url)
+    async with tenant_session(ws_id, session_factory=factory) as session:
+        [chunk] = (await session.scalars(select(KnowledgeChunk))).all()
+    assert chunk.content == "Delivery charge inside Dhaka\n60 taka. It takes 2 days."
+    assert chunk.heading_path == "Delivery charge inside Dhaka"
+
+
 async def test_manual_note_is_failed_when_the_queue_is_down(db_url: str) -> None:
     queue = FakeQueue()
     queue.fail = True

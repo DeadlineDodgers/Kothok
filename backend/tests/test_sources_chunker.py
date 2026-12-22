@@ -111,3 +111,22 @@ def test_chunker_keeps_a_heading_that_has_no_text_under_it() -> None:
         "# Shop\nCash On Delivery Available\n\n## Returns\nNo returns on sale items."
     )
     assert any("Cash On Delivery Available" in c.content for c in chunks)
+
+
+def test_chunker_puts_the_document_title_in_every_chunk() -> None:
+    """A title kept outside the text still reaches every chunk, within the size limit."""
+    text = "## Outside Dhaka\n" + "It costs 120 taka and takes 3 days. " * 10
+    chunks = chunk_text(text, max_chars=150, doc_title="Delivery charge")
+    assert len(chunks) > 1
+    for chunk in chunks:
+        assert chunk.content.startswith("Delivery charge\nOutside Dhaka\n")
+        assert chunk.heading_path == "Delivery charge > Outside Dhaka"
+        assert len(chunk.content) <= 150
+
+
+def test_chunker_does_not_repeat_a_title_that_is_already_in_the_text() -> None:
+    """The title is added once, even when the text starts with it."""
+    for text in ("# Return Policy\nWithin 7 days.", "return policy\nWithin 7 days."):
+        [chunk] = chunk_text(text, doc_title="Return policy")
+        assert chunk.content.casefold().count("return policy") == 1
+        assert (chunk.heading_path or "").casefold() == "return policy"
