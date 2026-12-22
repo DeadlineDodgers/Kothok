@@ -105,7 +105,7 @@ frontend/src/api/schema.d.ts                Regenerated via make api-client
 - **What changed:** Migration `0005_add_agent_version_audit_log.py` adds the `agent_version` and `audit_log` tables. Saving settings now writes a real new version and an audit entry. A greeting that hides the virtual assistant is rejected.
 - **Why this way:** The database itself refuses to change old versions or audit entries, so a bug in our code cannot rewrite history. The version and its audit entry are saved in one transaction, so one never exists without the other.
 - **Rejected:** Protecting history only in Python code; retrying when two saves pick the same number (saves take turns with a lock instead).
-- **Still fake:** Publish and restore (slice B) and the vertical pack rules (F5-3).
+- **Not built yet:** Publish and restore answer `501` until slice B. The vertical pack rules are still fake (F5-3).
 - **Read this file:** [service.py](../../backend/app/modules/agents/service.py), function `_save_draft`
 
 ## 4. Debrief

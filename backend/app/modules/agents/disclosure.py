@@ -9,7 +9,11 @@ def _nfc(value: str) -> str:
 
 
 _KIND = _nfc(r"(?:virtual|ভার্চুয়াল|ai|এআই)")
-_NOUN = _nfc(r"(?:assistant|agent|অ্যাসিস্ট্যান্ট|এসিস্ট্যান্ট|সহকারী|এজেন্ট)")
+# "bot" must be a whole word, so "both" and "bottle" do not count.
+_NOUN = _nfc(
+    r"(?:assistant|agent|(?:chat)?bots?(?![a-z])"
+    r"|অ্যাসিস্ট্যান্ট|এসিস্ট্যান্ট|সহকারী|এজেন্ট|চ্যাটবট)"
+)
 # Up to two words may sit between, as in "AI-powered shop assistant".
 _CLAIM = rf"(?<![a-z]){_KIND}(?:[\s-]+[^\s.!?।]+){{0,2}}?[\s-]+{_NOUN}"
 

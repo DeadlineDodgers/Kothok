@@ -1,14 +1,13 @@
-"""Agent versions and the shared audit log (F5-2); publish and restore are still stubs."""
+"""Agent versions and the shared audit log (F5-2); publish and restore come in slice B."""
 
 import uuid
-from datetime import UTC, datetime
 from typing import Any, cast
 
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import tenant_session, uuid7
-from app.core.errors import NotFoundError
+from app.core.errors import AppError, NotFoundError
 from app.modules.agents.models import AgentVersion, AuditLog
 from app.modules.agents.schemas import (
     AgentGenerateRequest,
@@ -16,7 +15,6 @@ from app.modules.agents.schemas import (
     AgentVersionCreate,
     AgentVersionListResponse,
     AgentVersionRead,
-    AgentVersionStatus,
     AuditLogListResponse,
     AuditLogRead,
     VerticalPackRead,
@@ -26,37 +24,6 @@ from app.modules.workspaces.schemas import WorkspaceRead
 from app.modules.workspaces.service import get_workspace
 
 DEFAULT_VOICE = "bn-BD-default"
-
-_STUB_VERSION_ID = uuid.UUID("0193f500-0000-7000-8000-000000000001")
-_STUB_USER_ID = uuid.UUID("0193f500-0000-7000-8000-000000000003")
-_STUB_TIME = datetime(2026, 12, 18, 0, 0, 0, tzinfo=UTC)
-
-
-def _example_version(
-    workspace_id: uuid.UUID,
-    *,
-    version_id: uuid.UUID = _STUB_VERSION_ID,
-    version_number: int = 1,
-    name: str = "Kothok Shop Assistant",
-    knowledge_release: int = 1,
-    status: AgentVersionStatus = "draft",
-) -> AgentVersionRead:
-    return AgentVersionRead(
-        id=version_id,
-        workspace_id=workspace_id,
-        version_number=version_number,
-        vertical="ecommerce",
-        name=name,
-        tone="friendly",
-        voice="bn-BD-default",
-        greeting="Assalamu Alaikum! I am Kothok, an AI virtual assistant. How can I help?",
-        languages=["bn", "en"],
-        knowledge_release=knowledge_release,
-        config_snapshot={"vertical": "ecommerce", "disclosure_required": True},
-        status=status,
-        created_by=_STUB_USER_ID,
-        created_at=_STUB_TIME,
-    )
 
 
 def _to_read(row: AgentVersion) -> AgentVersionRead:
@@ -173,8 +140,8 @@ async def restore_version(
 ) -> AgentVersionRead:
     """Make a retired version live again and retire the current live version."""
     # TODO(#44): swap retired -> live (no new row), retire old live, and write audit_log.
-    _ = actor_id
-    return _example_version(workspace_id, version_id=version_id, status="live")
+    _ = (workspace_id, actor_id, version_id)
+    raise AppError("Restore is not implemented yet", code="not_implemented", status_code=501)
 
 
 async def publish_version(
@@ -184,8 +151,8 @@ async def publish_version(
 ) -> AgentVersionRead:
     """Publish a ready version to live (enforcing reviewer gate for bank/islamic)."""
     # TODO(#44): verify status == 'ready' and reviewer approval, set live, write audit_log.
-    _ = actor_id
-    return _example_version(workspace_id, version_id=version_id, status="live")
+    _ = (workspace_id, actor_id, version_id)
+    raise AppError("Publish is not implemented yet", code="not_implemented", status_code=501)
 
 
 async def get_vertical_pack(workspace_id: uuid.UUID) -> VerticalPackRead:

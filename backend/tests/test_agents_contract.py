@@ -50,7 +50,7 @@ def test_agents_routes_require_session_cookie() -> None:
 
 
 def test_agents_and_audit_logs_contract_shapes() -> None:
-    """Staff gets 403, bad bodies get 422, and the routes that are still stubs answer."""
+    """Staff gets 403, bad bodies get 422, and publish/restore answer 501 until slice B."""
     client = _make_client()
     ws_id = uuid.uuid4()
 
@@ -99,11 +99,12 @@ def test_agents_and_audit_logs_contract_shapes() -> None:
     assert hidden_res.status_code == 422
     assert hidden_res.json()["details"]["errors"][0]["type"] == "ai_disclosure_missing"
 
-    # Still stubs: publish/restore (F5-2 slice B) and the vertical pack (F5-3).
+    # Not built yet: publish/restore (F5-2 slice B); the vertical pack is a stub (F5-3).
     # Saved versions and audit entries are covered in test_agents_api.py.
     ver_id = uuid.uuid4()
-    assert client.post(f"/api/v1/agents/versions/{ver_id}/restore").status_code == 200
-    assert client.post(f"/api/v1/agents/versions/{ver_id}/publish").status_code == 200
+    for action in ("restore", "publish"):
+        res = client.post(f"/api/v1/agents/versions/{ver_id}/{action}")
+        assert (res.status_code, res.json()["code"]) == (501, "not_implemented")
     assert client.get("/api/v1/agents/vertical-pack").status_code == 200
 
     _login(client, ws_id, role="staff")

@@ -4,7 +4,7 @@
 
 Depends on [ADR-0026](../03-decisions/adr/0026-versioned-approved-knowledge.md) (Proposed).
 
-**Build status (F5-2):** slice A is built: both tables, creating, listing and reading versions, the disclosure check, and the audit log. Publish and restore are still stubs until slice B. Vertical pack rules come in F5-3.
+**Build status (F5-2):** slice A is built: both tables, creating, listing and reading versions, the disclosure check, and the audit log. Publish and restore answer `501 not_implemented` until slice B. Vertical pack rules come in F5-3.
 
 ## 1. Summary
 
@@ -156,7 +156,7 @@ stateDiagram-v2
 
 | Case | Behaviour |
 |---|---|
-| Greeting does not mention virtual assistant / AI (`FR-5.03`) | Rejected with `422` (`validation_error`, detail type `ai_disclosure_missing`) before saving. The check (`agents/disclosure.py`) needs an AI or virtual word near an assistant word, in Bangla or English, and rejects a denial such as "I am not an AI assistant". It is a phrase check, so unusual wording can be rejected or missed |
+| Greeting does not mention virtual assistant / AI (`FR-5.03`) | Rejected with `422` (`validation_error`, detail type `ai_disclosure_missing`) before saving. The check (`agents/disclosure.py`) needs an AI or virtual word near an assistant word (or `bot` / `chatbot`), in Bangla or English, and rejects a denial such as "I am not an AI assistant". It is a phrase check, so unusual wording can be rejected or missed |
 | `bank` or `islamic` version published without `reviewer` approval | Rejected with `409` (`reviewer_approval_required`) |
 | `staff` or `reviewer` tries to create/edit/publish a version | Rejected with `403` (`forbidden`) |
 | Two concurrent edits on the same workspace | Saves take turns through a per-workspace database lock, so both succeed with different numbers; `UNIQUE (workspace_id, version_number)` is the safety net |
