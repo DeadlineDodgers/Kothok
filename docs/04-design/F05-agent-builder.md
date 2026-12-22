@@ -4,7 +4,7 @@
 
 Depends on [ADR-0026](../03-decisions/adr/0026-versioned-approved-knowledge.md) (Proposed).
 
-**Build status (F5-2):** slice A is built: both tables, creating, listing and reading versions, the disclosure check, and the audit log. Publish and restore answer `501 not_implemented` until slice B. Vertical pack rules come in F5-3.
+**Build status (F5-2):** slices A and B are built: both tables, creating, listing and reading versions, the disclosure check, the audit log, and publish and restore. Chat still answers from release 1 until `conversations/ws.py` reads the live version's release. Vertical pack rules come in F5-3.
 
 ## 1. Summary
 
@@ -160,7 +160,10 @@ stateDiagram-v2
 | `bank` or `islamic` version published without `reviewer` approval | Rejected with `409` (`reviewer_approval_required`) |
 | `staff` or `reviewer` tries to create/edit/publish a version | Rejected with `403` (`forbidden`) |
 | Two concurrent edits on the same workspace | Saves take turns through a per-workspace database lock, so both succeed with different numbers; `UNIQUE (workspace_id, version_number)` is the safety net |
-| The audit entry cannot be written | The version is not saved either (one transaction) |
+| Publishing a version that is not `ready`, or restoring one that is not `retired` | Rejected with `409` (`version_not_ready` / `version_not_retired`); the live version stays |
+| Two versions made live at the same moment | One wins; an overlapping request gets `409` (`live_version_changed`). If the first is already finished, the second simply replaces it |
+| Double click on publish | The first click publishes; the others get `409` (`version_not_ready`), and there is one audit entry |
+| The audit entry cannot be written | The version is not saved, published, or restored either (one transaction) |
 | Restoring a `retired` version | Makes that version `live` again (keeping its own config and `knowledge_release`); retires the current `live` version; writes `audit_log` |
 
 ## 9. Security and tenant isolation
