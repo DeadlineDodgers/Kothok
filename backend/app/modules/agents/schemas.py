@@ -4,7 +4,10 @@ import uuid
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic_core import PydanticCustomError
+
+from app.modules.agents.disclosure import discloses_virtual_assistant
 
 VerticalKind = Literal["ecommerce", "bank", "islamic"]
 AgentTone = Literal["friendly", "formal", "concise"]
@@ -15,7 +18,7 @@ AgentVersionStatus = Literal["draft", "not_ready", "needs_fixes", "ready", "live
 class AgentGenerateRequest(BaseModel):
     """Request body to generate an initial agent config from vertical defaults."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     name: str | None = Field(default=None, min_length=1, max_length=120)
 
@@ -23,13 +26,24 @@ class AgentGenerateRequest(BaseModel):
 class AgentVersionCreate(BaseModel):
     """Request body to create a new immutable agent version."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     name: str = Field(min_length=1, max_length=120)
     tone: AgentTone
     voice: str = Field(min_length=1, max_length=80)
     greeting: str = Field(min_length=1, max_length=500)
     languages: list[AgentLanguage] = Field(min_length=1)
+
+    @field_validator("greeting")
+    @classmethod
+    def _greeting_discloses_ai(cls, value: str) -> str:
+        if not discloses_virtual_assistant(value):
+            # PydanticCustomError, because a ValueError is not JSON-serializable in error details.
+            raise PydanticCustomError(
+                "ai_disclosure_missing",
+                "Greeting must say that the customer is talking to a virtual assistant",
+            )
+        return value
 
 
 class AgentVersionRead(BaseModel):

@@ -50,7 +50,7 @@ def test_agents_routes_require_session_cookie() -> None:
 
 
 def test_agents_and_audit_logs_contract_shapes() -> None:
-    """Authenticated owner requests return contract shapes; staff gets 403 and extra gets 422."""
+    """Staff gets 403, bad bodies get 422, and publish/restore answer 501 until slice B."""
     client = _make_client()
     ws_id = uuid.uuid4()
 
@@ -85,33 +85,27 @@ def test_agents_and_audit_logs_contract_shapes() -> None:
     )
     assert extra_res.status_code == 422
 
-    gen_res = client.post("/api/v1/agents/generate", json={"name": "Kothok Shop"})
-    assert gen_res.status_code == 201
-    assert gen_res.json()["workspace_id"] == str(ws_id)
-    assert gen_res.json()["status"] == "draft"
-    assert gen_res.json()["knowledge_release"] == 1
-
-    create_res = client.post(
+    # A greeting that hides the virtual assistant is rejected (422, FR-5.03)
+    hidden_res = client.post(
         "/api/v1/agents/versions",
         json={
-            "name": "Kothok Shop v2",
+            "name": "Rahim",
             "tone": "friendly",
             "voice": "bn-BD-default",
-            "greeting": "Assalamu Alaikum! I am an AI virtual assistant.",
-            "languages": ["bn", "en", "mixed"],
+            "greeting": "Hi, I am Rahim from the shop.",
+            "languages": ["bn"],
         },
     )
-    assert create_res.status_code == 201
-    assert create_res.json()["knowledge_release"] == 1
-    assert create_res.json()["languages"] == ["bn", "en", "mixed"]
+    assert hidden_res.status_code == 422
+    assert hidden_res.json()["details"]["errors"][0]["type"] == "ai_disclosure_missing"
 
-    ver_id = create_res.json()["id"]
-    assert client.get("/api/v1/agents/versions").status_code == 200
-    assert client.get(f"/api/v1/agents/versions/{ver_id}").status_code == 200
-    assert client.post(f"/api/v1/agents/versions/{ver_id}/restore").status_code == 200
-    assert client.post(f"/api/v1/agents/versions/{ver_id}/publish").status_code == 200
+    # Not built yet: publish/restore (F5-2 slice B); the vertical pack is a stub (F5-3).
+    # Saved versions and audit entries are covered in test_agents_api.py.
+    ver_id = uuid.uuid4()
+    for action in ("restore", "publish"):
+        res = client.post(f"/api/v1/agents/versions/{ver_id}/{action}")
+        assert (res.status_code, res.json()["code"]) == (501, "not_implemented")
     assert client.get("/api/v1/agents/vertical-pack").status_code == 200
 
-    audit_res = client.get("/api/v1/audit-logs")
-    assert audit_res.status_code == 200
-    assert len(audit_res.json()["items"]) == 1
+    _login(client, ws_id, role="staff")
+    assert client.get("/api/v1/audit-logs").status_code == 403

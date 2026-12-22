@@ -1,6 +1,6 @@
 # F05: Agent Builder & Vertical Packs, Walkthrough
 
-**Version:** 0.1 · **Date:** 2026-12-18 · **Owner:** Md Hasan Jamil · **Status:** Draft
+**Version:** 0.2 · **Date:** 2026-12-22 · **Owner:** Md Hasan Jamil · **Status:** Draft
 
 **Design:** [F05-agent-builder.md](../04-design/F05-agent-builder.md) · **Level:** Standard · **Issue:** [#42](https://github.com/DeadlineDodgers/Kothok/issues/42) (F5-1: [#43](https://github.com/DeadlineDodgers/Kothok/issues/43))
 
@@ -95,10 +95,18 @@ frontend/src/api/schema.d.ts                Regenerated via make api-client
 
 ### F5-1: Agent design and contract
 
-- **What changed:**
-- **Why this way:**
-- **Rejected:**
-- **Read this file:**
+- **What changed:** Added the design doc, the API shapes in `schemas.py`, and routes that returned example data.
+- **Why this way:** Teammates could build against the API before the tables existed.
+- **Rejected:** Letting the browser send `knowledge_release`; the server sets it (FR-5.07).
+- **Read this file:** [schemas.py](../../backend/app/modules/agents/schemas.py)
+
+### F5-2 slice A: Saved versions and the audit log
+
+- **What changed:** Migration `0005_add_agent_version_audit_log.py` adds the `agent_version` and `audit_log` tables. Saving settings now writes a real new version and an audit entry. A greeting that hides the virtual assistant is rejected.
+- **Why this way:** The database itself refuses to change old versions or audit entries, so a bug in our code cannot rewrite history. The version and its audit entry are saved in one transaction, so one never exists without the other.
+- **Rejected:** Protecting history only in Python code; retrying when two saves pick the same number (saves take turns with a lock instead).
+- **Not built yet:** Publish and restore answer `501` until slice B. The vertical pack rules are still fake (F5-3).
+- **Read this file:** [service.py](../../backend/app/modules/agents/service.py), function `_save_draft`
 
 ## 4. Debrief
 

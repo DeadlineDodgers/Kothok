@@ -1,6 +1,6 @@
 # Traceability Matrix
 
-**Version:** 0.16 · **Date:** 2026-12-18 · **Owner:** Architecture steward · **Status:** Draft
+**Version:** 0.17 · **Date:** 2026-12-22 · **Owner:** Architecture steward · **Status:** Draft
 
 Every requirement in the [SRS](01-requirements/srs.md) traces to a feature, a design, code, and a test. A row is complete only when every column is filled. Update the row in the same PR that implements or tests the requirement.
 
@@ -61,10 +61,10 @@ Status values: `Planned` → `Designed` → `In progress` → `Implemented` → 
 | FR-4.12 | The system shall not state that an action (order placed, card block… | P1 | F4 (F4-3) | `04-design/F04-answer-engine.md` | #35 | `answer_engine/prompts/grounded.py` (`SYSTEM_PROMPT`) | `tests/test_grounded_answer_engine.py` | Implemented |
 | FR-4.13 | The system shall treat retrieved and crawled text as data and shall… | P1 | F4 (F4-3) | `04-design/F04-answer-engine.md` | #35 | `answer_engine/prompts/grounded.py` (`format_context_blocks`) | `tests/test_grounded_answer_engine.py` | Implemented |
 | FR-5.01 | The system shall generate an agent configuration from the approved… | P1 | F5 | `04-design/F05-agent-builder.md` | #43 | | | Designed |
-| FR-5.02 | The system shall let the owner set the agent's name, tone, voice, g… | P1 | F5 | `04-design/F05-agent-builder.md` | #43 | | | Designed |
-| FR-5.03 | Every agent greeting shall disclose that the customer is talking to… | P1 | F5 | `04-design/F05-agent-builder.md` | #43 | | | Designed |
-| FR-5.04 | The system shall store every configuration change as a new, immutab… | P1 | F5 | `04-design/F05-agent-builder.md` | #43 | | | Designed |
-| FR-5.05 | The system shall validate every agent configuration against its sch… | P1 | F5 | `04-design/F05-agent-builder.md` | #43 | | | Designed |
+| FR-5.02 | The system shall let the owner set the agent's name, tone, voice, g… | P1 | F5 | `04-design/F05-agent-builder.md` | #43, #44 | `backend/app/modules/agents/service.py`, `schemas.py` | `backend/tests/test_agents_api.py` | In progress |
+| FR-5.03 | Every agent greeting shall disclose that the customer is talking to… | P1 | F5 | `04-design/F05-agent-builder.md` | #43, #44 | `backend/app/modules/agents/disclosure.py`, `schemas.py` | `backend/tests/test_agents_disclosure.py`, `test_agents_contract.py` | In progress |
+| FR-5.04 | The system shall store every configuration change as a new, immutab… | P1 | F5 | `04-design/F05-agent-builder.md` | #43, #44 | `backend/app/modules/agents/models.py`, `service.py`, `0005_add_agent_version_audit_log.py` | `backend/tests/test_agents_api.py` | In progress |
+| FR-5.05 | The system shall validate every agent configuration against its sch… | P1 | F5 | `04-design/F05-agent-builder.md` | #43, #44 | `backend/app/modules/agents/schemas.py` | `backend/tests/test_agents_contract.py` | In progress |
 | FR-5.06 | The system shall apply the vertical pack's restricted topics, hando… | P1 | F5 | `04-design/F05-agent-builder.md` | #43 | | | Designed |
 | FR-5.07 | Each agent version shall answer only from the set of approved facts… | P1 | F5 | `04-design/F05-agent-builder.md` | #43 | | | Designed |
 | FR-6.01 | The system shall generate test scenarios from approved facts, missi… | P1 | F6 | `04-design/F06-test-generation.md` | | | | Planned |
@@ -133,7 +133,7 @@ Status values: `Planned` → `Designed` → `In progress` → `Implemented` → 
 | NFR-S-03 | Secrets shall be read only from environment variables and shall nev… | P1 | F0 (F0-4) | architecture.md | #5 | `backend/app/core/config.py` | `backend/tests/test_health.py` | In progress |
 | NFR-S-04 | The crawler shall refuse private, loopback, link-local, and cloud-m… | P1 | Cross-cutting | architecture.md, `04-design/F02-sources-ingestion.md` | #24 | | | Designed |
 | NFR-S-05 | State-changing dashboard requests shall be protected against cross-… | P1 | F1 (F1-2) | `04-design/F01-auth-workspaces.md` | #32 | `backend/app/modules/auth/service.py` (`verify_csrf`) | `backend/tests/test_google_oauth_and_csrf.py` | In progress |
-| NFR-S-06 | The system shall keep an audit log of fact approvals, agent version… | P1 | Cross-cutting | architecture.md, `04-design/F05-agent-builder.md` | #43 | | | Designed |
+| NFR-S-06 | The system shall keep an audit log of fact approvals, agent version… | P1 | Cross-cutting | architecture.md, `04-design/F05-agent-builder.md` | #43, #44 | `backend/app/modules/agents/service.py` (`record_audit_event`), `0005_add_agent_version_audit_log.py` | `backend/tests/test_agents_api.py` | In progress |
 | NFR-S-07 | Uploaded files shall be checked for type and size and stored outsid… | P1 | F2 (F2-3) | ADR-0017 | #3 (signed URLs), #26 | modules/sources/upload.py, core/storage.py | tests/test_sources_upload.py | In progress |
 | NFR-S-08 | The production server shall accept SSH by key only and expose only… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | NFR-R-01 | When a model provider fails or times out, the system shall use the… | P1 | Cross-cutting | architecture.md | | | | Planned |

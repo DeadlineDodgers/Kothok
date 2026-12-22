@@ -46,7 +46,7 @@ async def generate_agent_version(
     user: WorkspaceUser = Depends(require_role("owner")),  # noqa: B008
 ) -> AgentVersionRead:
     """Generate an initial agent version from the workspace's vertical pack."""
-    return await service.generate_version(user.workspace_id, user.user_id, body)
+    return await service.generate_version(user, body)
 
 
 @router.post(
@@ -59,7 +59,7 @@ async def create_agent_version(
     user: WorkspaceUser = Depends(require_role("owner")),  # noqa: B008
 ) -> AgentVersionRead:
     """Create a new immutable agent version."""
-    return await service.create_version(user.workspace_id, user.user_id, body)
+    return await service.create_version(user, body)
 
 
 @router.post("/agents/versions/{version_id}/restore", response_model=AgentVersionRead)
