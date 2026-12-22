@@ -189,7 +189,7 @@ Does **not** touch the chat/voice hot path during configuration edits. At runtim
 | API | Create, list, get, generate, restore, publish; `401` unauthenticated; `403` for `staff`/`reviewer`; `409` publish gate & concurrent publish (`UNIQUE (workspace_id) WHERE status = 'live'`); `422` missing AI disclosure |
 | Isolation | Workspace X cannot list, read, restore, or publish Workspace Y's `agent_version` or `audit_log` |
 | Verification scenarios | Vertical restricted topics (`VR-E-*`, `VR-B-*`, `VR-I-*`) enforced in `F6-2` |
-| Frontend / E2E | Agent settings page (`F5-4`) loads/saves config and displays version history in `bn` and `en` |
+| Frontend / E2E | Agent settings page (`F5-4`) loads and saves the config in `bn` and `en`; version history with publish and restore is a follow-up issue |
 
 ## 13. Open questions
 

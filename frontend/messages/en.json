@@ -135,7 +135,9 @@
   },
   "agentSettings": {
     "title": "Agent Settings",
-    "subtitle": "Configure your agent's personality, greeting, and languages. Every save creates a new immutable version.",
+    "subtitle": "Configure your agent's personality, greeting, and languages. Every save creates a new version, so old ones are never lost.",
+    "loading": "Loading your settings…",
+    "loadError": "Could not load your settings. Reload the page to try again.",
     "nameLabel": "Agent Name",
     "namePlaceholder": "e.g. Kothok Shop Assistant",
     "toneLabel": "Tone",

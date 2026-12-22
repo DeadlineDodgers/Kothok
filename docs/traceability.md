@@ -1,6 +1,6 @@
 # Traceability Matrix
 
-**Version:** 0.19 · **Date:** 2026-12-22 · **Owner:** Architecture steward · **Status:** Draft
+**Version:** 0.20 · **Date:** 2026-12-22 · **Owner:** Architecture steward · **Status:** Draft
 
 Every requirement in the [SRS](01-requirements/srs.md) traces to a feature, a design, code, and a test. A row is complete only when every column is filled. Update the row in the same PR that implements or tests the requirement.
 
@@ -61,8 +61,8 @@ Status values: `Planned` → `Designed` → `In progress` → `Implemented` → 
 | FR-4.12 | The system shall not state that an action (order placed, card block… | P1 | F4 (F4-3) | `04-design/F04-answer-engine.md` | #35 | `answer_engine/prompts/grounded.py` (`SYSTEM_PROMPT`) | `tests/test_grounded_answer_engine.py` | Implemented |
 | FR-4.13 | The system shall treat retrieved and crawled text as data and shall… | P1 | F4 (F4-3) | `04-design/F04-answer-engine.md` | #35 | `answer_engine/prompts/grounded.py` (`format_context_blocks`) | `tests/test_grounded_answer_engine.py` | Implemented |
 | FR-5.01 | The system shall generate an agent configuration from the approved… | P1 | F5 | `04-design/F05-agent-builder.md` | #45 | `backend/app/modules/agents/service.py` (`generate_version`) | `backend/tests/test_vertical_packs.py` | In progress |
-| FR-5.02 | The system shall let the owner set the agent's name, tone, voice, g… | P1 | F5 | `04-design/F05-agent-builder.md` | #43, #44 | `backend/app/modules/agents/service.py`, `schemas.py` | `backend/tests/test_agents_api.py` | In progress |
-| FR-5.03 | Every agent greeting shall disclose that the customer is talking to… | P1 | F5 | `04-design/F05-agent-builder.md` | #43, #44 | `backend/app/modules/agents/disclosure.py`, `schemas.py` | `backend/tests/test_agents_disclosure.py`, `test_agents_contract.py` | In progress |
+| FR-5.02 | The system shall let the owner set the agent's name, tone, voice, g… | P1 | F5 | `04-design/F05-agent-builder.md` | #43, #44, #46 | `backend/app/modules/agents/service.py`, `schemas.py`, `frontend/src/app/[locale]/(dashboard)/agent/page.tsx` | `backend/tests/test_agents_api.py`, `frontend/src/app/[locale]/(dashboard)/agent/page.test.tsx` | In progress |
+| FR-5.03 | Every agent greeting shall disclose that the customer is talking to… | P1 | F5 | `04-design/F05-agent-builder.md` | #43, #44, #46 | `backend/app/modules/agents/disclosure.py`, `schemas.py`, `frontend/src/app/[locale]/(dashboard)/agent/page.tsx` | `backend/tests/test_agents_disclosure.py`, `test_agents_contract.py`, `frontend/src/app/[locale]/(dashboard)/agent/page.test.tsx` | In progress |
 | FR-5.04 | The system shall store every configuration change as a new, immutab… | P1 | F5 | `04-design/F05-agent-builder.md` | #43, #44 | `backend/app/modules/agents/models.py`, `service.py`, `0005_add_agent_version_audit_log.py` | `backend/tests/test_agents_api.py`, `test_agents_publish.py` | In progress |
 | FR-5.05 | The system shall validate every agent configuration against its sch… | P1 | F5 | `04-design/F05-agent-builder.md` | #43, #44 | `backend/app/modules/agents/schemas.py` | `backend/tests/test_agents_contract.py` | In progress |
 | FR-5.06 | The system shall apply the vertical pack's restricted topics, hando… | P1 | F5 | `04-design/F05-agent-builder.md` | #45 | `backend/app/verticals/`, `backend/app/modules/agents/service.py` | `backend/tests/test_vertical_packs.py` | In progress |

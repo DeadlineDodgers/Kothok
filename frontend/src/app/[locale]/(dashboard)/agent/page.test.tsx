@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import enMessages from "../../../../../messages/en.json";
@@ -24,6 +30,21 @@ vi.mock("next-intl", async () => {
   };
 });
 
+const PACK = {
+  default_tone: "friendly",
+  default_greeting_en: "Hello! I am a virtual assistant.",
+  default_greeting_bn: "আমি একটি ভার্চুয়াল অ্যাসিস্ট্যান্ট।",
+};
+
+/** Answer like the API: the saved versions, or the vertical pack. */
+function mockApi(items: object[], pack: object = PACK) {
+  getMock.mockImplementation((path: string) =>
+    Promise.resolve({
+      data: path === "/api/v1/agents/vertical-pack" ? pack : { items },
+    }),
+  );
+}
+
 function renderPage() {
   return render(
     <NextIntlClientProvider locale="en" messages={enMessages}>
@@ -40,14 +61,14 @@ describe("AgentSettingsPage (F5-4)", () => {
   beforeEach(() => {
     getMock.mockReset();
     postMock.mockReset();
-    getMock.mockResolvedValue({ data: { items: [] } });
+    mockApi([]);
   });
 
   it("saves a new agent version via apiClient.POST", async () => {
     postMock.mockResolvedValue({ data: { id: "v1" }, error: undefined });
     renderPage();
 
-    fireEvent.change(screen.getByLabelText("Agent Name"), {
+    fireEvent.change(await screen.findByLabelText("Agent Name"), {
       target: { value: "Shop Bot" },
     });
     fireEvent.change(screen.getByLabelText("Greeting"), {
@@ -78,7 +99,7 @@ describe("AgentSettingsPage (F5-4)", () => {
     });
     renderPage();
 
-    fireEvent.change(screen.getByLabelText("Agent Name"), {
+    fireEvent.change(await screen.findByLabelText("Agent Name"), {
       target: { value: "Shop Bot" },
     });
     fireEvent.change(screen.getByLabelText("Greeting"), {
@@ -96,7 +117,7 @@ describe("AgentSettingsPage (F5-4)", () => {
   it("requires at least one language before submitting", async () => {
     renderPage();
 
-    fireEvent.change(screen.getByLabelText("Agent Name"), {
+    fireEvent.change(await screen.findByLabelText("Agent Name"), {
       target: { value: "Shop Bot" },
     });
     fireEvent.change(screen.getByLabelText("Greeting"), {
@@ -112,5 +133,65 @@ describe("AgentSettingsPage (F5-4)", () => {
       );
     });
     expect(postMock).not.toHaveBeenCalled();
+  });
+
+  it("loads the latest saved version into the form", async () => {
+    mockApi([
+      {
+        name: "Saved Bot",
+        tone: "formal",
+        voice: "bn-BD-default",
+        greeting: "Hello, I am a virtual assistant.",
+        languages: ["mixed"],
+      },
+      { name: "Older Bot" },
+    ]);
+    renderPage();
+
+    expect(await screen.findByLabelText("Agent Name")).toHaveValue("Saved Bot");
+    expect(screen.getByLabelText("Tone")).toHaveValue("formal");
+    expect(screen.getByLabelText("Banglish (Mixed)")).toBeChecked();
+    expect(screen.getByLabelText("Bangla")).not.toBeChecked();
+  });
+
+  it("starts from the vertical pack when nothing is saved yet", async () => {
+    mockApi([], {
+      ...PACK,
+      default_tone: "formal",
+      default_greeting_en: "Welcome! I am a virtual assistant.",
+    });
+    renderPage();
+
+    expect(await screen.findByLabelText("Greeting")).toHaveValue(
+      "Welcome! I am a virtual assistant.",
+    );
+    expect(screen.getByLabelText("Tone")).toHaveValue("formal");
+  });
+
+  it("shows an error instead of an empty form when loading fails", async () => {
+    getMock.mockResolvedValue({ data: undefined, error: { code: "internal" } });
+    renderPage();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      enMessages.agentSettings.loadError,
+    );
+    expect(screen.queryByLabelText("Agent Name")).not.toBeInTheDocument();
+  });
+
+  it("disables the button while saving, so a double click saves once", async () => {
+    postMock.mockReturnValue(new Promise(() => {}));
+    renderPage();
+    fireEvent.change(await screen.findByLabelText("Agent Name"), {
+      target: { value: "Shop Bot" },
+    });
+    fireEvent.change(screen.getByLabelText("Greeting"), {
+      target: { value: "Hello! I am an AI virtual assistant." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save New Version" }));
+
+    const button = await screen.findByRole("button", { name: "Saving…" });
+    expect(button).toBeDisabled();
+    fireEvent.click(button);
+    expect(postMock).toHaveBeenCalledTimes(1);
   });
 });
