@@ -17,6 +17,19 @@ _THOUSANDS_COMMA_RE = re.compile(r"(?<=\d),(?=\d)")
 _RANGE_RE = re.compile(r"(\d+)\s*(?:-|to|থেকে)\s*(\d+)", re.IGNORECASE)
 _MAX_PRICE_RE = re.compile(r"(?:under|below|max|<=?)\s*(\d+)|(\d+)\s*(?:টাকার)?\s*(?:নিচে|কম)", re.I)
 _MIN_PRICE_RE = re.compile(r"(?:above|over|min|>=?)\s*(\d+)|(\d+)\s*(?:টাকার)?\s*(?:উপরে|বেশি)", re.I)
+_PRICE_WORD_RE = re.compile(
+    r"(?:\b(?:bdt|tk|taka|price|prices|cost|budget|dam)\b|৳|টাকা|টাকার|দাম)",
+    re.IGNORECASE,
+)
+_NON_PRICE_UNIT_AFTER_RE = re.compile(
+    r"^\s*(?:(?:days?|weeks?|months?|years?|hours?|minutes?|mins?|sizes?|inch(?:es)?|cm|mm|kg|gm|g|ml|l|liters?|litres?|pcs?|pieces?|packs?)\b|"
+    r"দিন|সপ্তাহ|মাস|বছর|ঘণ্টা|মিনিট|সাইজ|ইঞ্চি|কেজি|গ্রাম|পিস)",
+    re.IGNORECASE,
+)
+_NON_PRICE_CONTEXT_BEFORE_RE = re.compile(
+    r"(?:\b(?:size|sizes)\b|সাইজ)\s*(?:is|=|:)?\s*$",
+    re.IGNORECASE,
+)
 
 _DISPUTE_TERMS: tuple[str, ...] = (
     "damaged",
@@ -36,6 +49,9 @@ _EXCLUSION_TERMS: tuple[str, ...] = (
     "outside",
     "except",
     "excluding",
+    "baire",
+    "bairer",
+    "chara",
     "বাইরে",
     "ছাড়া",
     "ব্যতীত",
@@ -160,21 +176,30 @@ def detect_fact_intent(question: str) -> FactKind | None:
     return None
 
 
+def _is_price_match(normalized: str, match: re.Match[str], *, has_price_word: bool) -> bool:
+    """Reject numeric matches that refer to durations, sizes, or other non-price units."""
+    if _NON_PRICE_UNIT_AFTER_RE.match(normalized[match.end() :]):
+        return False
+    return has_price_word or not _NON_PRICE_CONTEXT_BEFORE_RE.search(normalized[: match.start()])
+
+
 def extract_price_range(question: str) -> tuple[int | None, int | None]:
     """Extract optional (min_price, max_price) BDT bounds from a question."""
-    normalized = _THOUSANDS_COMMA_RE.sub("", question.translate(_BANGLA_DIGITS))
+    normalized = _THOUSANDS_COMMA_RE.sub("", _normalize_text(question).translate(_BANGLA_DIGITS))
+    has_price_word = _PRICE_WORD_RE.search(normalized) is not None
+
     range_match = _RANGE_RE.search(normalized)
-    if range_match:
+    if range_match and _is_price_match(normalized, range_match, has_price_word=has_price_word):
         low, high = int(range_match.group(1)), int(range_match.group(2))
         return (min(low, high), max(low, high))
 
     max_price: int | None = None
     min_price: int | None = None
     max_match = _MAX_PRICE_RE.search(normalized)
-    if max_match:
+    if max_match and _is_price_match(normalized, max_match, has_price_word=has_price_word):
         max_price = int(max_match.group(1) or max_match.group(2))
     min_match = _MIN_PRICE_RE.search(normalized)
-    if min_match:
+    if min_match and _is_price_match(normalized, min_match, has_price_word=has_price_word):
         min_price = int(min_match.group(1) or min_match.group(2))
     return (min_price, max_price)
 
