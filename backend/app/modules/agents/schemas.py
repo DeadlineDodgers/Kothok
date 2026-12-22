@@ -8,9 +8,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pydantic_core import PydanticCustomError
 
 from app.modules.agents.disclosure import discloses_virtual_assistant
+from app.verticals import AgentTone, VerticalKind
 
-VerticalKind = Literal["ecommerce", "bank", "islamic"]
-AgentTone = Literal["friendly", "formal", "concise"]
 AgentLanguage = Literal["bn", "en", "mixed"]
 AgentVersionStatus = Literal["draft", "not_ready", "needs_fixes", "ready", "live", "retired"]
 

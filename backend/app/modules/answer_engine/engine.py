@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import re
 import time
 import uuid
@@ -11,16 +13,20 @@ from typing import Literal, Protocol, runtime_checkable
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core.config import get_settings
 from app.core.db import tenant_session
 from app.core.logging import get_logger
 from app.core.tracing import AnswerTrace, LangfuseSink, TraceSink
+from app.modules.answer_engine.cache import AnswerCache, NoOpAnswerCache
+from app.modules.answer_engine.facts_lookup import FactLookup, NoOpFactLookup
 from app.modules.answer_engine.interface import AnswerChunk, AnswerRequest
 from app.modules.answer_engine.prompts.grounded import (
     build_grounded_messages,
     select_not_sure_reply,
 )
+from app.modules.answer_engine.rerank import rerank_chunks
 from app.modules.answer_engine.retrieval import RetrievedChunk, hybrid_search
-from app.providers.base import LLM, ChatMessage, Embedder, ProviderError
+from app.providers.base import LLM, ChatMessage, Embedder, ProviderError, Reranker
 from app.providers.registry import get_providers
 
 _logger = get_logger(__name__)
@@ -81,17 +87,30 @@ async def _stream_static_reply(
     reply_text: str,
     *,
     channel: Literal["chat", "voice"],
+    sources: tuple[str, ...] = (),
 ) -> AsyncIterator[AnswerChunk]:
-    """Stream a safe fallback reply word-by-word (chat) or sentence-by-sentence (voice)."""
+    """Stream a safe fallback or cached/fact reply word-by-word (chat) or by sentence (voice)."""
     parts = _SENTENCE_END_RE.split(reply_text) if channel == "voice" else reply_text.split(" ")
     non_empty = [part for part in parts if part]
     for idx, part in enumerate(non_empty):
         prefix = "" if idx == 0 else " "
+        is_final = idx == len(non_empty) - 1
         yield AnswerChunk(
             text=f"{prefix}{part}",
-            is_final=idx == len(non_empty) - 1,
-            sources=(),
+            is_final=is_final,
+            sources=sources if is_final else (),
         )
+
+
+async def _cancel_tasks(*tasks: asyncio.Task[object]) -> None:
+    """Cancel and drain pending tasks so asyncio never logs destroyed-task warnings."""
+    for task in tasks:
+        if not task.done():
+            task.cancel()
+    for task in tasks:
+        if task.cancelled() or not task.done():
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await task
 
 
 def _split_complete_sentences(buffer: str) -> tuple[list[str], str]:
@@ -113,6 +132,11 @@ class GroundedAnswerEngine:
         retriever: ChunkRetriever | None = None,
         min_rrf_score: float = DEFAULT_MIN_RRF_SCORE,
         trace_sink: TraceSink | None = None,
+        cache: AnswerCache | None = None,
+        fact_lookup: FactLookup | None = None,
+        semantic_cache_threshold: float = 0.92,
+        reranker: Reranker | None = None,
+        reranker_timeout_ms: int | None = None,
     ) -> None:
         providers = get_providers()
         self._embedder = embedder or providers.embedder
@@ -120,6 +144,15 @@ class GroundedAnswerEngine:
         self._retriever = retriever or PostgresRetriever()
         self._min_rrf_score = min_rrf_score
         self._trace_sink = trace_sink or LangfuseSink()
+        self._cache = cache or NoOpAnswerCache()
+        self._fact_lookup = fact_lookup or NoOpFactLookup()
+        self._semantic_cache_threshold = semantic_cache_threshold
+        self._reranker = reranker or providers.reranker
+        self._reranker_timeout_ms = (
+            reranker_timeout_ms
+            if reranker_timeout_ms is not None
+            else get_settings().reranker_timeout_ms
+        )
 
     async def aclose(self) -> None:
         """Flush pending trace uploads and close tracer resources."""
@@ -136,17 +169,139 @@ class GroundedAnswerEngine:
         )
         outcome = "grounded"
         chunk_count = 0
-        try:
+        rerank_status: str | None = None
+
+        async def _check_exact_cache() -> tuple[str, tuple[str, ...]] | None:
             try:
-                with trace.span("embed"):
-                    [query_embedding] = await self._embedder.embed([request.question])
-                with trace.span("retrieve"):
-                    chunks = await self._retriever.retrieve(
+                with trace.span("cache"):
+                    hit = await self._cache.get_exact(
+                        request.workspace_id,
+                        request.release_version,
+                        request.question,
+                    )
+            except Exception as exc:  # noqa: BLE001 - cache failure must behave as a miss
+                _logger.warning(
+                    "cache_exact_failed",
+                    workspace_id=str(request.workspace_id),
+                    error=str(exc),
+                )
+                return None
+            if hit is None:
+                return None
+            return (hit.answer_text, hit.sources)
+
+        async def _check_facts() -> tuple[str, tuple[str, ...]] | None:
+            try:
+                with trace.span("fact_lookup"):
+                    match = await self._fact_lookup.lookup(
                         request.workspace_id,
                         request.question,
-                        query_embedding,
                         request.release_version,
                     )
+            except Exception as exc:  # noqa: BLE001 - fact lookup failure must behave as a miss
+                _logger.warning(
+                    "fact_lookup_failed",
+                    workspace_id=str(request.workspace_id),
+                    error=str(exc),
+                )
+                return None
+            if match is None:
+                return None
+            return (match.answer_text, match.sources)
+
+        async def _embed_question() -> list[float]:
+            with trace.span("embed"):
+                [query_embedding] = await self._embedder.embed([request.question])
+            return query_embedding
+
+        use_shortcuts = not request.history
+        exact_task: asyncio.Task[tuple[str, tuple[str, ...]] | None] | None = (
+            asyncio.create_task(_check_exact_cache()) if use_shortcuts else None
+        )
+        fact_task: asyncio.Task[tuple[str, tuple[str, ...]] | None] | None = (
+            asyncio.create_task(_check_facts()) if use_shortcuts else None
+        )
+        embed_task = asyncio.create_task(_embed_question())
+        semantic_task: asyncio.Task[tuple[str, tuple[str, ...]] | None] | None = None
+        retrieve_task: asyncio.Task[list[RetrievedChunk]] | None = None
+        try:
+            # 1. Exact cache hit wins first and cancels remaining work (ADR-0011).
+            if exact_task is not None:
+                exact_hit = await exact_task
+                if exact_hit is not None:
+                    outcome = "cache_exact_hit"
+                    async for chunk in _stream_static_reply(
+                        exact_hit[0],
+                        channel=request.channel,
+                        sources=exact_hit[1],
+                    ):
+                        yield chunk
+                    return
+
+            # 2. Structured approved-fact hit skips LLM and cancels embed/retrieve.
+            if fact_task is not None:
+                fact_hit = await fact_task
+                if fact_hit is not None:
+                    outcome = "fact_hit"
+                    async for chunk in _stream_static_reply(
+                        fact_hit[0],
+                        channel=request.channel,
+                        sources=fact_hit[1],
+                    ):
+                        yield chunk
+                    return
+
+            # 3. Embed finished or awaited; run semantic cache and hybrid retrieval in parallel.
+            try:
+                query_embedding = await embed_task
+
+                async def _check_semantic_cache() -> tuple[str, tuple[str, ...]] | None:
+                    try:
+                        with trace.span("cache_semantic"):
+                            hit = await self._cache.get_semantic(
+                                request.workspace_id,
+                                request.release_version,
+                                query_embedding,
+                                threshold=self._semantic_cache_threshold,
+                            )
+                    except Exception as exc:  # noqa: BLE001 - cache failure behaves as a miss
+                        _logger.warning(
+                            "cache_semantic_failed",
+                            workspace_id=str(request.workspace_id),
+                            error=str(exc),
+                        )
+                        return None
+                    if hit is None:
+                        return None
+                    return (hit.answer_text, hit.sources)
+
+                async def _retrieve_chunks() -> list[RetrievedChunk]:
+                    with trace.span("retrieve"):
+                        return await self._retriever.retrieve(
+                            request.workspace_id,
+                            request.question,
+                            query_embedding,
+                            request.release_version,
+                        )
+
+                semantic_task = (
+                    asyncio.create_task(_check_semantic_cache()) if use_shortcuts else None
+                )
+                retrieve_task = asyncio.create_task(_retrieve_chunks())
+
+                if semantic_task is not None:
+                    semantic_hit = await semantic_task
+                    if semantic_hit is not None:
+                        outcome = "cache_semantic_hit"
+                        async for chunk in _stream_static_reply(
+                            semantic_hit[0],
+                            channel=request.channel,
+                            sources=semantic_hit[1],
+                        ):
+                            yield chunk
+                        return
+
+                chunks = await retrieve_task
             except ProviderError as exc:
                 outcome = "retrieval_error"
                 _logger.warning(
@@ -177,6 +332,16 @@ class GroundedAnswerEngine:
                 ):
                     yield chunk
                 return
+
+            with trace.span("rerank"):
+                rerank_result = await rerank_chunks(
+                    self._reranker,
+                    request.question,
+                    chunks,
+                    timeout_ms=self._reranker_timeout_ms,
+                )
+            chunks = rerank_result.chunks
+            rerank_status = rerank_result.status
 
             source_ids = tuple(dict.fromkeys(str(c.source_id) for c in chunks))
             messages = build_grounded_messages(
@@ -215,7 +380,17 @@ class GroundedAnswerEngine:
                     # Never glue "not sure" onto a half-streamed word; emit a separate block.
                     yield AnswerChunk(text=f"\n\n{fallback}", is_final=True, sources=())
         finally:
-            trace.finish(outcome=outcome, chunk_count=chunk_count)
+            pending = [
+                t
+                for t in (exact_task, fact_task, embed_task, semantic_task, retrieve_task)
+                if t is not None
+            ]
+            await _cancel_tasks(*pending)
+            trace.finish(
+                outcome=outcome,
+                chunk_count=chunk_count,
+                rerank_status=rerank_status,
+            )
 
     async def _stream_chat_tokens(
         self,

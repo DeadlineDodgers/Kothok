@@ -45,9 +45,9 @@ api-client: .env ## Regenerate the frontend API client from FastAPI OpenAPI
 	rm -f frontend/openapi.json
 
 lint: .env ## Run linters and type checks in Docker
-	$(COMPOSE) run --rm --no-deps backend sh -c "uv run ruff check . && uv run ruff format --check . && uv run mypy app alembic tests"
+	$(COMPOSE) run --rm --no-deps backend sh -c "uv run ruff check --config pyproject.toml . ../benchmark && uv run ruff format --check --config pyproject.toml . ../benchmark && uv run mypy app alembic tests ../benchmark"
 	$(COMPOSE) run --rm --no-deps frontend sh -c "pnpm lint && pnpm typecheck"
 
 test: .env ## Run automated tests in Docker (backend tests use the real database)
-	$(COMPOSE) run --rm backend sh -c 'uv run alembic upgrade head && TEST_DATABASE_URL="$$DATABASE_URL" uv run pytest --cov=app --cov-report=term-missing'
+	$(COMPOSE) run --rm backend sh -c 'uv run alembic upgrade head && TEST_DATABASE_URL="$$DATABASE_URL" uv run pytest -c pyproject.toml tests ../benchmark --cov=app --cov-report=term-missing'
 	$(COMPOSE) run --rm --no-deps frontend pnpm test

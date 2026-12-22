@@ -64,15 +64,15 @@ jobs:
           uv run alembic upgrade head
 
       - name: Ruff lint
-        run: uv run ruff check .
+        run: uv run ruff check --config pyproject.toml . ../benchmark
 
       - name: Ruff format check
-        run: uv run ruff format --check .
+        run: uv run ruff format --check --config pyproject.toml . ../benchmark
 
       - name: Mypy type check
         run: |
           if [ -d app ]; then
-            uv run mypy app alembic tests
+            uv run mypy app alembic tests ../benchmark
           else
             uv run mypy alembic tests
           fi
@@ -80,7 +80,7 @@ jobs:
       - name: Pytest with coverage
         run: |
           if [ -d app ]; then
-            uv run pytest --cov=app --cov-report=term-missing --cov-fail-under=70
+            uv run pytest -c pyproject.toml tests ../benchmark --cov=app --cov-report=term-missing --cov-fail-under=70
           else
             uv run pytest --cov=. --cov-report=term-missing
           fi
