@@ -6,17 +6,18 @@
 
 ## Summary
 
-This document records the Bangla, English, and Banglish benchmark results across candidate LLM, STT, TTS, and CPU-ONNX embedding providers, and the final provider choices for `F11-4`.
+This document records the Bangla, English, and Banglish benchmark results across candidate LLM, STT, TTS, and CPU-ONNX embedding providers (`FR-11.02`), and the final provider choices before `F11-4` wires them into `backend/app/providers/`.
 
-| Layer | Candidate | Bangla Quality | Latency (p50) | Selected |
-|---|---|---|---|---|
-| LLM (live) | Pending live run | — | — | TBD |
-| LLM (grader) | Pending live run | — | — | TBD |
-| Embedder (ONNX CPU) | Pending live run | — | — | TBD |
-| STT | Pending live run | — | — | TBD |
-| TTS | Pending live run | — | — | TBD |
+| Layer | Candidate | Bangla Quality / Accuracy | STT WER | TTS Naturalness & Pronunciation | Retrieval Accuracy | Latency (p50) | Selected |
+|---|---|---|---|---|---|---|---|
+| LLM (live) | Pending live run | — | n/a | n/a | n/a | — | TBD |
+| LLM (grader) | Pending live run | — | n/a | n/a | n/a | — | TBD |
+| Embedder (ONNX CPU) | Pending live run | n/a | n/a | n/a | — | — | TBD |
+| STT | Pending live run | n/a | — | n/a | n/a | — | TBD |
+| TTS | Pending live run | n/a | n/a | — | n/a | — | TBD |
 
 ## Next Steps
 
-1. Run `python -m benchmark.run` against candidate providers in `F11-4`.
-2. Record STT Word Error Rate (WER) for `NFR-L-04` and update the table above.
+1. Run `python -m benchmark.run` (`F11-2`) against the candidate providers for each layer and record the metrics above (`F11-3`).
+2. Record the selected STT provider's Word Error Rate (WER) on the Bangla benchmark set (`NFR-L-04`).
+3. Team reviews the results and picks the providers; then `F11-4` connects the chosen providers with timeouts and fallbacks.
