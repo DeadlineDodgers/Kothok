@@ -110,7 +110,7 @@ Status values: `Planned` → `Designed` → `In progress` → `Implemented` → 
 | FR-10.08 | The system shall record audio only after showing a consent notice,… | P2 | F10 | `04-design/F10-conversations-handoff.md` | | | | Planned |
 | FR-10.09 | The system shall let staff take over a live chat from the agent. | P2 | F10 | `04-design/F10-conversations-handoff.md` | | | | Planned |
 | FR-11.01 | The project shall maintain a benchmark set of Bangla, English, and… | P1 | F11 (F11-1) | `04-design/F11-bangla-benchmark.md` | #39 | `benchmark/dataset.jsonl`, `benchmark/passages.jsonl` | `benchmark/test_dataset.py` | In progress |
-| FR-11.02 | The benchmark shall measure STT word error rate, LLM answer quality… | P1 | F11 | `04-design/F11-bangla-benchmark.md` | | | | Planned |
+| FR-11.02 | The benchmark shall measure STT word error rate, LLM answer quality… | P1 | F11 (F11-2) | `04-design/F11-bangla-benchmark.md` | #40 | `benchmark/run.py` | `benchmark/test_run.py` | In progress |
 | FR-11.03 | The benchmark results and the chosen providers shall be published i… | P1 | F11 | `04-design/F11-bangla-benchmark.md` | | | | Planned |
 | FR-12.01 | The system shall let the owner re-crawl a website source on demand. | P1 | F12 | `04-design/F12-change-detection.md` | | | | Planned |
 | FR-12.02 | The system shall re-crawl website sources on a schedule set per plan. | P2 | F12 | `04-design/F12-change-detection.md` | | | | Planned |

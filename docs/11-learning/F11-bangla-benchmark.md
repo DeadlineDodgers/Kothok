@@ -36,3 +36,11 @@ flowchart TB
 - **Rejected:** Only checking the topic of a question (`expected_intent`): a model can understand the topic and still give a wrong price.
 - **Not built yet:** The set must grow to the agreed size before the live run.
 - **Read this file:** [benchmark/README.md](../../benchmark/README.md)
+
+### F11-2: Benchmark script (LLM part)
+
+- **What changed:** `benchmark/run.py` asks the LLM every question 3 times, measures the first token and the total time, and saves every answer in a report.
+- **Why this way:** It uses the same prompt as our real agent, so we test our product and not only the model. One failed question does not stop the run.
+- **Rejected:** Showing only the average time: one very slow answer hides in an average, but p95 shows it.
+- **Not built yet:** Choosing a real candidate, and the STT, TTS, and retrieval parts. Only the fake LLM runs today.
+- **Read this file:** `benchmark/run.py`, starting at `run_llm`

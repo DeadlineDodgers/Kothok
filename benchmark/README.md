@@ -1,6 +1,6 @@
-# Bangla, English, and Banglish Benchmark Set (F11-1)
+# Bangla, English, and Banglish Benchmark (F11-1, F11-2)
 
-**Requirements:** `FR-11.01` · **Design:** [F11-bangla-benchmark.md](../docs/04-design/F11-bangla-benchmark.md)
+**Requirements:** `FR-11.01`, `FR-11.02` · **Design:** [F11-bangla-benchmark.md](../docs/04-design/F11-bangla-benchmark.md)
 
 We ask every candidate provider the same questions, so we can choose with numbers instead of guesses.
 
@@ -11,6 +11,8 @@ We ask every candidate provider the same questions, so we can choose with number
 | `dataset.jsonl` | The customer questions, one JSON object per line |
 | `passages.jsonl` | The made-up business texts that hold the answers |
 | `test_dataset.py` | Checks every line; runs in `make test` and in CI |
+| `run.py` | Asks the LLM every question and saves the answers and times |
+| `test_run.py` | Tests the script with a fake LLM |
 
 ## Fields in `dataset.jsonl`
 
@@ -35,3 +37,18 @@ We ask every candidate provider the same questions, so we can choose with number
 2. If the question has an answer, add the passage to `passages.jsonl` first.
 3. For Banglish, add the other common spellings to `stt_references`, with at least one in Bangla script.
 4. Run `make test`.
+
+## Run the benchmark
+
+From the repository root:
+
+```bash
+docker compose run --rm --no-deps -e PYTHONPATH=. backend uv run python ../benchmark/run.py
+```
+
+- It asks each question 3 times. Add `--repeat 5` to change that.
+- It prints the time to the first token and the total time (p50 and p95).
+- The full report, with every answer, goes to `benchmark/results/raw/` (Git ignores it). A person reads the answers and scores them.
+- A failed question is saved as an error, and the run goes on.
+
+Only the fake LLM is connected today. Its report has `"is_fake": true`, so never publish those numbers. The script does not measure STT, TTS, or retrieval yet.
