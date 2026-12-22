@@ -118,13 +118,17 @@
   },
   "chat": {
     "title": "Try the chat",
-    "subtitle": "Thin slice: a fake reply from the Answer Engine stub, streamed word by word.",
+    "subtitle": "Ask a question and see which sources the answer used.",
     "open": "Try the chat",
     "placeholder": "Type a question",
     "send": "Send",
+    "clear": "Clear chat",
     "empty": "No messages yet.",
     "user": "You: ",
     "agent": "Agent: ",
+    "sourcesLabel": "Sources:",
+    "noSources": "No matching sources",
+    "unknownSource": "Unknown source",
     "failed": "Something went wrong. Please try again.",
     "status": {
       "connecting": "Connecting…",
