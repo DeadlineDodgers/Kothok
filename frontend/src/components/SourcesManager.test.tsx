@@ -44,6 +44,7 @@ function source(overrides: object = {}) {
 let me: object | undefined;
 let sources: object[] | undefined;
 let terms: object[];
+let listDelayMs: number;
 
 function renderPage() {
   return render(
@@ -74,6 +75,7 @@ describe("SourcesManager (F2-6)", () => {
     me = { workspace_id: "w1", role: "owner" };
     sources = [];
     terms = [];
+    listDelayMs = 0;
     postMock.mockReset();
     deleteMock.mockReset();
     getMock.mockReset();
@@ -82,7 +84,11 @@ describe("SourcesManager (F2-6)", () => {
       if (path === "/api/v1/vocabulary") {
         return Promise.resolve({ data: { items: terms } });
       }
-      return Promise.resolve({ data: sources && { items: sources } });
+      const answer = { data: sources && { items: sources } };
+      if (!listDelayMs) return Promise.resolve(answer);
+      return new Promise((resolve) =>
+        setTimeout(() => resolve(answer), listDelayMs),
+      );
     });
   });
 
@@ -112,6 +118,37 @@ describe("SourcesManager (F2-6)", () => {
     const calls = getMock.mock.calls.length;
     await act(() => vi.advanceTimersByTimeAsync(9000));
     expect(getMock).toHaveBeenCalledTimes(calls);
+  });
+
+  it("shows the new status even when every answer takes longer than 3 seconds", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    sources = [source({ status: "pending" })];
+    renderPage();
+    expect(await screen.findByText(t.statuses.pending)).toBeInTheDocument();
+
+    sources = [source()];
+    listDelayMs = 5000;
+    await act(() => vi.advanceTimersByTimeAsync(9000));
+    expect(screen.getByText(t.statuses.done)).toBeInTheDocument();
+  });
+
+  it("shows a new note once when a status check finds it first", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const older = source({ id: "s0", title: "Old", status: "pending" });
+    sources = [older];
+    let answer: (value: object) => void = () => undefined;
+    postMock.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    renderPage();
+    await writeNote();
+
+    sources = [source(), older];
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+    expect(screen.getByText("Delivery charge")).toBeInTheDocument();
+    await act(async () => answer({ data: source({ status: "pending" }) }));
+
+    expect(screen.getByText(t.note.added)).toBeInTheDocument();
+    expect(screen.getAllByText("Delivery charge")).toHaveLength(1);
+    expect(screen.getByText(t.statuses.done)).toBeInTheDocument();
   });
 
   it("keeps the note text when saving failed", async () => {

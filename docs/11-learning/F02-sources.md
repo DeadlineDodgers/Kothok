@@ -173,6 +173,7 @@ flowchart TB
 
 - **What changed:** The "Sources" menu opens a page to upload files, write notes, and add special words, in Bangla and English. `make up` now starts a `worker`; before, nothing read the queue on a laptop, so sources stayed "Waiting" forever.
 - **Why this way:** Asking every 3 seconds is simple and stops when all sources are finished. If a note fails, its text stays in the form, so nobody types it twice.
+- **Fixed after review:** The page now waits for each answer before it asks again. With a fixed 3-second timer, a slow connection never showed the new status, because every newer question cancelled the older answer.
 - **Rejected:** A WebSocket for the status (more code for a page that is open for a minute); a website link form now (without the crawler it would wait forever).
 - **Not built yet:** Website links (F2-4), and the warning for old Bangla fonts. The reason for a failed source is in English only.
 - **Read this file:** [SourcesManager.tsx](../../frontend/src/components/SourcesManager.tsx)

@@ -68,16 +68,29 @@ export function SourcesManager() {
   const working = sources.some(isWorking);
   useEffect(() => {
     if (!working) return;
-    const timer = setInterval(() => {
-      // A missed check is fine: the next one comes in a few seconds.
-      refresh().catch(() => undefined);
-    }, POLL_MS);
-    return () => clearInterval(timer);
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    function checkLater() {
+      timer = setTimeout(async () => {
+        // A missed check is fine: the next one comes in a few seconds.
+        await refresh().catch(() => undefined);
+        // Wait for the answer first, so checks never overlap on a slow connection.
+        if (!stopped) checkLater();
+      }, POLL_MS);
+    }
+    checkLater();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
   }, [working, refresh]);
 
   function handleAdded(source: SourceRead) {
     listVersion.current += 1;
-    setSources((prev) => [source, ...prev]);
+    // A status check may have added it already, with a newer status.
+    setSources((prev) =>
+      prev.some((item) => item.id === source.id) ? prev : [source, ...prev],
+    );
   }
 
   async function handleDelete(source: SourceRead) {
