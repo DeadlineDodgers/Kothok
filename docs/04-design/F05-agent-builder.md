@@ -4,7 +4,7 @@
 
 Depends on [ADR-0026](../03-decisions/adr/0026-versioned-approved-knowledge.md) (Proposed).
 
-**Build status (F5-2):** slices A and B are built: both tables, creating, listing and reading versions, the disclosure check, the audit log, and publish and restore. Chat still answers from release 1 until `conversations/ws.py` reads the live version's release. Vertical pack rules come in F5-3.
+**Build status (F5-2):** slices A and B are built: both tables, creating, listing and reading versions, the disclosure check, the audit log, and publish and restore. The dashboard chat answers from the live version's release. If no version is live yet, it uses the current release, so owners can test before their first publish; the customer widget (F8) must refuse instead. Vertical pack rules come in F5-3.
 
 ## 1. Summary
 
@@ -52,7 +52,7 @@ All routes live under `/api/v1`, require a signed-in user (`current_workspace_us
 | GET | `/api/v1/agents/vertical-pack` | — | `VerticalPackRead` (`200`) | owner, staff, reviewer |
 | GET | `/api/v1/audit-logs` | Query: optional `entity_type`, `limit` | `AuditLogListResponse` (`200`) | owner, reviewer |
 
-**Error codes:** `401` (not signed in), `403` (insufficient role or missing CSRF token), `404` (version not found in this workspace), `409` (version is not `ready` for publish, or missing reviewer approval for bank/islamic), `422` (schema validation error, e.g., greeting missing AI disclosure).
+**Error codes:** `401` (not signed in), `403` (insufficient role or missing CSRF token), `404` (version not found in this workspace), `409` (`version_not_ready`: publishing a version that is not `ready`; `version_not_retired`: restoring one that is not `retired`; `reviewer_approval_required`: bank/islamic without approval; `live_version_changed`: another version was made live at the same moment), `422` (schema validation error, e.g., greeting missing AI disclosure).
 
 ## 5. Data model changes
 

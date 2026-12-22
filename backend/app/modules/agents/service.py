@@ -66,6 +66,17 @@ def current_knowledge_release(workspace_id: uuid.UUID) -> int:
     return 1
 
 
+async def live_knowledge_release(workspace_id: uuid.UUID) -> int:
+    """Return the live version's knowledge release, or the current one if none is live yet."""
+    async with tenant_session(workspace_id) as session:
+        release = await session.scalar(
+            select(AgentVersion.knowledge_release).where(
+                AgentVersion.workspace_id == workspace_id, AgentVersion.status == "live"
+            )
+        )
+    return current_knowledge_release(workspace_id) if release is None else release
+
+
 async def generate_version(actor: WorkspaceUser, body: AgentGenerateRequest) -> AgentVersionRead:
     """Save a first draft from the workspace's languages and default greeting."""
     # TODO(#45): take the defaults from the real vertical pack and approved facts (FR-5.01).
