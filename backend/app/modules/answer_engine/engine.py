@@ -170,6 +170,19 @@ class GroundedAnswerEngine:
         outcome = "grounded"
         chunk_count = 0
         rerank_status: str | None = None
+        if not request.rules:
+            outcome = "not_sure"
+            _logger.error(
+                "answer_missing_vertical_rules",
+                workspace_id=str(request.workspace_id),
+            )
+            async for chunk in _stream_static_reply(
+                select_not_sure_reply(request.question),
+                channel=request.channel,
+            ):
+                yield chunk
+            trace.finish(outcome=outcome, chunk_count=0, rerank_status=None)
+            return
 
         async def _check_exact_cache() -> tuple[str, tuple[str, ...]] | None:
             try:
@@ -349,6 +362,10 @@ class GroundedAnswerEngine:
                 chunks,
                 history=request.history,
                 channel=request.channel,
+                vertical=request.vertical,
+                rules=request.rules,
+                restricted_topics=request.restricted_topics,
+                handoff_triggers=request.handoff_triggers,
             )
 
             sent_any = False

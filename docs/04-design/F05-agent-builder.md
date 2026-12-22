@@ -4,7 +4,7 @@
 
 Depends on [ADR-0026](../03-decisions/adr/0026-versioned-approved-knowledge.md) (Proposed).
 
-**Build status:** F5-2 and F5-3 are built: both tables, creating, listing and reading versions, the disclosure check, the audit log, and publish and restore. The dashboard chat answers from the live version's release. If no version is live yet, it uses the current release, so owners can test before their first publish; the customer widget (F8) must refuse instead. The three vertical packs are real, and their rules are saved in every new version. The Answer Engine does not read those rules yet (FR-5.06), and `generate` does not use approved facts yet (FR-5.01).
+**Build status:** F5-2 and F5-3 are built: both tables, creating, listing and reading versions, the disclosure check, the audit log, and publish and restore. The dashboard chat answers from the live version's release and vertical policy (`rules`, `restricted_topics`, `handoff_triggers`, falling back to the current pack when an older `config_snapshot` has no `rules` or no version is live yet, `FR-5.06`); the customer widget (F8) must refuse when no version is live. `generate` still needs approved facts from F3 (`FR-5.01`).
 
 ## 1. Summary
 

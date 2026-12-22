@@ -53,7 +53,12 @@ async def test_grounded_engine_emits_embed_retrieve_and_first_token_spans() -> N
     _ = [
         c
         async for c in engine.stream_answer(
-            AnswerRequest(workspace_id=uuid7(), question="Delivery cost?", release_version=1)
+            AnswerRequest(
+                workspace_id=uuid7(),
+                question="Delivery cost?",
+                release_version=1,
+                rules=("Answer only from verified context.",),
+            )
         )
     ]
 
@@ -78,7 +83,12 @@ async def test_not_sure_path_emits_embed_and_retrieve_only() -> None:
     _ = [
         c
         async for c in engine.stream_answer(
-            AnswerRequest(workspace_id=uuid7(), question="Unknown?", release_version=1)
+            AnswerRequest(
+                workspace_id=uuid7(),
+                question="Unknown?",
+                release_version=1,
+                rules=("Answer only from verified context.",),
+            )
         )
     ]
 

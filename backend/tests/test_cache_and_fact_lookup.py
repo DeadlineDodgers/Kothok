@@ -106,6 +106,7 @@ async def test_exact_cache_hit_skips_llm_and_cancels_slow_embed() -> None:
                 workspace_id=ws_id,
                 question="  dhaka   delivery charge? ",
                 release_version=1,
+                rules=("Answer only from verified context.",),
             )
         )
     ]
@@ -188,6 +189,7 @@ async def test_semantic_cache_hit_and_miss_threshold() -> None:
                 workspace_id=ws_id,
                 question="ঢাকা ডেলিভারি চার্জ কত? ",
                 release_version=1,
+                rules=("Answer only from verified context.",),
             )
         )
     ]
@@ -221,6 +223,7 @@ async def test_semantic_cache_hit_and_miss_threshold() -> None:
                 workspace_id=ws_id,
                 question="ঢাকা ডেলিভারি চার্জ কত?",
                 release_version=1,
+                rules=("Answer only from verified context.",),
             )
         )
     ]
@@ -282,7 +285,12 @@ async def test_fact_lookup_answers_structured_questions_and_skips_unapproved() -
     chunks = [
         c
         async for c in engine.stream_answer(
-            AnswerRequest(workspace_id=ws_a, question="Dhaka delivery charge?", release_version=1)
+            AnswerRequest(
+                workspace_id=ws_a,
+                question="Dhaka delivery charge?",
+                release_version=1,
+                rules=("Answer only from verified context.",),
+            )
         )
     ]
     assert "".join(c.text for c in chunks) == "Dhaka delivery: 60 BDT"
@@ -462,7 +470,12 @@ async def test_cache_and_fact_errors_fall_through_to_search() -> None:
     chunks = [
         c
         async for c in engine.stream_answer(
-            AnswerRequest(workspace_id=ws_id, question="Dhaka delivery?", release_version=1)
+            AnswerRequest(
+                workspace_id=ws_id,
+                question="Dhaka delivery?",
+                release_version=1,
+                rules=("Answer only from verified context.",),
+            )
         )
     ]
     assert "".join(c.text for c in chunks) == "60 BDT."
@@ -514,6 +527,7 @@ async def test_invalidate_for_source_and_skip_shortcuts_with_history() -> None:
                 question="How much is it?",
                 release_version=1,
                 history=(ChatMessage(role="user", content="Tell me about Cotton Kurti"),),
+                rules=("Answer only from verified context.",),
             )
         )
     ]
