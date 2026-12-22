@@ -4,7 +4,7 @@
 
 Depends on [ADR-0026](../03-decisions/adr/0026-versioned-approved-knowledge.md) (Proposed).
 
-**Build status (F5-2):** slice A is built: both tables, creating, listing and reading versions, the disclosure check, and the audit log. Publish and restore answer `501 not_implemented` until slice B. Vertical pack rules come in F5-3.
+**Build status (F5-2):** slices A and B are built: both tables, creating, listing and reading versions, the disclosure check, the audit log, and publish and restore. The dashboard chat answers from the live version's release. If no version is live yet, it uses the current release, so owners can test before their first publish; the customer widget (F8) must refuse instead. Vertical pack rules come in F5-3.
 
 ## 1. Summary
 
@@ -52,7 +52,7 @@ All routes live under `/api/v1`, require a signed-in user (`current_workspace_us
 | GET | `/api/v1/agents/vertical-pack` | — | `VerticalPackRead` (`200`) | owner, staff, reviewer |
 | GET | `/api/v1/audit-logs` | Query: optional `entity_type`, `limit` | `AuditLogListResponse` (`200`) | owner, reviewer |
 
-**Error codes:** `401` (not signed in), `403` (insufficient role or missing CSRF token), `404` (version not found in this workspace), `409` (version is not `ready` for publish, or missing reviewer approval for bank/islamic), `422` (schema validation error, e.g., greeting missing AI disclosure).
+**Error codes:** `401` (not signed in), `403` (insufficient role or missing CSRF token), `404` (version not found in this workspace), `409` (`version_not_ready`: publishing a version that is not `ready`; `version_not_retired`: restoring one that is not `retired`; `reviewer_approval_required`: bank/islamic without approval; `live_version_changed`: another version was made live at the same moment), `422` (schema validation error, e.g., greeting missing AI disclosure).
 
 ## 5. Data model changes
 
@@ -160,7 +160,10 @@ stateDiagram-v2
 | `bank` or `islamic` version published without `reviewer` approval | Rejected with `409` (`reviewer_approval_required`) |
 | `staff` or `reviewer` tries to create/edit/publish a version | Rejected with `403` (`forbidden`) |
 | Two concurrent edits on the same workspace | Saves take turns through a per-workspace database lock, so both succeed with different numbers; `UNIQUE (workspace_id, version_number)` is the safety net |
-| The audit entry cannot be written | The version is not saved either (one transaction) |
+| Publishing a version that is not `ready`, or restoring one that is not `retired` | Rejected with `409` (`version_not_ready` / `version_not_retired`); the live version stays |
+| Two versions made live at the same moment | One wins; an overlapping request gets `409` (`live_version_changed`). If the first is already finished, the second simply replaces it |
+| Double click on publish | The first click publishes; the others get `409` (`version_not_ready`), and there is one audit entry |
+| The audit entry cannot be written | The version is not saved, published, or restored either (one transaction) |
 | Restoring a `retired` version | Makes that version `live` again (keeping its own config and `knowledge_release`); retires the current `live` version; writes `audit_log` |
 
 ## 9. Security and tenant isolation

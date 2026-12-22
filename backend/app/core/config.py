@@ -36,6 +36,7 @@ class Settings(BaseSettings):
     langfuse_host: str = ""
     langfuse_public_key: str = ""
     langfuse_secret_key: str = ""
+    reranker_timeout_ms: int = 120
 
     @model_validator(mode="after")
     def _validate_production_secrets(self) -> "Settings":

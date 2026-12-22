@@ -12,6 +12,7 @@ from app.main import create_app
 from app.modules.answer_engine.interface import AnswerChunk, AnswerRequest, StubAnswerEngine
 from app.modules.auth.schemas import AuthUserResponse
 from app.modules.auth.service import SESSION_COOKIE_NAME, sign_session
+from app.modules.conversations import ws as chat_ws
 from app.modules.conversations.ws import CLOSE_UNAUTHORIZED, get_answer_engine
 from app.providers.fakes import FakeLLM
 
@@ -19,6 +20,28 @@ SECRET = "test-secret"
 FRONTEND = "http://localhost:3000"
 SHOP_ID = uuid.UUID("0193a000-0000-7000-8000-000000000001")
 OTHER_ID = uuid.UUID("0193a000-0000-7000-8000-000000000002")
+
+
+class FakeReleases:
+    """Stands in for the live version lookup, so these tests need no database."""
+
+    def __init__(self) -> None:
+        self.release = 1
+        self.fail = False
+        self.asked_for: list[uuid.UUID] = []
+
+    async def __call__(self, workspace_id: uuid.UUID) -> int:
+        self.asked_for.append(workspace_id)
+        if self.fail:
+            raise ConnectionError("database down")
+        return self.release
+
+
+@pytest.fixture(autouse=True)
+def releases(monkeypatch: pytest.MonkeyPatch) -> FakeReleases:
+    fake = FakeReleases()
+    monkeypatch.setattr(chat_ws, "live_knowledge_release", fake)
+    return fake
 
 
 class RecordingEngine:
@@ -106,6 +129,32 @@ def test_engine_failure_sends_error_and_socket_stays_open() -> None:
         assert ws.receive_json()["type"] == "delta"
 
     assert len(engine.requests) == 2
+
+
+def test_publish_during_a_chat_applies_to_the_next_question(releases: FakeReleases) -> None:
+    engine = RecordingEngine()
+    with _client(engine).websocket_connect("/api/v1/ws/chat", headers=_headers()) as ws:
+        for release in (3, 4):
+            releases.release = release
+            ws.send_json({"type": "question", "text": "hi"})
+            while ws.receive_json()["type"] != "done":
+                pass
+
+    assert [r.release_version for r in engine.requests] == [3, 4]
+    assert releases.asked_for == [SHOP_ID, SHOP_ID]
+
+
+def test_release_lookup_failure_sends_error_and_socket_stays_open(releases: FakeReleases) -> None:
+    engine = RecordingEngine()
+    releases.fail = True
+    with _client(engine).websocket_connect("/api/v1/ws/chat", headers=_headers()) as ws:
+        ws.send_json({"type": "question", "text": "hi"})
+        assert ws.receive_json()["code"] == "answer_failed"
+        assert engine.requests == []
+
+        releases.fail = False
+        ws.send_json({"type": "question", "text": "again"})
+        assert ws.receive_json()["type"] == "delta"
 
 
 def test_bad_message_gets_error() -> None:

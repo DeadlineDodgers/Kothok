@@ -68,7 +68,7 @@ async def restore_agent_version(
     user: WorkspaceUser = Depends(require_role("owner")),  # noqa: B008
 ) -> AgentVersionRead:
     """Restore a retired agent version back to live."""
-    return await service.restore_version(user.workspace_id, user.user_id, version_id)
+    return await service.restore_version(user, version_id)
 
 
 @router.post("/agents/versions/{version_id}/publish", response_model=AgentVersionRead)
@@ -77,7 +77,7 @@ async def publish_agent_version(
     user: WorkspaceUser = Depends(require_role("owner")),  # noqa: B008
 ) -> AgentVersionRead:
     """Publish a ready agent version to live."""
-    return await service.publish_version(user.workspace_id, user.user_id, version_id)
+    return await service.publish_version(user, version_id)
 
 
 @router.get("/agents/vertical-pack", response_model=VerticalPackRead)
