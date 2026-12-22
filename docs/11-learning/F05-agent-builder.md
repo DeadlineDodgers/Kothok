@@ -132,6 +132,14 @@ frontend/src/api/schema.d.ts                Regenerated via make api-client
 - **Still fake:** The Answer Engine does not read the rules yet, and `generate` does not use approved facts yet.
 - **Read this file:** [bank.py](../../backend/app/verticals/bank.py)
 
+### F5-4: Agent settings page
+
+- **What changed:** The "Agent" menu opens a form with the name, tone, voice, greeting, and languages. It starts from the latest version, or from the vertical pack when nothing is saved yet. Saving always creates a new version.
+- **Why this way:** If loading fails, we show an error and no form. An empty form could make the owner save over good settings by mistake. Switching the workspace reloads the whole page; before this, shop A's settings stayed in the form and could be saved into bank B. Staff and reviewers can read the form but not change it, because only owners may save.
+- **Rejected:** Plain `fetch` (it has no CSRF token, so every save fails with 403).
+- **Not built yet:** The list of old versions, and the publish and restore buttons.
+- **Read this file:** [page.tsx](../../frontend/src/app/%5Blocale%5D/(dashboard)/agent/page.tsx)
+
 ## 4. Debrief
 
 ### What happened

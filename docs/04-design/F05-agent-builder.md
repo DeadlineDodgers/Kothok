@@ -30,7 +30,7 @@ Feature F5 lets workspace owners configure their AI agent (name, tone, voice, gr
 
 ## 3. User flow
 
-1. An owner opens **Agent Settings** (`/[locale]/(dashboard)/agent`) in Bangla or English.
+1. An owner opens **Agent Settings** (`/[locale]/(dashboard)/agent`) in Bangla or English. Staff and reviewers see the same form, read-only.
 2. When a workspace has no agent version yet, the owner can generate an initial configuration (`POST /api/v1/agents/generate`) pre-filled from the workspace's vertical pack defaults (`ecommerce`, `bank`, or `islamic`) and current knowledge release.
 3. The owner edits the agent's `name`, `tone`, `voice`, `greeting` (validated to include AI/virtual-assistant disclosure in Bangla or English), and `languages` (`["bn", "en", "mixed"]`).
 4. Saving (`POST /api/v1/agents/versions`) validates the config against its Pydantic/vertical schema (`FR-5.05`), creates a **new** immutable `agent_version` row (`version_number + 1`, `status = "draft"`), and writes an `audit_log` entry (`NFR-S-06`).
@@ -189,7 +189,7 @@ Does **not** touch the chat/voice hot path during configuration edits. At runtim
 | API | Create, list, get, generate, restore, publish; `401` unauthenticated; `403` for `staff`/`reviewer`; `409` publish gate & concurrent publish (`UNIQUE (workspace_id) WHERE status = 'live'`); `422` missing AI disclosure |
 | Isolation | Workspace X cannot list, read, restore, or publish Workspace Y's `agent_version` or `audit_log` |
 | Verification scenarios | Vertical restricted topics (`VR-E-*`, `VR-B-*`, `VR-I-*`) enforced in `F6-2` |
-| Frontend / E2E | Agent settings page (`F5-4`) loads/saves config and displays version history in `bn` and `en` |
+| Frontend / E2E | Agent settings page (`F5-4`) loads and saves the config in `bn` and `en`; version history with publish and restore is a follow-up issue |
 
 ## 13. Open questions
 
