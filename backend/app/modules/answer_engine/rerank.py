@@ -51,6 +51,14 @@ def is_clear_winner(
     return first >= second * ratio
 
 
+def _format_rerank_doc(chunk: RetrievedChunk) -> str:
+    """Include heading_path with content so short chunks keep section context."""
+    heading = chunk.heading_path.strip() if chunk.heading_path else ""
+    if heading:
+        return f"{heading}\n{chunk.content}"
+    return chunk.content
+
+
 async def rerank_chunks(
     reranker: Reranker,
     query: str,
@@ -71,7 +79,7 @@ async def rerank_chunks(
     candidates = list(chunks[:top_n])
     rest = list(chunks[top_n:])
     timeout_sec = timeout_ms / 1000.0
-    docs = [c.content for c in candidates]
+    docs = [_format_rerank_doc(c) for c in candidates]
 
     try:
         scores = await asyncio.wait_for(
@@ -87,6 +95,13 @@ async def rerank_chunks(
         return RerankResult(chunks=list(chunks), status="timeout_fallback")
     except ProviderError as exc:
         _logger.warning("rerank_error_fallback", provider=exc.provider, error=str(exc))
+        return RerankResult(chunks=list(chunks), status="error_fallback")
+    except Exception as exc:
+        _logger.warning(
+            "rerank_unexpected_error_fallback",
+            error_type=type(exc).__name__,
+            error=str(exc),
+        )
         return RerankResult(chunks=list(chunks), status="error_fallback")
 
     if len(scores) != len(candidates):

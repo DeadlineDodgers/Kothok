@@ -106,7 +106,7 @@ sequenceDiagram
 
 ### F4-6: Reranker with time limit
 - **What changed:** Added `reranker_timeout_ms: int = 120` in `core/config.py`, `answer_engine/rerank.py` (`rerank_chunks`, `is_clear_winner`, hard `asyncio.wait_for` timeout + RRF fallback), wired `rerank` span into `GroundedAnswerEngine` (both chat and voice, skipped on cache/fact hits), and added `tests/test_reranker.py`.
-- **Why this way:** Enforcing `asyncio.wait_for` around `reranker.rerank` guarantees bounded tail latency even if a slow model ignores its `timeout` argument, while skipping single/clear-winner results saves CPU on obvious matches (`ADR-0012`).
+- **Why this way:** Enforcing `asyncio.wait_for` around `reranker.rerank` bounds tail latency for awaitable rerankers (local CPU models must run in `asyncio.to_thread` so they do not block the event loop), while skipping single/clear-winner results saves CPU on obvious matches (`ADR-0012`).
 - **Rejected:** Unbounded reranking or skipping reranking in voice without measuring first (`ADR-0012`).
 - **Read this file:** [backend/app/modules/answer_engine/rerank.py](../../backend/app/modules/answer_engine/rerank.py)
 

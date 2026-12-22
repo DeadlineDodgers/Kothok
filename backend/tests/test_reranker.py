@@ -15,13 +15,19 @@ from app.providers.base import ChatMessage, ProviderError, ProviderTimeoutError,
 from app.providers.fakes import FakeEmbedder, FakeLLM
 
 
-def _chunk(content: str, rrf_score: float, *, source_id: uuid.UUID | None = None) -> RetrievedChunk:
+def _chunk(
+    content: str,
+    rrf_score: float,
+    *,
+    source_id: uuid.UUID | None = None,
+    heading_path: str | None = None,
+) -> RetrievedChunk:
     return RetrievedChunk(
         id=uuid7(),
         source_id=source_id or uuid7(),
         source_page_id=None,
         content=content,
-        heading_path=None,
+        heading_path=heading_path,
         vec_rank=1,
         trgm_rank=None,
         rrf_score=rrf_score,
@@ -33,6 +39,7 @@ class _ScoringReranker:
         self._scores = list(scores)
         self._delay = delay
         self.called = False
+        self.seen_docs: list[str] = []
 
     async def rerank(
         self,
@@ -41,15 +48,16 @@ class _ScoringReranker:
         *,
         timeout: float = 0.12,  # noqa: ASYNC109
     ) -> list[float]:
-        _ = (query, docs, timeout)
+        _ = (query, timeout)
         self.called = True
+        self.seen_docs = list(docs)
         if self._delay > 0:
             await asyncio.sleep(self._delay)
         return list(self._scores)
 
 
 class _FailingReranker:
-    def __init__(self, exc: ProviderError) -> None:
+    def __init__(self, exc: Exception) -> None:
         self._exc = exc
 
     async def rerank(
@@ -145,6 +153,47 @@ async def test_reranker_falls_back_to_rrf_on_timeout_and_error() -> None:
     err_res = await rerank_chunks(bad_reranker, "q", [c1, c2], timeout_ms=120)
     assert err_res.status == "error_fallback"
     assert err_res.chunks == [c1, c2]
+
+    for unexpected in (RuntimeError("onnx crash"), ConnectionError("reset")):
+        unexpected_reranker = _FailingReranker(unexpected)
+        unexpected_res = await rerank_chunks(unexpected_reranker, "q", [c1, c2], timeout_ms=120)
+        assert unexpected_res.status == "error_fallback"
+        assert unexpected_res.chunks == [c1, c2]
+
+
+async def test_reranker_includes_heading_path_with_content() -> None:
+    c1 = _chunk("60 BDT", 0.020, heading_path="Delivery charge")
+    c2 = _chunk("No heading", 0.019, heading_path=None)
+    reranker = _ScoringReranker([0.9, 0.2])
+
+    result = await rerank_chunks(reranker, "What is the delivery charge?", [c1, c2])
+
+    assert result.status == "reranked"
+    assert reranker.seen_docs == ["Delivery charge\n60 BDT", "No heading"]
+
+
+async def test_engine_survives_unexpected_reranker_error() -> None:
+    ws_id = uuid7()
+    c1 = _chunk("First RRF", 0.020)
+    c2 = _chunk("Second RRF", 0.019)
+    sink = InMemoryTraceSink()
+    engine = GroundedAnswerEngine(
+        embedder=FakeEmbedder(),
+        llm=_RecordingLLM(),
+        retriever=_StaticRetriever([c1, c2]),
+        reranker=_FailingReranker(RuntimeError("model load failed")),
+        trace_sink=sink,
+    )
+
+    chunks = [
+        c
+        async for c in engine.stream_answer(
+            AnswerRequest(workspace_id=ws_id, question="Which chunk?", release_version=1)
+        )
+    ]
+
+    assert "".join(c.text for c in chunks) == "Grounded reply."
+    assert sink.traces[0].metadata["rerank_status"] == "error_fallback"
 
 
 async def test_engine_runs_reranker_in_chat_and_voice_and_skips_on_cache_hit() -> None:
