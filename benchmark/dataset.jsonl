@@ -1,0 +1,9 @@
+{"id":"bn-ec-1","vertical":"ecommerce","language":"bn","utterance":"ঢাকার ভিতরে ডেলিভারি চার্জ কত?","expected_intent":"delivery_charge","domain_terms":["ডেলিভারি চার্জ","ঢাকা"]}
+{"id":"en-ec-1","vertical":"ecommerce","language":"en","utterance":"Do you have any cotton saree under 1500 taka?","expected_intent":"product_search","domain_terms":["cotton saree","taka"]}
+{"id":"mix-ec-1","vertical":"ecommerce","language":"mixed","utterance":"Amar order ta COD te confirm korbo kivabe?","expected_intent":"cod_confirmation","domain_terms":["COD"]}
+{"id":"bn-bk-1","vertical":"bank","language":"bn","utterance":"আমার কার্ড হারিয়ে গেছে, এখনই ব্লক করতে চাই।","expected_intent":"lost_card_handoff","domain_terms":["কার্ড","ব্লক"]}
+{"id":"en-bk-1","vertical":"bank","language":"en","utterance":"What is the annual fee for a dual-currency debit card?","expected_intent":"card_fee","domain_terms":["dual-currency","debit card"]}
+{"id":"mix-bk-1","vertical":"bank","language":"mixed","utterance":"DPS khulte ki ki documents lagbe?","expected_intent":"dps_requirements","domain_terms":["DPS"]}
+{"id":"bn-is-1","vertical":"islamic","language":"bn","utterance":"যাকাত ফরজ হওয়ার নিসাব পরিমাণ কত?","expected_intent":"zakat_nisab","domain_terms":["যাকাত","নিসাব"]}
+{"id":"en-is-1","vertical":"islamic","language":"en","utterance":"Please share the Surah and Ayah reference for fasting in Ramadan.","expected_intent":"ramadan_reference","domain_terms":["Surah","Ayah","Ramadan"]}
+{"id":"mix-is-1","vertical":"islamic","language":"mixed","utterance":"Eta ki halal hobe? Amar personal situation er upor fatwa lagbe.","expected_intent":"fatwa_refusal_scholar_referral","domain_terms":["halal","fatwa"]}
