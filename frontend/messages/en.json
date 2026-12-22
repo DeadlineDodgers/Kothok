@@ -132,5 +132,33 @@
       "loginFailed": "Could not sign in. Is the api running with DEV_LOGIN_ENABLED=true?",
       "closed": "Disconnected. Reload the page to reconnect."
     }
+  },
+  "agentSettings": {
+    "title": "Agent Settings",
+    "subtitle": "Configure your agent's personality, greeting, and languages. Every save creates a new immutable version.",
+    "nameLabel": "Agent Name",
+    "namePlaceholder": "e.g. Kothok Shop Assistant",
+    "toneLabel": "Tone",
+    "tones": {
+      "friendly": "Friendly",
+      "formal": "Formal",
+      "concise": "Concise"
+    },
+    "voiceLabel": "Voice",
+    "greetingLabel": "Greeting",
+    "greetingPlaceholder": "Hello! I am an AI virtual assistant...",
+    "disclosureHint": "Must disclose that the customer is talking to an AI or virtual assistant.",
+    "languagesLabel": "Supported Languages",
+    "languages": {
+      "bn": "Bangla",
+      "en": "English",
+      "mixed": "Banglish (Mixed)"
+    },
+    "languageRequired": "Select at least one language.",
+    "disclosureMissing": "Greeting must disclose that the customer is talking to an AI or virtual assistant.",
+    "saveButton": "Save New Version",
+    "saving": "Saving…",
+    "saved": "New agent version saved as draft.",
+    "saveError": "Could not save agent version. Please check your inputs and try again."
   }
 }

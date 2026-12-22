@@ -38,7 +38,7 @@ const NAV_ITEMS: readonly {
   { key: "overview", href: "/dashboard", active: true, icon: LayoutDashboard },
   { key: "sources", href: "/dashboard", icon: Database },
   { key: "facts", href: "/dashboard", icon: FileCheck2 },
-  { key: "agent", href: "/dashboard", icon: Bot },
+  { key: "agent", href: "/agent", icon: Bot },
   { key: "tests", href: "/dashboard", icon: FlaskConical },
   { key: "conversations", href: "/dashboard", icon: MessageSquare },
   { key: "handoffs", href: "/dashboard", icon: PhoneForwarded },
