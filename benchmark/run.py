@@ -9,6 +9,7 @@ import re
 import time
 import unicodedata
 import uuid
+import wave
 from collections.abc import AsyncIterator, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
@@ -22,6 +23,7 @@ from app.providers import (
     TTS,
     ChatMessage,
     Embedder,
+    ProviderBundle,
     ProviderError,
     get_providers,
 )
@@ -30,6 +32,8 @@ HERE = Path(__file__).parent
 AUDIO_EXTENSIONS = (".wav", ".mp3", ".flac", ".ogg", ".m4a", ".webm", ".pcm")
 AUDIO_CHUNK_BYTES = 65536
 BANGLA_DIGITS = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
+TTS_CHANNELS = 1
+TTS_SAMPLE_WIDTH = 2
 
 
 def load_jsonl(path: Path) -> list[dict[str, Any]]:
@@ -108,14 +112,15 @@ async def run_llm(
 
 
 def normalize_text(text: str) -> str:
-    """Normalise text for WER: NFC, lowercase, ASCII digits, no punctuation."""
+    """Normalise text for WER: NFC, lowercase, ASCII digits, punctuation as spaces."""
     normalized = unicodedata.normalize("NFC", text).casefold().translate(BANGLA_DIGITS)
-    kept = "".join(
-        ch
+    normalized = re.sub(r"(?<=\d),(?=\d)", "", normalized)
+    normalized = re.sub(r"['\u2019]", "", normalized)
+    spaced = "".join(
+        ch if ch.isspace() or ch.isalnum() or unicodedata.category(ch).startswith("M") else " "
         for ch in normalized
-        if ch.isspace() or ch.isalnum() or unicodedata.category(ch).startswith("M")
     )
-    return " ".join(kept.split())
+    return " ".join(spaced.split())
 
 
 def _edit_distance(reference: Sequence[str], hypothesis: Sequence[str]) -> int:
@@ -236,11 +241,17 @@ async def run_stt(
                 scored = best_wer(item["stt_references"], transcribed["transcript"])
                 row.update(scored)
                 row["latency_ms"] = transcribed["latency_ms"]
+            else:
+                row["reference_words"] = min(
+                    (len(normalize_text(ref).split()) for ref in item["stt_references"]),
+                    default=0,
+                )
             results.append(row)
 
     good = [row for row in results if row["error"] is None]
-    total_errors = sum(row["errors"] for row in good)
-    total_words = sum(row["reference_words"] for row in good)
+    failed_words = sum(row.get("reference_words", 0) for row in results if row["error"] is not None)
+    total_errors = sum(row["errors"] for row in good) + failed_words
+    total_words = sum(row["reference_words"] for row in good) + failed_words
     summary: dict[str, Any] = {
         "samples": len(results),
         "items_with_audio": len(items) - missing,
@@ -331,16 +342,22 @@ async def run_retrieval(
         )
 
     answerable_rows = [row for row in results if row["passage_id"]]
-    scored = [row for row in answerable_rows if row["error"] is None and row["rank"] is not None]
+    total = len(answerable_rows)
     summary: dict[str, Any] = {
         "items": len(items),
-        "answerable": len(answerable_rows),
-        "errors": len(answerable_rows) - len(scored),
+        "answerable": total,
+        "errors": sum(row["error"] is not None for row in answerable_rows),
         "top1_accuracy": (
-            round(sum(row["rank"] == 1 for row in scored) / len(scored), 4) if scored else None
+            round(sum(row["rank"] == 1 for row in answerable_rows) / total, 4) if total else None
         ),
         "top3_accuracy": (
-            round(sum(row["rank"] <= 3 for row in scored) / len(scored), 4) if scored else None
+            round(
+                sum(row["rank"] is not None and row["rank"] <= 3 for row in answerable_rows)
+                / total,
+                4,
+            )
+            if total
+            else None
         ),
         "passage_embed_ms": passage_embed_ms,
         "query_ms": _latency_summary(latencies),
@@ -376,6 +393,17 @@ async def _synthesize(tts: TTS, text: str) -> dict[str, Any]:
     }
 
 
+def _write_wav(path: Path, data: bytes, *, sample_rate: int) -> None:
+    """Write mono 16-bit PCM samples as a WAV file."""
+    frame_bytes = TTS_CHANNELS * TTS_SAMPLE_WIDTH
+    padding = (-len(data)) % frame_bytes
+    with wave.open(str(path), "wb") as wav_file:
+        wav_file.setnchannels(TTS_CHANNELS)
+        wav_file.setsampwidth(TTS_SAMPLE_WIDTH)
+        wav_file.setframerate(sample_rate)
+        wav_file.writeframes(data + b"\x00" * padding)
+
+
 async def run_tts(
     tts: TTS,
     items: Sequence[dict[str, Any]],
@@ -394,17 +422,23 @@ async def run_tts(
             "error": synthesized["error"],
         }
         if synthesized["error"] is None:
+            filename = f"{item['id']}.wav"
             row.update(
                 {
-                    "audio": f"{item['id']}.pcm",
+                    "audio": filename,
                     "sample_rate": synthesized["sample_rate"],
                     "first_audio_ms": synthesized["first_audio_ms"],
                     "total_ms": synthesized["total_ms"],
                 }
             )
             if audio_dir is not None:
-                target = audio_dir / f"{item['id']}.pcm"
-                await asyncio.to_thread(target.write_bytes, synthesized["audio"])
+                target = audio_dir / filename
+                await asyncio.to_thread(
+                    _write_wav,
+                    target,
+                    synthesized["audio"],
+                    sample_rate=synthesized["sample_rate"],
+                )
         results.append(row)
 
     good = [row for row in results if row["error"] is None]
@@ -433,6 +467,56 @@ def _report_base(
     }
 
 
+async def run_layers(
+    providers: ProviderBundle,
+    layers: Sequence[str],
+    items: Sequence[dict[str, Any]],
+    passages: Sequence[dict[str, Any]],
+    *,
+    repeat: int,
+    data_dir: Path,
+    out_dir: Path,
+    started: datetime,
+    timestamp: str,
+    dataset_sha256: str,
+) -> None:
+    """Run all selected layers in one event loop and save each report."""
+    for layer in layers:
+        if layer == "llm":
+            provider = type(providers.llm).__name__
+            body: dict[str, Any] = {
+                "repeat": repeat,
+                **await run_llm(providers.llm, items, passages, repeat=repeat),
+            }
+        elif layer == "retrieval":
+            provider = type(providers.embedder).__name__
+            body = await run_retrieval(providers.embedder, items, passages)
+        elif layer == "stt":
+            provider = type(providers.stt).__name__
+            body = await run_stt(providers.stt, items, audio_dir=data_dir / "audio")
+            if body["summary"]["items_with_audio"] == 0:
+                print(f"No audio files found in {data_dir / 'audio'}; record audio first.")
+        else:
+            provider = type(providers.tts).__name__
+            tts_dir = out_dir / f"{timestamp}-tts-{provider}-audio"
+            body = await run_tts(providers.tts, items, audio_dir=tts_dir)
+            body["audio_dir"] = str(tts_dir)
+
+        report = _report_base(
+            layer=layer,
+            provider=provider,
+            started=started,
+            dataset_sha256=dataset_sha256,
+        )
+        report.update(body)
+        path = out_dir / f"{timestamp}-{layer}-{provider}.json"
+        path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+        if report["is_fake"]:
+            print("FAKE provider: these numbers say nothing about a real model.")
+        print(json.dumps(report["summary"], indent=2))
+        print(f"Saved to {path}")
+
+
 def main() -> None:
     """Run the selected benchmark layers, save full reports, and print each summary."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -456,40 +540,20 @@ def main() -> None:
     layers = ("llm", "retrieval", "stt", "tts") if args.layer == "all" else (args.layer,)
     args.out.mkdir(parents=True, exist_ok=True)
 
-    for layer in layers:
-        if layer == "llm":
-            provider = type(providers.llm).__name__
-            body: dict[str, Any] = {
-                "repeat": args.repeat,
-                **asyncio.run(run_llm(providers.llm, items, passages, repeat=args.repeat)),
-            }
-        elif layer == "retrieval":
-            provider = type(providers.embedder).__name__
-            body = asyncio.run(run_retrieval(providers.embedder, items, passages))
-        elif layer == "stt":
-            provider = type(providers.stt).__name__
-            body = asyncio.run(run_stt(providers.stt, items, audio_dir=args.data / "audio"))
-            if body["summary"]["items_with_audio"] == 0:
-                print(f"No audio files found in {args.data / 'audio'}; record audio first.")
-        else:
-            provider = type(providers.tts).__name__
-            tts_dir = args.out / f"{timestamp}-tts-{provider}-audio"
-            body = asyncio.run(run_tts(providers.tts, items, audio_dir=tts_dir))
-            body["audio_dir"] = str(tts_dir)
-
-        report = _report_base(
-            layer=layer,
-            provider=provider,
+    asyncio.run(
+        run_layers(
+            providers,
+            layers,
+            items,
+            passages,
+            repeat=args.repeat,
+            data_dir=args.data,
+            out_dir=args.out,
             started=started,
+            timestamp=timestamp,
             dataset_sha256=dataset_sha256,
         )
-        report.update(body)
-        path = args.out / f"{timestamp}-{layer}-{provider}.json"
-        path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-        if report["is_fake"]:
-            print("FAKE provider: these numbers say nothing about a real model.")
-        print(json.dumps(report["summary"], indent=2))
-        print(f"Saved to {path}")
+    )
 
 
 if __name__ == "__main__":

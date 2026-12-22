@@ -2,6 +2,7 @@
 
 import json
 import sys
+import wave
 from collections.abc import AsyncIterator, Sequence
 from pathlib import Path
 from typing import Any
@@ -106,6 +107,9 @@ def test_percentile_uses_the_nearest_rank() -> None:
 def test_text_normalisation_and_word_error_rate() -> None:
     assert normalize_text("  ঢাকার ৬০ টাকা। ") == "ঢাকার 60 টাকা"
     assert normalize_text("Don't STOP, please!") == "dont stop please"
+    assert normalize_text("e-commerce COD/cash 10-15") == "e commerce cod cash 10 15"
+    assert normalize_text("1,250 taka") == "1250 taka"
+    assert normalize_text("১,২৫০ টাকা") == "1250 টাকা"
     assert word_error_rate("a b c", "a x c d") == (2 / 3, 2, 3)
     assert word_error_rate("", "") == (0.0, 0, 0)
     assert best_wer(["আমার order টা", "আমার অর্ডারটা"], "আমার অর্ডারটা")["wer"] == 0.0
@@ -197,7 +201,7 @@ async def test_stt_continues_after_provider_error(tmp_path: Path) -> None:
     report = await run_stt(_FailingSTT(), STT_ITEMS, audio_dir=audio_dir)
 
     assert report["summary"]["errors"] == 1
-    assert report["summary"]["wer"] is None
+    assert report["summary"]["wer"] == 1.0
     assert report["results"][0]["error"] == "test-stt: too slow"
 
 
@@ -209,6 +213,19 @@ class _MapEmbedder:
 
     async def embed(self, texts: Sequence[str]) -> list[list[float]]:
         return [self.vectors[text] for text in texts]
+
+
+class _FailsOnQuery(_MapEmbedder):
+    """Fails when asked to embed one specific query."""
+
+    def __init__(self, vectors: dict[str, list[float]], fail_text: str) -> None:
+        super().__init__(vectors)
+        self.fail_text = fail_text
+
+    async def embed(self, texts: Sequence[str]) -> list[list[float]]:
+        if self.fail_text in texts:
+            raise ProviderTimeoutError("test-embedder", "too slow")
+        return await super().embed(texts)
 
 
 async def test_retrieval_reports_top1_and_top3_accuracy() -> None:
@@ -249,6 +266,24 @@ async def test_retrieval_reports_top1_and_top3_accuracy() -> None:
     assert rows[2]["rank"] is None
 
 
+async def test_retrieval_counts_failed_questions_as_misses() -> None:
+    embedder = _FailsOnQuery(
+        {
+            "Delivery is 60 taka.": [1.0, 0.0],
+            "The card fee is 500 taka.": [0.0, 1.0],
+            "Delivery charge?": [1.0, 0.0],
+        },
+        fail_text="Card fee?",
+    )
+    report = await run_retrieval(embedder, ITEMS, PASSAGES)
+
+    summary = report["summary"]
+    assert (summary["answerable"], summary["errors"]) == (2, 1)
+    assert summary["top1_accuracy"] == 0.5
+    assert summary["top3_accuracy"] == 0.5
+    assert report["results"][1]["error"] == "test-embedder: too slow"
+
+
 class _ChunkTTS:
     """Yields two audio chunks and records the synthesized text."""
 
@@ -266,7 +301,7 @@ class _ChunkTTS:
         async def _generate() -> AsyncIterator[AudioChunk]:
             async for text in text_chunks:
                 self.texts.append(text)
-                yield AudioChunk(data=b"abc", sample_rate=8000, is_final=False)
+                yield AudioChunk(data=b"\x01\x02\x03\x04", sample_rate=8000, is_final=False)
                 yield AudioChunk(data=b"", sample_rate=8000, is_final=True)
 
         return _generate()
@@ -281,9 +316,15 @@ async def test_tts_saves_audio_samples_and_timing(tmp_path: Path) -> None:
     assert summary["first_audio_ms"]["p50"] is not None
     assert summary["total_ms"]["p95"] is not None
     row = report["results"][0]
-    assert row["audio"] == "en-ec-1.pcm"
+    assert row["audio"] == "en-ec-1.wav"
     assert row["sample_rate"] == 8000
-    assert (tmp_path / "en-ec-1.pcm").read_bytes() == b"abc"
+    with wave.open(str(tmp_path / "en-ec-1.wav"), "rb") as wav_file:
+        assert (
+            wav_file.getnchannels(),
+            wav_file.getsampwidth(),
+            wav_file.getframerate(),
+        ) == (1, 2, 8000)
+        assert wav_file.readframes(wav_file.getnframes()) == b"\x01\x02\x03\x04"
     assert tts.texts == ["Delivery charge?"]
 
 
@@ -308,7 +349,7 @@ def test_command_saves_reports_for_all_layers(
     assert reports["retrieval"]["provider"] == "FakeEmbedder"
     assert reports["stt"]["summary"]["missing_items"] == 2
     assert reports["tts"]["summary"]["samples"] == 2
-    assert len(list(out.glob("*-tts-FakeTTS-audio/*.pcm"))) == 2
+    assert len(list(out.glob("*-tts-FakeTTS-audio/*.wav"))) == 2
     output = capsys.readouterr().out
     assert "FAKE provider" in output
     assert "No audio files found" in output
