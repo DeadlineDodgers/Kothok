@@ -46,9 +46,13 @@ From the repository root:
 docker compose run --rm --no-deps -e PYTHONPATH=. backend uv run python ../benchmark/run.py
 ```
 
-- It asks each question 3 times. Add `--repeat 5` to change that.
-- It prints the time to the first token and the total time (p50 and p95).
-- The full report, with every answer, goes to `benchmark/results/raw/` (Git ignores it). A person reads the answers and scores them.
-- A failed question is saved as an error, and the run goes on.
+By default it runs all four layers: `llm`, `retrieval`, `stt`, and `tts`. Add `--layer llm` (or `retrieval`, `stt`, `tts`) to run one layer. Add `--repeat 5` to ask each LLM question 5 times instead of 3.
 
-Only the fake LLM is connected today. Its report has `"is_fake": true`, so never publish those numbers. The script does not measure STT, TTS, or retrieval yet.
+- **LLM:** asks every question with the real grounded prompt and saves every answer with first-token and total time p50/p95. A person scores the answers against `expected_behaviour` and `expected_answer`.
+- **Retrieval:** embeds every passage and question, ranks passages by cosine similarity, and reports how often the expected `passage_id` is first (top-1) and in the first three (top-3), plus query time p50/p95.
+- **STT:** looks for recordings in `benchmark/audio/` named `<question-id>-<speaker>.<ext>`, for example `bn-ec-1-speaker1.wav` (or `<question-id>.<ext>`). It transcribes each file, compares with every transcript in `stt_references`, keeps the lowest WER per sample, and reports overall WER and latency p50/p95. Missing audio is counted, not fatal.
+- **TTS:** synthesizes each question, saves raw audio samples and metadata under the report's audio folder (`benchmark/results/raw/<time>-tts-<provider>-audio/`), and reports first-audio and total time p50/p95. Two people listen and score naturalness/pronunciation.
+
+Every report goes to `benchmark/results/raw/` (Git ignores it), with the provider name, `is_fake`, dataset hash, summary, and per-item results. A failed question or provider error is saved as an error, and the run goes on.
+
+Only fake providers are connected today. Fake reports have `"is_fake": true`, so never publish those numbers. Real candidate providers are wired in F11-4.
