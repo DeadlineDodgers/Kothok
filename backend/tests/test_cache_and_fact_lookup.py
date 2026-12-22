@@ -334,6 +334,17 @@ async def test_ecommerce_product_lookup_by_category_and_price_range() -> None:
 
     # Naming a category whose only item is over budget must NOT return other products
     assert await lookup.lookup(ws_id, "sharee under 1000", release_version=1) is None
+    # Unknown product/plural with price range must NOT list unrelated products
+    assert await lookup.lookup(ws_id, "shoes under 1000", release_version=1) is None
+    assert await lookup.lookup(ws_id, "sharees under 1000", release_version=1) is None
+    # Precomposed U+09DC (ড়) vs decomposed U+09A1+U+09BC must match identically via NFC
+    sharee_precomposed = "\u09b6\u09be\u09dc\u09bf ১০০০ টাকার নিচে"
+    assert await lookup.lookup(ws_id, sharee_precomposed, release_version=1) is None
+    # Range without "under" still matches named product, and exclusion words bail out safely
+    kurti_range = await lookup.lookup(ws_id, "kurti 500 to 1200", release_version=1)
+    assert kurti_range is not None
+    assert "Cotton Kurti: 950 BDT" in kurti_range.answer_text
+    assert await lookup.lookup(ws_id, "products under 1000 except kurti", release_version=1) is None
 
 
 async def test_fact_lookup_rejects_false_positives_and_respects_bangla() -> None:
@@ -374,6 +385,9 @@ async def test_fact_lookup_rejects_false_positives_and_respects_bangla() -> None
 
     # Single-fact fallback removed: Chittagong must not match Dhaka
     assert await lookup.lookup(ws_id, "Chittagong delivery charge?", release_version=1) is None
+    # Exclusion words must NOT match the inside-Dhaka fact
+    assert await lookup.lookup(ws_id, "Delivery charge outside Dhaka?", release_version=1) is None
+    assert await lookup.lookup(ws_id, "ঢাকার বাইরে ডেলিভারি চার্জ কত?", release_version=1) is None
     # Whole-word & dispute guards: "damaged" must not match "dam"; "open" alone != hours
     assert (
         await lookup.lookup(ws_id, "I received a damaged shirt, I want a refund", release_version=1)

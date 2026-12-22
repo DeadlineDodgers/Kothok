@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -29,6 +30,23 @@ _DISPUTE_TERMS: tuple[str, ...] = (
     "ভাঙা",
     "রিফান্ড",
     "ফেরত",
+)
+
+_EXCLUSION_TERMS: tuple[str, ...] = (
+    "outside",
+    "except",
+    "excluding",
+    "বাইরে",
+    "ছাড়া",
+    "ব্যতীত",
+)
+
+_GENERIC_PRODUCT_TERMS: tuple[str, ...] = (
+    "product",
+    "products",
+    "item",
+    "items",
+    "পণ্য",
 )
 
 _INTENT_KEYWORDS: tuple[tuple[FactKind, tuple[str, ...]], ...] = (
@@ -114,9 +132,14 @@ class FactLookup(Protocol):
     ) -> FactMatch | None: ...
 
 
+def _normalize_text(value: str) -> str:
+    """Normalize Unicode to NFC and casefold for consistent Bangla/English matching."""
+    return unicodedata.normalize("NFC", value).casefold()
+
+
 def _term_matches(question_lower: str, term: str) -> bool:
     """Use whole-word matching for Latin terms and substring matching for Bangla."""
-    cleaned = term.strip().casefold()
+    cleaned = _normalize_text(term.strip())
     if not cleaned:
         return False
     if cleaned.isascii():
@@ -126,12 +149,14 @@ def _term_matches(question_lower: str, term: str) -> bool:
 
 def detect_fact_intent(question: str) -> FactKind | None:
     """Detect whether a Bangla, English, or Banglish question asks for a structured fact."""
-    lower = question.casefold()
+    lower = _normalize_text(question)
     if any(_term_matches(lower, term) for term in _DISPUTE_TERMS):
         return None
     for kind, terms in _INTENT_KEYWORDS:
         if any(_term_matches(lower, term) for term in terms):
             return kind
+    if extract_price_range(question) != (None, None):
+        return "product"
     return None
 
 
@@ -157,6 +182,11 @@ def extract_price_range(question: str) -> tuple[int | None, int | None]:
 def _matches_text(question_lower: str, fact: ApprovedFact) -> bool:
     candidates = (fact.name, fact.name_bn or "", fact.category, *fact.keywords)
     return any(_term_matches(question_lower, term) for term in candidates if term)
+
+
+def _fact_contains_term(fact: ApprovedFact, term: str) -> bool:
+    fields = _normalize_text(" ".join((fact.name, fact.name_bn or "", *fact.keywords)))
+    return _term_matches(fields, term)
 
 
 class NoOpFactLookup:
@@ -191,7 +221,7 @@ class InMemoryFactLookup:
         if intent is None:
             return None
 
-        question_lower = question.casefold()
+        question_lower = _normalize_text(question)
         is_bangla = bool(_BANGLA_RE.search(question))
         eligible = [f for f in self._facts if f.is_eligible(workspace_id, release_version)]
         if not eligible:
@@ -203,6 +233,12 @@ class InMemoryFactLookup:
         # Require an explicit keyword/name match; never return an unrelated single fact.
         by_kind = [f for f in eligible if f.kind == intent]
         matches = [f for f in by_kind if _matches_text(question_lower, f)]
+
+        # If the question has an exclusion word ("outside", "বাইরে"), the fact must also have it.
+        exclusions = [term for term in _EXCLUSION_TERMS if _term_matches(question_lower, term)]
+        if exclusions:
+            matches = [f for f in matches if all(_fact_contains_term(f, ex) for ex in exclusions)]
+
         if not matches:
             return None
 
@@ -229,8 +265,15 @@ class InMemoryFactLookup:
         if not products:
             return None
 
+        if any(_term_matches(question_lower, term) for term in _EXCLUSION_TERMS):
+            return None
+
         min_price, max_price = extract_price_range(question)
         has_named_product = any(_matches_text(question_lower, p) for p in products)
+        has_generic_word = any(_term_matches(question_lower, g) for g in _GENERIC_PRODUCT_TERMS)
+
+        if not has_named_product and not has_generic_word:
+            return None
 
         filtered: list[ApprovedFact] = []
         for product in products:
