@@ -135,6 +135,26 @@ flowchart TB
 - **Rejected:** Enqueueing a second `chunk_source_job` for every normal upload (extra queue hop and partial-state window); fixed `vector(N)` before F11-3.
 - **Read this file:** [backend/app/modules/sources/chunker.py](../../backend/app/modules/sources/chunker.py) and [backend/alembic/versions/0004_add_knowledge_chunk_table.py](../../backend/alembic/versions/0004_add_knowledge_chunk_table.py)
 
+### F2-6 Slice 1: Manual notes and vocabulary (server)
+
+*What happens to a typed note:*
+
+```mermaid
+flowchart TB
+    A[Owner types a note] --> B[API saves the source and its text]
+    B --> C[Job is put in the queue]
+    C --> D[Worker splits the text into chunks]
+    D --> E[Chunks wait for review]
+```
+
+*The API answers right away, and the worker does the slow part later.*
+
+- **What changed:** `POST /sources/manual` and the three `/vocabulary` routes really save now. Migration `0006` adds the `vocabulary_term` table with RLS.
+- **Why this way:** A note uses the same tables and the same chunking job as an uploaded file, so review (F3) and search (F4) need no special case for it. The database itself stops the same term from being saved twice, even when two people add it at once.
+- **Rejected:** Checking for a duplicate term with a query first (two requests at the same moment would both pass); chunking the note inside the API request (AGENTS.md rule 5).
+- **Not built yet:** The Sources page (slice 2). Vocabulary is saved, but search and voice do not use it yet.
+- **Read this file:** [service.py](../../backend/app/modules/sources/service.py), functions `create_manual_source` and `create_vocabulary_term`
+
 ## 4. Debrief
 
 ### What happened

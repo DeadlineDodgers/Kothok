@@ -27,7 +27,7 @@ _logger = get_logger(__name__)
 
 MAX_INGEST_TRIES = 3
 
-UNEXPECTED_FAILURE_REASON = "Processing failed, please try uploading again"
+UNEXPECTED_FAILURE_REASON = "Processing failed, please add it again"
 """Shown when the job fails for a reason we did not plan for."""
 
 

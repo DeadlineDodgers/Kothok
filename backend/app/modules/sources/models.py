@@ -3,8 +3,8 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Text, func
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Text, func, text
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, TenantMixin, uuid7
@@ -99,4 +99,23 @@ class KnowledgeChunk(Base):
         DateTime(timezone=True),
         server_default=func.now(),
         nullable=False,
+    )
+
+
+class VocabularyTerm(Base):
+    """A word the workspace wants recognised, with other spellings and pronunciation (F2-6)."""
+
+    __tablename__ = "vocabulary_term"
+    __table_args__ = (
+        Index("uq_vocabulary_term_ws_term", "workspace_id", text("lower(term)"), unique=True),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid7)
+    # TODO(#54): add FK to workspace together with source (needs a seeded dev workspace first).
+    workspace_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    term: Mapped[str] = mapped_column(String(120), nullable=False)
+    variants: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
+    pronunciation: Mapped[str | None] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
     )

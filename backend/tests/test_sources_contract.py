@@ -45,32 +45,19 @@ def test_sources_routes_require_session_cookie() -> None:
 
 
 def test_sources_and_vocabulary_contract_shapes() -> None:
-    """Upload is real in F2-3; manual and vocabulary stay 501 until F2-6."""
+    """Manual notes and vocabulary reject bad input (saving is in test_sources_manual_*)."""
     client = _make_client()
-    ws_id = uuid.uuid4()
-    _login(client, ws_id)
+    _login(client, uuid.uuid4())
 
-    manual_res = client.post(
-        "/api/v1/sources/manual",
-        json={"title": "Return policy", "content": "7 days"},
-    )
-    assert manual_res.status_code == 501
-    assert manual_res.json()["code"] == "not_implemented"
-
-    vocab_res = client.post(
-        "/api/v1/vocabulary",
-        json={"term": "বিকাশ", "variants": ["bkash", "bKash"], "pronunciation": "bi-kash"},
-    )
-    assert vocab_res.status_code == 501
-    assert vocab_res.json()["code"] == "not_implemented"
-
-    list_vocab = client.get("/api/v1/vocabulary")
-    assert list_vocab.status_code == 501
-    assert list_vocab.json()["code"] == "not_implemented"
-
-    del_vocab = client.delete(f"/api/v1/vocabulary/{uuid.uuid4()}")
-    assert del_vocab.status_code == 501
-    assert del_vocab.json()["code"] == "not_implemented"
+    for path, body in (
+        ("sources/manual", {"title": "Return policy"}),
+        ("sources/manual", {"title": "Return policy", "content": "   "}),
+        ("vocabulary", {"variants": ["bkash"]}),
+        ("vocabulary", {"term": "bKash", "workspace_id": str(uuid.uuid4())}),
+    ):
+        res = client.post(f"/api/v1/{path}", json=body)
+        assert res.status_code == 422, (path, body)
+        assert res.json()["code"] == "validation_error"
 
 
 def test_upload_rejects_a_file_that_is_not_a_pdf() -> None:
