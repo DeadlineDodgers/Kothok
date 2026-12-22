@@ -18,6 +18,7 @@ from app.modules.agents.schemas import (
     AgentVersionRead,
     AuditLogListResponse,
     AuditLogRead,
+    LiveAgentPolicy,
     VerticalPackRead,
 )
 from app.modules.auth.schemas import WorkspaceUser
@@ -72,8 +73,55 @@ async def live_knowledge_release(workspace_id: uuid.UUID) -> int:
     return current_knowledge_release(workspace_id) if release is None else release
 
 
+def _policy_from_snapshot(
+    vertical: str,
+    snapshot: dict[str, Any] | None,
+    *,
+    knowledge_release: int,
+) -> LiveAgentPolicy:
+    """Resolve vertical rules from a version snapshot, falling back to the current pack."""
+    pack = load_vertical_pack(vertical)
+    raw_rules = snapshot.get("rules") if isinstance(snapshot, dict) else None
+    raw_restricted = snapshot.get("restricted_topics") if isinstance(snapshot, dict) else None
+    raw_handoff = snapshot.get("handoff_triggers") if isinstance(snapshot, dict) else None
+    return LiveAgentPolicy(
+        knowledge_release=knowledge_release,
+        vertical=pack.vertical,
+        rules=tuple(str(r) for r in raw_rules) if raw_rules else pack.rules,
+        restricted_topics=(
+            tuple(str(t) for t in raw_restricted) if raw_restricted else pack.restricted_topics
+        ),
+        handoff_triggers=(
+            tuple(str(t) for t in raw_handoff) if raw_handoff else pack.handoff_triggers
+        ),
+    )
+
+
+async def live_agent_policy(workspace_id: uuid.UUID) -> LiveAgentPolicy:
+    """Return the live version's rules and knowledge release, or current pack if none is live."""
+    async with tenant_session(workspace_id) as session:
+        row = await session.scalar(
+            select(AgentVersion).where(
+                AgentVersion.workspace_id == workspace_id, AgentVersion.status == "live"
+            )
+        )
+    if row is not None:
+        return _policy_from_snapshot(
+            row.vertical,
+            row.config_snapshot,
+            knowledge_release=row.knowledge_release,
+        )
+    workspace = await get_workspace(workspace_id)
+    return _policy_from_snapshot(
+        workspace.vertical,
+        None,
+        knowledge_release=current_knowledge_release(workspace_id),
+    )
+
+
 async def generate_version(actor: WorkspaceUser, body: AgentGenerateRequest) -> AgentVersionRead:
     """Save a first draft from the workspace's vertical pack defaults and languages."""
+    # TODO(#84): incorporate workspace approved facts once F3 lands (FR-5.01).
     workspace = await get_workspace(actor.workspace_id)
     pack = load_vertical_pack(workspace.vertical)
     return await _save_draft(

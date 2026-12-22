@@ -8,7 +8,7 @@ from pydantic import BaseModel, ValidationError
 from app.core.config import Settings, get_settings
 from app.core.errors import UnauthorizedError
 from app.core.logging import get_logger
-from app.modules.agents.service import live_knowledge_release
+from app.modules.agents.service import live_agent_policy
 from app.modules.answer_engine.engine import GroundedAnswerEngine
 from app.modules.answer_engine.interface import AnswerEngine, AnswerRequest
 from app.modules.auth.schemas import AuthUserResponse
@@ -74,11 +74,16 @@ async def chat_socket(
 
             try:
                 # Workspace comes from the signed cookie, never from the message.
-                # The release is read for every question, so a publish applies mid-chat.
+                # Read release and rules per question so a publish applies mid-chat.
+                policy = await live_agent_policy(workspace_id)
                 request = AnswerRequest(
                     workspace_id=workspace_id,
                     question=question.text,
-                    release_version=await live_knowledge_release(workspace_id),
+                    release_version=policy.knowledge_release,
+                    vertical=policy.vertical,
+                    rules=policy.rules,
+                    restricted_topics=policy.restricted_topics,
+                    handoff_triggers=policy.handoff_triggers,
                 )
                 async for chunk in engine.stream_answer(request):
                     if chunk.text:

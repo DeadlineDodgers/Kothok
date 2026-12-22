@@ -9,12 +9,14 @@ from starlette.websockets import WebSocketDisconnect
 
 from app.core.config import Settings
 from app.main import create_app
+from app.modules.agents.schemas import LiveAgentPolicy
 from app.modules.answer_engine.interface import AnswerChunk, AnswerRequest, StubAnswerEngine
 from app.modules.auth.schemas import AuthUserResponse
 from app.modules.auth.service import SESSION_COOKIE_NAME, sign_session
 from app.modules.conversations import ws as chat_ws
 from app.modules.conversations.ws import CLOSE_UNAUTHORIZED, get_answer_engine
 from app.providers.fakes import FakeLLM
+from app.verticals import ECOMMERCE_PACK
 
 SECRET = "test-secret"
 FRONTEND = "http://localhost:3000"
@@ -30,17 +32,23 @@ class FakeReleases:
         self.fail = False
         self.asked_for: list[uuid.UUID] = []
 
-    async def __call__(self, workspace_id: uuid.UUID) -> int:
+    async def __call__(self, workspace_id: uuid.UUID) -> LiveAgentPolicy:
         self.asked_for.append(workspace_id)
         if self.fail:
             raise ConnectionError("database down")
-        return self.release
+        return LiveAgentPolicy(
+            knowledge_release=self.release,
+            vertical=ECOMMERCE_PACK.vertical,
+            rules=ECOMMERCE_PACK.rules,
+            restricted_topics=ECOMMERCE_PACK.restricted_topics,
+            handoff_triggers=ECOMMERCE_PACK.handoff_triggers,
+        )
 
 
 @pytest.fixture(autouse=True)
 def releases(monkeypatch: pytest.MonkeyPatch) -> FakeReleases:
     fake = FakeReleases()
-    monkeypatch.setattr(chat_ws, "live_knowledge_release", fake)
+    monkeypatch.setattr(chat_ws, "live_agent_policy", fake)
     return fake
 
 

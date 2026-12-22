@@ -1,7 +1,7 @@
 """Answer Engine interface and stub implementation (F0-9)."""
 
 import uuid
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from typing import Literal, Protocol, runtime_checkable
 
@@ -18,6 +18,27 @@ class AnswerRequest:
     release_version: int
     channel: Literal["chat", "voice"] = "chat"
     history: Sequence[ChatMessage] = ()
+    vertical: str | None = None
+    rules: Sequence[str] = ()
+    restricted_topics: Sequence[str] = ()
+    handoff_triggers: Sequence[str] = ()
+
+
+@runtime_checkable
+class AgentPolicy(Protocol):
+    """Runtime vertical policy resolved for a workspace."""
+
+    @property
+    def vertical(self) -> str: ...
+    @property
+    def rules(self) -> Sequence[str]: ...
+    @property
+    def restricted_topics(self) -> Sequence[str]: ...
+    @property
+    def handoff_triggers(self) -> Sequence[str]: ...
+
+
+AgentPolicyLoader = Callable[[uuid.UUID], Awaitable[AgentPolicy]]
 
 
 @dataclass(frozen=True, slots=True)
