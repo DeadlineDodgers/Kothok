@@ -176,3 +176,28 @@ async def test_live_version_stays_when_the_audit_entry_fails(
         with pytest.raises(RuntimeError):
             await client.post(f"{VERSIONS}/{v2}/publish")
         assert await _statuses(client) == {1: "live", 2: "ready"}
+
+
+async def test_chat_release_follows_the_live_version(
+    database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async with (
+        signed_in_owner(database_url) as (client, ws_id),
+        signed_in_owner(database_url) as (_, other_ws),
+    ):
+        v1 = await _saved(client, ws_id)
+        monkeypatch.setattr(service, "current_knowledge_release", lambda _ws: 2)
+        v2 = await _saved(client, ws_id)
+        monkeypatch.setattr(service, "current_knowledge_release", lambda _ws: 9)
+        assert await service.live_knowledge_release(ws_id) == 9  # nothing is live yet
+
+        for version_id, action, release in (
+            (v1, "publish", 1),
+            (v2, "publish", 2),
+            (v1, "restore", 1),
+        ):
+            res = await client.post(f"{VERSIONS}/{version_id}/{action}")
+            assert res.status_code == 200
+            assert await service.live_knowledge_release(ws_id) == release
+
+        assert await service.live_knowledge_release(other_ws) == 9  # not the first workspace's

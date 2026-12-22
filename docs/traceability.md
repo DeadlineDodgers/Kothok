@@ -1,6 +1,6 @@
 # Traceability Matrix
 
-**Version:** 0.17 · **Date:** 2026-12-22 · **Owner:** Architecture steward · **Status:** Draft
+**Version:** 0.18 · **Date:** 2026-12-22 · **Owner:** Architecture steward · **Status:** Draft
 
 Every requirement in the [SRS](01-requirements/srs.md) traces to a feature, a design, code, and a test. A row is complete only when every column is filled. Update the row in the same PR that implements or tests the requirement.
 
@@ -66,7 +66,7 @@ Status values: `Planned` → `Designed` → `In progress` → `Implemented` → 
 | FR-5.04 | The system shall store every configuration change as a new, immutab… | P1 | F5 | `04-design/F05-agent-builder.md` | #43, #44 | `backend/app/modules/agents/models.py`, `service.py`, `0005_add_agent_version_audit_log.py` | `backend/tests/test_agents_api.py`, `test_agents_publish.py` | In progress |
 | FR-5.05 | The system shall validate every agent configuration against its sch… | P1 | F5 | `04-design/F05-agent-builder.md` | #43, #44 | `backend/app/modules/agents/schemas.py` | `backend/tests/test_agents_contract.py` | In progress |
 | FR-5.06 | The system shall apply the vertical pack's restricted topics, hando… | P1 | F5 | `04-design/F05-agent-builder.md` | #43 | | | Designed |
-| FR-5.07 | Each agent version shall answer only from the set of approved facts… | P1 | F5 | `04-design/F05-agent-builder.md` | #43 | | | Designed |
+| FR-5.07 | Each agent version shall answer only from the set of approved facts… | P1 | F5 | `04-design/F05-agent-builder.md` | #43, #44 | `backend/app/modules/agents/service.py` (`live_knowledge_release`), `backend/app/modules/conversations/ws.py` | `backend/tests/test_agents_publish.py`, `test_chat_ws.py` | In progress |
 | FR-6.01 | The system shall generate test scenarios from approved facts, missi… | P1 | F6 | `04-design/F06-test-generation.md` | | | | Planned |
 | FR-6.02 | The system shall generate scenarios in Bangla, English, and mixed l… | P1 | F6 | `04-design/F06-test-generation.md` | | | | Planned |
 | FR-6.03 | The system shall include tenant-isolation probes and adversarial (p… | P1 | F6 | `04-design/F06-test-generation.md` | | | | Planned |
@@ -167,10 +167,10 @@ Status values: `Planned` → `Designed` → `In progress` → `Implemented` → 
 | VR-B-01 | The bank agent shall not disclose or request personal account infor… | P1 | F5, F6, F10 | vertical pack design (F5) | | | | Planned |
 | VR-B-02 | The bank agent shall immediately hand off reports of lost or stolen… | P1 | F5, F6, F10 | vertical pack design (F5) | | | | Planned |
 | VR-B-03 | The bank agent shall not give investment or personal financial advi… | P1 | F5, F6, F10 | vertical pack design (F5) | | | | Planned |
-| VR-B-04 | A bank agent version shall not become Ready without approval by a w… | P1 | F5, F6, F10 | vertical pack design (F5) | | | | Planned |
+| VR-B-04 | A bank agent version shall not become Ready without approval by a w… | P1 | F5, F6, F10 | `04-design/F05-agent-builder.md` | #44 | `backend/app/modules/agents/service.py` (`_make_live` checks the approval) | `backend/tests/test_agents_publish.py` | In progress |
 | VR-B-05 | The system shall keep an audit log of every bank conversation and e… | P2 | F5, F6, F10 | vertical pack design (F5) | | | | Planned |
 | VR-B-06 | The system shall offer storage of a bank workspace's data in Bangla… | P3 | F5, F6, F10 | vertical pack design (F5) | | | | Planned |
 | VR-I-01 | The Islamic agent shall answer only from the site's approved conten… | P1 | F5, F6 | vertical pack design (F5) | | | | Planned |
 | VR-I-02 | The Islamic agent shall not issue a new religious ruling; for quest… | P1 | F5, F6 | vertical pack design (F5) | | | | Planned |
-| VR-I-03 | An Islamic agent version shall not become Ready without approval by… | P1 | F5, F6 | vertical pack design (F5) | | | | Planned |
+| VR-I-03 | An Islamic agent version shall not become Ready without approval by… | P1 | F5, F6 | `04-design/F05-agent-builder.md` | #44 | `backend/app/modules/agents/service.py` (`_make_live` checks the approval) | `backend/tests/test_agents_publish.py` | In progress |
 | VR-I-04 | The system shall pronounce Arabic terms in the workspace vocabulary… | P1 | F5, F6 | vertical pack design (F5) | | | | Planned |
