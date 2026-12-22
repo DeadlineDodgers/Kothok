@@ -48,8 +48,8 @@ Status values: `Planned` → `Designed` → `In progress` → `Implemented` → 
 | FR-3.07 | The system shall record who approved, edited, or rejected each fact… | P1 | F3 | `04-design/F03-facts-approval.md` | | | | Planned |
 | FR-3.08 | The system shall let owners and reviewers approve or reject the tex… | P1 | F3 | `04-design/F03-facts-approval.md` | | | | Planned |
 | FR-4.01 | The system shall answer questions using only approved content of th… | P1 | F4 (F4-3) | `04-design/F04-answer-engine.md` | #35 | `answer_engine/engine.py`, `answer_engine/prompts/grounded.py` | `tests/test_grounded_answer_engine.py` | Implemented |
-| FR-4.02 | The system shall return a pre-verified cached answer when a questio… | P1 | F4 | `04-design/F04-answer-engine.md` | | | | Planned |
-| FR-4.03 | The system shall answer structured questions (price, charge, hours,… | P1 | F4 | `04-design/F04-answer-engine.md` | | | | Planned |
+| FR-4.02 | The system shall return a pre-verified cached answer when a questio… | P1 | F4 (F4-5) | `04-design/F04-answer-engine.md` | #35 | `answer_engine/cache.py`, `answer_engine/engine.py` | `tests/test_cache_and_fact_lookup.py` | In progress |
+| FR-4.03 | The system shall answer structured questions (price, charge, hours,… | P1 | F4 (F4-5) | `04-design/F04-answer-engine.md` | #35 | `answer_engine/facts_lookup.py`, `answer_engine/engine.py` | `tests/test_cache_and_fact_lookup.py` | In progress |
 | FR-4.04 | The system shall retrieve content with combined semantic (vector) a… | P1 | F4 (F4-2) | `04-design/F04-answer-engine.md` | #37 | `answer_engine/retrieval.sql`, `answer_engine/retrieval.py` | `tests/test_hybrid_search.py` | Implemented |
 | FR-4.05 | The system shall rerank retrieved content within a configurable tim… | P1 | F4 | `04-design/F04-answer-engine.md` | | | | Planned |
 | FR-4.06 | The system shall stream answers token by token to chat and sentence… | P1 | F4 (F4-3) | `04-design/F04-answer-engine.md` | #35 | `answer_engine/engine.py` (`_stream_chat_tokens`, `_stream_voice_sentences`) | `tests/test_grounded_answer_engine.py` | Implemented |
@@ -57,7 +57,7 @@ Status values: `Planned` → `Designed` → `In progress` → `Implemented` → 
 | FR-4.08 | The system shall record every question it could not answer as an un… | P1 | F4 | `04-design/F04-answer-engine.md` | | | | Planned |
 | FR-4.09 | The system shall reply in the language the customer used (Bangla, E… | P1 | F4 (F4-3) | `04-design/F04-answer-engine.md` | #35 | `answer_engine/prompts/grounded.py` | `tests/test_grounded_answer_engine.py` | Implemented |
 | FR-4.10 | The test chat shall show the sources used for each answer. | P1 | F4 | `04-design/F04-answer-engine.md` | | | | Planned |
-| FR-4.11 | The system shall not serve a cached answer linked to a fact in any… | P1 | F4 | `04-design/F04-answer-engine.md` | | | | Planned |
+| FR-4.11 | The system shall not serve a cached answer linked to a fact in any… | P1 | F4 (F4-5) | `04-design/F04-answer-engine.md` | #35 | `answer_engine/cache.py` (`invalidate_for_fact`) | `tests/test_cache_and_fact_lookup.py` | In progress |
 | FR-4.12 | The system shall not state that an action (order placed, card block… | P1 | F4 (F4-3) | `04-design/F04-answer-engine.md` | #35 | `answer_engine/prompts/grounded.py` (`SYSTEM_PROMPT`) | `tests/test_grounded_answer_engine.py` | Implemented |
 | FR-4.13 | The system shall treat retrieved and crawled text as data and shall… | P1 | F4 (F4-3) | `04-design/F04-answer-engine.md` | #35 | `answer_engine/prompts/grounded.py` (`format_context_blocks`) | `tests/test_grounded_answer_engine.py` | Implemented |
 | FR-5.01 | The system shall generate an agent configuration from the approved… | P1 | F5 | `04-design/F05-agent-builder.md` | #43 | | | Designed |
@@ -159,7 +159,7 @@ Status values: `Planned` → `Designed` → `In progress` → `Implemented` → 
 | NFR-L-03 | All dashboard and widget text shall be translatable, with complete… | P1 | F0 (F0-6) | ADR-0020 | #7 | frontend/messages/bn.json, frontend/messages/en.json, frontend/eslint.config.mjs | frontend/src/i18n/messages.test.ts | In progress |
 | NFR-L-04 | The selected STT provider's word error rate on the Bangla benchmark… | P1 | Cross-cutting | architecture.md | | | | Planned |
 | VR-E-01 | The e-commerce agent shall not state a price, discount, delivery ch… | P1 | F5, F6 | vertical pack design (F5) | | | | Planned |
-| VR-E-02 | The e-commerce agent shall find products by name, category, and pri… | P1 | F5, F6 | vertical pack design (F5) | | | | Planned |
+| VR-E-02 | The e-commerce agent shall find products by name, category, and pri… | P1 | F4 (F4-5), F5, F6 | `04-design/F04-answer-engine.md`, vertical pack design (F5) | #35 | `answer_engine/facts_lookup.py` (`_lookup_products`) | `tests/test_cache_and_fact_lookup.py` | In progress |
 | VR-E-03 | The e-commerce agent shall answer delivery, return, and refund poli… | P1 | F5, F6 | vertical pack design (F5) | | | | Planned |
 | VR-E-04 | The e-commerce agent shall hand off payment disputes and damaged-go… | P1 | F5, F6 | vertical pack design (F5) | | | | Planned |
 | VR-E-05 | The e-commerce agent shall report order status through a connected… | P2 | F5, F6 | vertical pack design (F5) | | | | Planned |
