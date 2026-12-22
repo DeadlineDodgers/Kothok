@@ -99,10 +99,8 @@ def test_agents_and_audit_logs_contract_shapes() -> None:
     assert hidden_res.status_code == 422
     assert hidden_res.json()["details"]["errors"][0]["type"] == "ai_disclosure_missing"
 
-    # The vertical pack is still a stub (F5-3).
-    # Saving, publishing, restoring, and audit entries are covered in test_agents_*.py.
-    assert client.get("/api/v1/agents/vertical-pack").status_code == 200
-
+    # Saving, publishing, restoring, audit entries, and the vertical pack are covered in
+    # test_agents_*.py and test_vertical_packs.py.
     _login(client, ws_id, role="staff")
     assert client.get("/api/v1/audit-logs").status_code == 403
     for role in ("staff", "reviewer"):

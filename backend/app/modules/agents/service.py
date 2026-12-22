@@ -23,12 +23,7 @@ from app.modules.agents.schemas import (
 from app.modules.auth.schemas import WorkspaceUser
 from app.modules.workspaces.schemas import WorkspaceRead
 from app.modules.workspaces.service import get_workspace
-
-DEFAULT_VOICE = "bn-BD-default"
-
-# TODO(#45): read this from the vertical pack once F5-3 lands.
-REVIEWED_VERTICALS = frozenset({"bank", "islamic"})
-"""Verticals whose versions need a reviewer's approval (VR-B-04, VR-I-03)."""
+from app.verticals import get_vertical_pack as load_vertical_pack
 
 
 def _to_read(row: AgentVersion) -> AgentVersionRead:
@@ -78,17 +73,16 @@ async def live_knowledge_release(workspace_id: uuid.UUID) -> int:
 
 
 async def generate_version(actor: WorkspaceUser, body: AgentGenerateRequest) -> AgentVersionRead:
-    """Save a first draft from the workspace's languages and default greeting."""
-    # TODO(#45): take the defaults from the real vertical pack and approved facts (FR-5.01).
+    """Save a first draft from the workspace's vertical pack defaults and languages."""
     workspace = await get_workspace(actor.workspace_id)
-    pack = await get_vertical_pack(actor.workspace_id)
+    pack = load_vertical_pack(workspace.vertical)
     return await _save_draft(
         actor,
         workspace,
         AgentVersionCreate(
             name=body.name or f"{workspace.name[:100]} Assistant",
             tone=pack.default_tone,
-            voice=DEFAULT_VOICE,
+            voice=pack.default_voice,
             greeting=(
                 pack.default_greeting_bn
                 if "bn" in workspace.languages
@@ -121,6 +115,7 @@ async def _save_draft(
             )
         )
         settings = config.model_dump(mode="json")
+        pack = load_vertical_pack(workspace.vertical)
         row = AgentVersion(
             id=uuid7(),
             workspace_id=workspace.id,
@@ -128,8 +123,7 @@ async def _save_draft(
             vertical=workspace.vertical,
             **settings,
             knowledge_release=release,
-            # TODO(#45): add the vertical pack's rules to the snapshot (FR-5.06).
-            config_snapshot={"vertical": workspace.vertical, **settings},
+            config_snapshot={**settings, **pack.to_snapshot_dict()},
             status="draft",
             created_by=actor.user_id,
         )
@@ -179,7 +173,8 @@ async def _make_live(
             )
             if target is None:
                 raise NotFoundError("Agent version not found")
-            if target.vertical in REVIEWED_VERTICALS and target.reviewer_approved_at is None:
+            pack = load_vertical_pack(target.vertical)
+            if pack.requires_reviewer_approval and target.reviewer_approved_at is None:
                 raise ConflictError(
                     "A reviewer must approve this version first",
                     code="reviewer_approval_required",
@@ -233,16 +228,16 @@ async def _make_live(
 
 async def get_vertical_pack(workspace_id: uuid.UUID) -> VerticalPackRead:
     """Return the vertical pack rules for the current workspace."""
-    # TODO(#45): load real vertical pack from app/verticals/ based on workspace.vertical.
-    _ = workspace_id
+    workspace = await get_workspace(workspace_id)
+    pack = load_vertical_pack(workspace.vertical)
     return VerticalPackRead(
-        vertical="ecommerce",
-        requires_reviewer_approval=False,
-        restricted_topics=["unverified_price", "unverified_discount"],
-        handoff_triggers=["payment_dispute", "damaged_goods"],
-        default_tone="friendly",
-        default_greeting_en="Hello! I am an AI virtual assistant. How can I help you today?",
-        default_greeting_bn="হ্যালো! আমি একটি এআই ভার্চুয়াল অ্যাসিস্ট্যান্ট। কীভাবে সাহায্য করতে পারি?",
+        vertical=pack.vertical,
+        requires_reviewer_approval=pack.requires_reviewer_approval,
+        restricted_topics=list(pack.restricted_topics),
+        handoff_triggers=list(pack.handoff_triggers),
+        default_tone=pack.default_tone,
+        default_greeting_en=pack.default_greeting_en,
+        default_greeting_bn=pack.default_greeting_bn,
     )
 
 
