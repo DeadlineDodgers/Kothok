@@ -1,6 +1,6 @@
 # F3: Facts & Approval, Design
 
-**Version:** 0.1 · **Date:** 2026-12-23 · **Owner:** Md Hasan Jamil · **Reviewers:** Samidul Islam, Muhammad Rahatul Islam · **Status:** In review · **Issue:** [#92](https://github.com/DeadlineDodgers/Kothok/issues/92)
+**Version:** 0.2 · **Date:** 2026-12-23 · **Owner:** Md Hasan Jamil · **Reviewers:** Samidul Islam, Muhammad Rahatul Islam · **Status:** In review · **Issue:** [#92](https://github.com/DeadlineDodgers/Kothok/issues/92)
 
 Depends on [ADR-0026](../03-decisions/adr/0026-versioned-approved-knowledge.md) (Proposed). This document answers its follow-up question: what happens to text that contains a rejected or conflicting fact (§6.3).
 
@@ -47,16 +47,16 @@ All routes live under `/api/v1`. The workspace comes from the session, never fro
 | POST | `/facts/{id}/approve` | `FactApprove` (`replace_others`, default `false`) | `FactRead` | owner, reviewer |
 | POST | `/facts/{id}/reject` | — | `FactRead` | owner, reviewer |
 | GET | `/facts/{id}/history` | — | `FactHistoryResponse` | any member |
-| GET | `/knowledge/sources/{source_id}` | — | `SourceTextRead` (pages, status, held parts) | any member |
+| GET | `/knowledge/sources/{source_id}` | — | `SourceTextRead` (pages, status, held parts, parts not checked for facts) | any member |
 | POST | `/knowledge/sources/{source_id}/approve` | — | `SourceTextRead` | owner, reviewer |
 | POST | `/knowledge/sources/{source_id}/reject` | — | `SourceTextRead` | owner, reviewer |
 | POST | `/knowledge/sources/{source_id}/extract` | — | `SourceTextRead` (`202`) | owner, staff |
-| GET | `/knowledge/releases/next` | — | `ReleasePreview` (what will be added, removed, held back) | any member |
-| POST | `/knowledge/releases` | — | `KnowledgeReleaseRead` (`201`) | owner |
+| GET | `/knowledge/releases/next` | — | `ReleasePreview` (what will be added, removed, held back, and warnings) | any member |
+| POST | `/knowledge/releases` | `ReleaseCreate` (`settings_from`: `live` or `newest`, optional) | `KnowledgeReleaseRead` (`201`) | owner |
 
 `FactRead`: `id`, `kind`, `fact_key`, `name`, `value`, `name_bn`, `value_bn`, `price_bdt`, `category`, `keywords`, `review_status`, `in_use` (part of the newest release), `leaves_next_release`, `conflicts_with` (ids), `sources` (source id, title, sentence), `reviewed_by`, `reviewed_at`.
 
-**Error codes:** `401`, `403`, `404` (not in this workspace), `409` `fact_conflict` (another value exists and `replace_others` is false), `409` `facts_not_ready` (text approved while facts are still being extracted), `409` `nothing_to_release`, `422` (validation).
+**Error codes:** `401`, `403`, `404` (not in this workspace), `409` `fact_conflict` (another value exists and `replace_others` is false), `409` `facts_not_ready` (text approved while facts are still being extracted), `409` `nothing_to_release`, `409` `newer_draft_exists` (choose `settings_from`, §6.5), `422` (validation).
 
 ## 5. Data model changes
 
@@ -67,12 +67,12 @@ erDiagram
     WORKSPACE ||--o{ KNOWLEDGE_RELEASE : has
     SOURCE ||--o{ EXTRACTED_FACT : supports
     SOURCE ||--o{ KNOWLEDGE_CHUNK : produces
-    KNOWLEDGE_CHUNK |o--o{ EXTRACTED_FACT : contains
+    KNOWLEDGE_CHUNK ||--o{ EXTRACTED_FACT : contains
     KNOWLEDGE_RELEASE ||--o{ AGENT_VERSION : used_by
 ```
 
 - **`extracted_fact`** (new)
-  - `id` (UUIDv7), `workspace_id` (FK), `source_id` (FK, `ON DELETE CASCADE`), `chunk_id` (FK, nullable, `ON DELETE SET NULL`)
+  - `id` (UUIDv7), `workspace_id` (FK), `source_id` (FK, `ON DELETE CASCADE`), `chunk_id` (FK, NOT NULL, `ON DELETE CASCADE`)
   - `kind`: `price | charge | hours | branch | stock | product | policy | contact | other`. The first six are the kinds the F4 fact lookup already knows.
   - `fact_key`: the name of the question it answers, for example `delivery_charge.inside_dhaka`
   - `name`, `value`, `name_bn`, `value_bn`, `price_bdt`, `category`, `keywords`: the same fields as `ApprovedFact` in F4
@@ -81,13 +81,15 @@ erDiagram
   - `replaces_id` (self FK, nullable): set when an edit replaces a fact that is already in a release
   - `release_from`, `release_to` (nullable), `leaves_next_release` (BOOLEAN), `created_at`
 - **`knowledge_release`** (new): `id`, `workspace_id` (FK), `number`, `created_by`, `created_at`. Unique `(workspace_id, number)`. The `app` role can only `SELECT` and `INSERT`.
-- **`knowledge_chunk`** (F2): add `leaves_next_release` (BOOLEAN, default false).
-- **`source`** (F2): add `facts_status`: `none | processing | done | failed`, default `none`.
+- **`knowledge_chunk`** (F2): add `leaves_next_release` (BOOLEAN, default false) and `facts_checked` (BOOLEAN, default false).
+- **`source`** (F2): add `facts_status`: `none | processing | done | partial | failed`, default `none`. `partial` means some text parts could not be checked.
 - **RLS:** both new tables get `FORCE ROW LEVEL SECURITY` and the standard `workspace_id` policy in the same migration.
 - **Indexes:** `extracted_fact (workspace_id, review_status)`, `(workspace_id, fact_key)`, `(workspace_id, source_id)`, `(workspace_id, kind, release_from, release_to)`.
 - **Migration:** `0007_add_facts_knowledge_release.py`.
 
-**One row per source.** If the website and a PDF both say 60 BDT, there are two rows with the same `fact_key` and value. The API shows them as one fact with two sources, and one decision applies to both. Deleting the PDF removes only its own row. *Rejected:* one fact row with a separate table of sources; deleting a source would then need extra code to find facts with no source left.
+**One row per text part.** If a PDF says 60 BDT in two parts and the website says it once, there are three rows with the same `fact_key` and value. The API shows them as one fact with its sources, and one decision applies to every row. So a rejected price is held back in every part where it was found, and deleting the PDF removes only its own rows. *Rejected:* one row per source (it would hold back only the first part); one fact row with a separate table of sources (deleting a source would need extra code to find facts with no source left).
+
+**A fact always knows its text part.** F2 can split a source's text again only while no part and no fact of it has been reviewed. The old parts and their facts are then deleted together, and the job looks for facts again.
 
 **No release yet = release 0.** The first release is number 1. Until then the agent finds nothing and says it is not sure. Today `current_knowledge_release` always returns 1, so agent versions saved on our laptops before F3-6 will use release 1.
 
@@ -122,11 +124,18 @@ So the model can miss a fact, but it cannot add a price that the source does not
 
 Rejecting "80 BDT" is not enough if the sentence "delivery costs 80 BDT" can still be found by search. A text part is **held back** from the next release when a fact in it:
 
-- was rejected, or
+- was rejected, here or in any other source of the workspace (same `fact_key` and value), or
 - was edited to a different value, or
 - is in a conflict that nobody has decided.
 
 The other parts of the same source are still used. The Review page shows which parts are held back and why. To use them again, correct the source and add it again.
+
+**If the model missed a copy.** The model may find "80 BDT" in one part and miss it in another. So our code also compares the text itself:
+
+- A part that contains the same supporting sentence is held back too.
+- A part that contains the same number in a different sentence gets a **warning** before "Update knowledge", because "80" may mean something else there. The owner checks it, and can reject the source text.
+
+**Facts that nobody has checked yet.** An approved text part is still used while a fact in it is `pending`, because a person has read and approved that text. The fact itself is not used. The preview shows how many unchecked facts the approved text contains.
 
 *Rejected:* blocking the whole source (one wrong price would hide a 20-page policy); showing only a warning (the agent could still say the wrong price).
 
@@ -139,6 +148,8 @@ Search only finds rows with `review_status = 'approved'`. Changing a released ro
 | Edit | A new `pending` row with `replaces_id` | After approval, the next release swaps them |
 | Reject | `leaves_next_release = true` | The next release stops using it |
 | Delete the source | Rows are deleted | Gone from every version at once (ADR-0026) |
+
+**Undo:** approving a released fact or text again before the next release sets `leaves_next_release` back to `false`.
 
 A row that is not in a release yet can be changed directly.
 
@@ -164,14 +175,16 @@ One transaction, with a lock per workspace so two clicks make two different numb
 2. Approved rows that are waiting and not held back get `release_from = N`.
 3. Rows that were replaced, removed, or are now held back get `release_to = N`.
 4. Save the `knowledge_release` row and the audit entry.
-5. Copy the live version's settings (or the latest version's) into a new draft version that uses `N`. If there is no version yet, skip this step.
+5. Make a new draft agent version that uses `N`, with the live version's settings. If nothing is live, use the newest version's settings. If there is no version yet, skip this step.
+
+**When the owner has unpublished settings.** If the newest version has different settings from the live one, the API answers `409 newer_draft_exists` and nothing is saved. The page then asks: "Use the live settings or your new settings?" and sends the choice as `settings_from`. So a new greeting is never hidden, and unfinished settings are never published by accident.
 
 Text that is allowed again after it ended gets a new row, because an ended range is never reopened.
 
 ## 7. Jobs and processes
 
 - **`extract_facts_job(workspace_id, source_id)`** runs in the `worker`, on the new `extract` queue. `sources/jobs.py` adds it to the queue by name when a source's text is saved.
-- **Safe to run twice:** it replaces only `pending` facts that nobody has edited, and skips a fact this source already has with the same key and value. A rejected fact therefore does not come back.
+- **Safe to run twice:** it replaces only `pending` facts that nobody has edited, and skips a fact this text part already has with the same key and value. A rejected fact therefore does not come back.
 - **`api`** never calls the model. All review actions are short database transactions.
 - **Module imports:** `facts/releases.py` reads and creates release numbers and imports nothing from `agents`. `agents/service.py` uses it for `current_knowledge_release`. `facts/service.py` uses `agents/service.py` for the audit log and the draft version. This order avoids a circular import.
 - **Prompt:** the extraction prompt and expected facts live in `backend/app/verticals/` (AGENTS.md §5.5).
@@ -181,7 +194,8 @@ Text that is allowed again after it ended gets a new row, because an ended range
 | Case | Behaviour |
 |---|---|
 | The model is down or too slow | arq tries 3 times, then `facts_status = failed`. The page offers "Try again". The text can still be approved |
-| The model returns broken JSON | One more try for that text part, then skip it and log it |
+| The model returns broken JSON | One more try for that text part. Then the part keeps `facts_checked = false` and the source gets `facts_status = partial`. The Review page shows "Some parts could not be checked", marks them, and offers "Try again" for those parts only |
+| The same wrong price is in two parts | Both are held back (§6.3) |
 | No facts found | `facts_status = done`; expected facts show as missing |
 | Two people decide on the same fact | The first one wins; the second gets `409` and sees the new state |
 | Approving one value of a conflict | `409 fact_conflict`, unless `replace_others = true`. That approves this value and rejects or replaces the others |
@@ -200,29 +214,29 @@ Text that is allowed again after it ended gets a new row, because an ended range
 ## 10. Latency impact
 
 - Search (`retrieval.sql`) already filters by approval and release, so it does not change.
-- The fact lookup gets `facts/service.py: list_released_facts(workspace_id, release, kinds)`: one indexed query per question. It runs in parallel with search. We measure p50 and p95 before it is switched on.
+- The fact lookup gets `facts/service.py: list_released_facts(workspace_id, release, kinds)`. It returns one fact for each key and value, with a list of source ids. It is one indexed query, used only when the question matches a fact kind. It runs in parallel with search. We measure p50 and p95 before it is switched on.
 
 ## 11. Dependencies and stubs
 
 - **Depends on:** F2-5 (text parts, merged), F5-2 (agent versions and audit log, merged), real workspace rows for Dev Login (#54, in PR #88).
 - **Stub until F11-4 connects a real model:** the fake model returns fixed facts for the demo shop, bank, and Islamic site. The review and release steps work without a real model.
-- **Provides to others:** `list_released_facts` for F4 and F5 (FR-5.01, #84); missing facts and conflicts for F6 test scenarios; `current_release` for F5.
+- **Provides to others:** `list_released_facts` for F4 and F5 (FR-5.01, #84). Samidul writes the F4 adapter after F3-4, and changes `ApprovedFact.source_id` to a list; missing facts and conflicts for F6 test scenarios; `current_release` for F5.
 - **Still needed for full answers:** no job saves embeddings yet, so search on real text works by matching words only. Real answers need the model from F11-4. An edited value reaches customers only after F4 switches on the fact lookup, because its text part is held back.
 
 ## 12. Test plan
 
 | Level | What |
 |---|---|
-| Unit | The sentence and number checks (Bangla digits, commas); key building; missing and conflict rules; which text parts are held back |
+| Unit | The sentence and number checks (Bangla digits, commas); key building; missing and conflict rules; which text parts are held back: the same price in two parts, a copy the model missed, and a value rejected in another source |
 | API | Each route: success, `401`, `403` for staff, `404`, `409` |
 | Isolation | Both tables and all routes, with two workspaces on a real database |
-| Release | A change is invisible to the live version until its new version is published; restore brings back the old answer; deleted content is gone from every version; two "Update knowledge" clicks at once |
+| Release | A change is invisible to the live version until its new version is published; restore brings back the old answer; deleted content is gone from every version; two "Update knowledge" clicks at once; undo of a rejection; an unpublished draft gives `newer_draft_exists` |
 | Verification scenarios | Conflict 60 / 80 BDT: the agent states neither; rejected price: never said, even from the text |
 | Frontend / E2E | Approve, edit, reject, choose a value, and "Update knowledge", in `bn` and `en`; staff see no buttons |
 
 ## 13. Open questions
 
-- [ ] **All:** accept ADR-0026 with this design.
-- [ ] **Samidul:** F4 owns the fact lookup. Is `list_released_facts` the right shape, and will you write the adapter?
+- [ ] **Rahatul:** accept ADR-0026 with this design. Jamil proposed it, and Samidul accepted it on 2026-12-23.
 - [ ] **Rahatul:** should each vertical pack list its expected facts, and which ones? Proposal: about 8 per vertical.
-- [ ] **Rahatul and Samidul:** the `LLM` interface only streams text. F3-2 can collect the stream and check the JSON itself. Do we want a structured output method in F11-4 instead?
+- [x] **Fact lookup:** the shape is agreed (§10), and Samidul writes the F4 adapter.
+- [x] **Structured output:** F3-2 collects the stream and checks the JSON itself. F11-4 can add a method when we know what the chosen provider supports.
