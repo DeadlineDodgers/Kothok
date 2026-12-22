@@ -16,9 +16,23 @@ export const DEMO_SHOP_ID = "0193a000-0000-7000-8000-000000000001";
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
 type Status = "connecting" | "ready" | "loginFailed" | "closed";
-type Turn = { role: "user" | "agent"; text: string; failed?: boolean };
+type Turn = {
+  role: "user" | "agent";
+  text: string;
+  sources?: string[];
+  done?: boolean;
+  failed?: boolean;
+};
 
-/** Thin-slice chat (F0-10): dev login, one socket, reply streamed word by word. */
+function isHttpUrl(value: string): boolean {
+  return /^https?:\/\//i.test(value);
+}
+
+function dedupeSources(sources: readonly string[]): string[] {
+  return Array.from(new Set(sources.filter(Boolean)));
+}
+
+/** Test chat panel (F4-7, FR-4.10): streams grounded replies and shows cited sources. */
 export function ChatPanel() {
   const t = useTranslations("chat");
   const [status, setStatus] = useState<Status>("connecting");
@@ -67,6 +81,11 @@ export function ChatPanel() {
           updateLastAgent((turn) => ({ ...turn, failed: true }));
           setBusy(false);
         } else {
+          updateLastAgent((turn) => ({
+            ...turn,
+            sources: dedupeSources(msg.sources),
+            done: true,
+          }));
           setBusy(false);
         }
       };
@@ -103,9 +122,21 @@ export function ChatPanel() {
           {t("title")}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
-        <p role="status" className="mt-2 text-xs text-muted-foreground">
-          {t(`status.${status}`)}
-        </p>
+        <div className="mt-2 flex items-center justify-between gap-2">
+          <p role="status" className="text-xs text-muted-foreground">
+            {t(`status.${status}`)}
+          </p>
+          {turns.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setTurns([])}
+              disabled={busy}
+              className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground disabled:opacity-50"
+            >
+              {t("clear")}
+            </button>
+          )}
+        </div>
       </div>
 
       <ol className="flex min-h-48 flex-col gap-2 rounded-xl border border-border bg-card p-4">
@@ -123,7 +154,40 @@ export function ChatPanel() {
             )}
           >
             <span className="sr-only">{t(turn.role)}</span>
-            <span>{turn.text}</span>
+            <span className="whitespace-pre-wrap">{turn.text}</span>
+            {turn.role === "agent" && turn.done && !turn.failed && (
+              <div className="mt-2 border-t border-border/60 pt-1.5 text-xs text-muted-foreground">
+                {turn.sources && turn.sources.length > 0 ? (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-medium text-foreground">
+                      {t("sourcesLabel")}:
+                    </span>
+                    {turn.sources.map((source) =>
+                      isHttpUrl(source) ? (
+                        <a
+                          key={source}
+                          href={source}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="rounded bg-background px-1.5 py-0.5 text-primary underline underline-offset-2 hover:opacity-80"
+                        >
+                          {source}
+                        </a>
+                      ) : (
+                        <span
+                          key={source}
+                          className="rounded bg-background px-1.5 py-0.5 font-mono text-foreground"
+                        >
+                          {source}
+                        </span>
+                      ),
+                    )}
+                  </div>
+                ) : (
+                  <span>{t("noSources")}</span>
+                )}
+              </div>
+            )}
             {turn.failed && (
               <span className="mt-1 block text-xs text-destructive">
                 {t("failed")}

@@ -96,7 +96,40 @@ describe("ChatPanel (F0-10)", () => {
     socket.serverSends({ type: "done", sources: ["stub"] });
 
     expect(screen.getByText("Hi there")).toBeInTheDocument();
+    expect(screen.getByText("Sources:")).toBeInTheDocument();
+    expect(screen.getByText("stub")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Send" })).toBeEnabled();
+  });
+
+  it("renders deduplicated source links, handles empty sources, and clears chat", async () => {
+    const socket = await connectedSocket();
+    ask("delivery charge?");
+    socket.serverSends({ type: "delta", text: "60 BDT inside Dhaka." });
+    socket.serverSends({
+      type: "done",
+      sources: [
+        "https://shop.example.com/shipping",
+        "https://shop.example.com/shipping",
+        "src-faq-1",
+      ],
+    });
+
+    const link = screen.getByRole("link", {
+      name: "https://shop.example.com/shipping",
+    });
+    expect(link).toHaveAttribute("href", "https://shop.example.com/shipping");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    expect(screen.getAllByText("https://shop.example.com/shipping")).toHaveLength(1);
+    expect(screen.getByText("src-faq-1")).toBeInTheDocument();
+
+    ask("unknown question?");
+    socket.serverSends({ type: "delta", text: "I am not sure." });
+    socket.serverSends({ type: "done", sources: [] });
+    expect(screen.getByText("No matching sources")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear chat" }));
+    expect(screen.getByText("No messages yet.")).toBeInTheDocument();
   });
 
   it("keeps the words already shown and adds an error note when the answer fails", async () => {
