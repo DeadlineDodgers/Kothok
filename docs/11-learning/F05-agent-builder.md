@@ -108,6 +108,30 @@ frontend/src/api/schema.d.ts                Regenerated via make api-client
 - **Not built yet:** Publish and restore answer `501` until slice B. The vertical pack rules are still fake (F5-3).
 - **Read this file:** [service.py](../../backend/app/modules/agents/service.py), function `_save_draft`
 
+### F5-2 slice B: Publish and restore
+
+- **What changed:** Publish makes a `ready` version live. Restore makes a `retired` version live again with its old settings and knowledge. Both retire the version they replace and write an audit entry, in one transaction. Bank and Islamic versions need a reviewer's approval.
+- **Why this way:** Customers never see two live versions or none in the middle of a swap. The database allows only one live version, so two clicks at once cannot break it.
+- **Rejected:** Copying an old version into a new one on restore (it would lose the tested knowledge release).
+- **Still fake:** Nothing sets `ready` yet (F6 and F7 will), and chat does not read the live version yet.
+- **Read this file:** [service.py](../../backend/app/modules/agents/service.py), function `_make_live`
+
+### F5-2 slice C: Chat uses the live version
+
+- **What changed:** For each question, chat looks up the live version and answers from its knowledge release.
+- **Why this way:** Looking it up for every question means a publish or restore works at once, even in an open chat.
+- **Rejected:** Reading it once when the chat opens (an old tab would keep old answers); saving it in Redis (one more thing to keep in sync for a small, indexed query).
+- **Still fake:** Every version gets release 1 until F3-6 creates real knowledge releases.
+- **Read this file:** [ws.py](../../backend/app/modules/conversations/ws.py), function `chat_socket`
+
+### F5-3: Vertical packs
+
+- **What changed:** Each business type (`ecommerce`, `bank`, `islamic`) has a pack with its restricted topics, handoff triggers, rules, default tone, and greetings. New versions save the rules, and publishing reads the approval rule from the pack.
+- **Why this way:** The packs are code reviewed in Git, so a workspace cannot weaken its own safety rules.
+- **Rejected:** Keeping packs in a database table; keeping a second list of verticals that need approval in `agents/service.py`.
+- **Still fake:** The Answer Engine does not read the rules yet, and `generate` does not use approved facts yet.
+- **Read this file:** [bank.py](../../backend/app/verticals/bank.py)
+
 ## 4. Debrief
 
 ### What happened

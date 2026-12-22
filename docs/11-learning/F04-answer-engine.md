@@ -98,6 +98,18 @@ sequenceDiagram
 - **Rejected:** Synchronous Langfuse SDK flushes on the hot path (adds latency and failure coupling).
 - **Read this file:** [backend/app/core/tracing.py](../../backend/app/core/tracing.py)
 
+### F4-5: Cache and fact lookup, run in parallel with search
+- **What changed:** Added `answer_engine/cache.py` (`AnswerCache`, `InMemoryAnswerCache`, `NoOpAnswerCache`, tenant/release-scoped keys, cosine semantic cache, `invalidate_for_fact`), `answer_engine/facts_lookup.py` (`FactLookup`, `InMemoryFactLookup`, Bangla/English/Banglish intent detection, e-commerce product/price-range filter), parallel `asyncio.create_task` execution with task cancellation in `engine.py`, `cache`/`fact_lookup`/`cache_semantic` spans, and `tests/test_cache_and_fact_lookup.py`.
+- **Why this way:** Running exact cache, fact lookup, and embed/semantic-cache/retrieval in parallel lets cache and fact hits skip the LLM and cancel slower work (`ADR-0011`), while every entry enforces `workspace_id`, `review_status == "approved"`, release window, and fact invalidation (`FR-4.11`, `ADR-0026`).
+- **Rejected:** Sequential cache → fact → search lookup (adds latency on every miss); global cache keys without `workspace_id` and `release_version` (tenant/release leak).
+- **Read this file:** [backend/app/modules/answer_engine/engine.py](../../backend/app/modules/answer_engine/engine.py)
+
+### F4-6: Reranker with time limit
+- **What changed:** Added `reranker_timeout_ms: int = 120` in `core/config.py`, `answer_engine/rerank.py` (`rerank_chunks`, `is_clear_winner`, hard `asyncio.wait_for` timeout + RRF fallback), wired `rerank` span into `GroundedAnswerEngine` (both chat and voice, skipped on cache/fact hits), and added `tests/test_reranker.py`.
+- **Why this way:** Enforcing `asyncio.wait_for` around `reranker.rerank` bounds tail latency for awaitable rerankers (local CPU models must run in `asyncio.to_thread` so they do not block the event loop), while skipping single/clear-winner results saves CPU on obvious matches (`ADR-0012`).
+- **Rejected:** Unbounded reranking or skipping reranking in voice without measuring first (`ADR-0012`).
+- **Read this file:** [backend/app/modules/answer_engine/rerank.py](../../backend/app/modules/answer_engine/rerank.py)
+
 ## 4. Debrief
 
 ### What happened

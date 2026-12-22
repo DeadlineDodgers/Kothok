@@ -73,7 +73,12 @@ class Embedder(Protocol):
 
 @runtime_checkable
 class Reranker(Protocol):
-    """Time-bounded passage reranker interface."""
+    """Time-bounded passage reranker interface.
+
+    Implementations wrapping a local CPU model must run inference in a worker
+    thread (e.g. ``asyncio.to_thread``) so they do not block the event loop and
+    ``asyncio.wait_for`` can enforce the timeout.
+    """
 
     async def rerank(
         self,

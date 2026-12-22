@@ -8,6 +8,7 @@ from pydantic import BaseModel, ValidationError
 from app.core.config import Settings, get_settings
 from app.core.errors import UnauthorizedError
 from app.core.logging import get_logger
+from app.modules.agents.service import live_knowledge_release
 from app.modules.answer_engine.engine import GroundedAnswerEngine
 from app.modules.answer_engine.interface import AnswerEngine, AnswerRequest
 from app.modules.auth.schemas import AuthUserResponse
@@ -71,14 +72,14 @@ async def chat_socket(
                 await _send(websocket, ChatError(code="bad_message", message="Invalid message"))
                 continue
 
-            # Workspace comes from the signed cookie, never from the message.
-            # TODO(#44): read the active agent version's knowledge_release once F5-2 lands.
-            request = AnswerRequest(
-                workspace_id=workspace_id,
-                question=question.text,
-                release_version=1,
-            )
             try:
+                # Workspace comes from the signed cookie, never from the message.
+                # The release is read for every question, so a publish applies mid-chat.
+                request = AnswerRequest(
+                    workspace_id=workspace_id,
+                    question=question.text,
+                    release_version=await live_knowledge_release(workspace_id),
+                )
                 async for chunk in engine.stream_answer(request):
                     if chunk.text:
                         await _send(websocket, ChatDelta(text=chunk.text))
