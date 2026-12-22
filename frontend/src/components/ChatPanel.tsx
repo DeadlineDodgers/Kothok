@@ -16,6 +16,7 @@ export const DEMO_SHOP_ID = "0193a000-0000-7000-8000-000000000001";
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
 type Status = "connecting" | "ready" | "loginFailed" | "closed";
+type SourceMeta = { title: string; url?: string | null };
 type Turn = {
   role: "user" | "agent";
   text: string;
@@ -23,6 +24,9 @@ type Turn = {
   done?: boolean;
   failed?: boolean;
 };
+
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function isHttpUrl(value: string): boolean {
   return /^https?:\/\//i.test(value);
@@ -32,11 +36,14 @@ function dedupeSources(sources: readonly string[]): string[] {
   return Array.from(new Set(sources.filter(Boolean)));
 }
 
-/** Test chat panel (F4-7, FR-4.10): streams grounded replies and shows cited sources. */
+/** Test chat panel (F4-7, FR-4.10): streams replies and shows cited source titles. */
 export function ChatPanel() {
   const t = useTranslations("chat");
   const [status, setStatus] = useState<Status>("connecting");
   const [turns, setTurns] = useState<Turn[]>([]);
+  const [sourcesById, setSourcesById] = useState<Record<string, SourceMeta>>(
+    {},
+  );
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState("");
   const socketRef = useRef<WebSocket | null>(null);
@@ -66,6 +73,7 @@ export function ChatPanel() {
         return;
       }
 
+      void loadSources();
       const socket = new WebSocket(chatSocketUrl(API_URL));
       socketRef.current = socket;
       socket.onopen = () => setStatus("ready");
@@ -89,6 +97,22 @@ export function ChatPanel() {
           setBusy(false);
         }
       };
+    }
+
+    async function loadSources() {
+      try {
+        const { data } = await apiClient.GET("/api/v1/sources", {
+          credentials: "include",
+        });
+        if (cancelled || !data?.items) return;
+        const mapped: Record<string, SourceMeta> = {};
+        for (const item of data.items) {
+          mapped[item.id] = { title: item.title, url: item.url };
+        }
+        setSourcesById(mapped);
+      } catch {
+        // Non-fatal: unmapped UUIDs fall back to "Unknown source".
+      }
     }
 
     void connect();
@@ -162,26 +186,63 @@ export function ChatPanel() {
                     <span className="font-medium text-foreground">
                       {t("sourcesLabel")}
                     </span>
-                    {turn.sources.map((source) =>
-                      isHttpUrl(source) ? (
-                        <a
-                          key={source}
-                          href={source}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="rounded bg-background px-1.5 py-0.5 text-primary underline underline-offset-2 hover:opacity-80"
-                        >
-                          {source}
-                        </a>
-                      ) : (
+                    {turn.sources.map((source) => {
+                      const meta = sourcesById[source];
+                      if (meta) {
+                        if (meta.url && isHttpUrl(meta.url)) {
+                          return (
+                            <a
+                              key={source}
+                              href={meta.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="break-all rounded bg-background px-1.5 py-0.5 text-primary underline underline-offset-2 hover:opacity-80"
+                            >
+                              {meta.title}
+                            </a>
+                          );
+                        }
+                        return (
+                          <span
+                            key={source}
+                            className="break-words rounded bg-background px-1.5 py-0.5 text-foreground"
+                          >
+                            {meta.title}
+                          </span>
+                        );
+                      }
+                      if (isHttpUrl(source)) {
+                        return (
+                          <a
+                            key={source}
+                            href={source}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="break-all rounded bg-background px-1.5 py-0.5 text-primary underline underline-offset-2 hover:opacity-80"
+                          >
+                            {source}
+                          </a>
+                        );
+                      }
+                      if (UUID_RE.test(source)) {
+                        return (
+                          <span
+                            key={source}
+                            className="rounded bg-background px-1.5 py-0.5 text-muted-foreground"
+                          >
+                            {t("unknownSource")}
+                          </span>
+                        );
+                      }
+                      return (
                         <span
                           key={source}
-                          className="rounded bg-background px-1.5 py-0.5 font-mono text-foreground"
+                          className="break-all rounded bg-background px-1.5 py-0.5 font-mono text-foreground"
                         >
                           {source}
                         </span>
-                      ),
-                    )}
+                      );
+                    })}
                   </div>
                 ) : (
                   <span>{t("noSources")}</span>
