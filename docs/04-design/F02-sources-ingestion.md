@@ -39,7 +39,7 @@ Feature F2 lets workspace owners and staff add knowledge sources—website URLs,
    - pasting a website URL (`POST /api/v1/sources/url`; the page says "coming soon" until the crawler exists in F2-4),
    - uploading a PDF, DOCX, TXT, Markdown, or CSV file up to 20 MB (`POST /api/v1/sources/upload`), or
    - typing a manual note (`POST /api/v1/sources/manual`).
-3. The source appears immediately with status `pending`, then updates to `processing` while the worker crawls/parses and chunks it, and finally `done` (or `failed` with a plain-language reason). While a file or note is not finished, the page asks for the list again every 3 seconds. Reviewers can look but not change anything.
+3. The source appears immediately with status `pending`, then updates to `processing` while the worker crawls/parses and chunks it, and finally `done` (or `failed` with a plain-language reason). While a file or note is not finished, the page asks for the list again 3 seconds after the last answer. Reviewers can look but not change anything.
 4. If a file or page uses legacy non-Unicode Bangla fonts (such as Bijoy ANSI), the dashboard flags it with a warning so the user can upload a Unicode version. *(Not on the page yet: `SourceRead` does not return the flag.)*
 5. On the **Vocabulary** section of the page, they add domain terms, spelling variants, and pronunciation hints (`POST /api/v1/vocabulary`).
 6. Deleting a source (`DELETE /api/v1/sources/{id}`) removes its S3 file, pages, chunks, and (once F3 exists) linked facts.

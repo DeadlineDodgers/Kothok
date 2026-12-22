@@ -141,8 +141,10 @@ services:
       seaweedfs:
         condition: service_healthy
     healthcheck:
+      # Each check starts Python, so check often only while starting
       test: ["CMD", "arq", "--check", "app.worker.IngestWorkerSettings"]
-      interval: 10s
+      interval: 30s
+      start_interval: 5s
       timeout: 10s
       retries: 5
       start_period: 15s
