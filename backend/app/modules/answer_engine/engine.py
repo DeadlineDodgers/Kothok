@@ -19,11 +19,7 @@ from app.core.logging import get_logger
 from app.core.tracing import AnswerTrace, LangfuseSink, TraceSink
 from app.modules.answer_engine.cache import AnswerCache, NoOpAnswerCache
 from app.modules.answer_engine.facts_lookup import FactLookup, NoOpFactLookup
-from app.modules.answer_engine.interface import (
-    AgentPolicyLoader,
-    AnswerChunk,
-    AnswerRequest,
-)
+from app.modules.answer_engine.interface import AnswerChunk, AnswerRequest
 from app.modules.answer_engine.prompts.grounded import (
     build_grounded_messages,
     select_not_sure_reply,
@@ -141,7 +137,6 @@ class GroundedAnswerEngine:
         semantic_cache_threshold: float = 0.92,
         reranker: Reranker | None = None,
         reranker_timeout_ms: int | None = None,
-        policy_loader: AgentPolicyLoader | None = None,
     ) -> None:
         providers = get_providers()
         self._embedder = embedder or providers.embedder
@@ -158,7 +153,6 @@ class GroundedAnswerEngine:
             if reranker_timeout_ms is not None
             else get_settings().reranker_timeout_ms
         )
-        self._policy_loader = policy_loader
 
     async def aclose(self) -> None:
         """Flush pending trace uploads and close tracer resources."""
@@ -176,6 +170,19 @@ class GroundedAnswerEngine:
         outcome = "grounded"
         chunk_count = 0
         rerank_status: str | None = None
+        if not request.rules:
+            outcome = "not_sure"
+            _logger.error(
+                "answer_missing_vertical_rules",
+                workspace_id=str(request.workspace_id),
+            )
+            async for chunk in _stream_static_reply(
+                select_not_sure_reply(request.question),
+                channel=request.channel,
+            ):
+                yield chunk
+            trace.finish(outcome=outcome, chunk_count=0, rerank_status=None)
+            return
 
         async def _check_exact_cache() -> tuple[str, tuple[str, ...]] | None:
             try:
@@ -349,27 +356,16 @@ class GroundedAnswerEngine:
             chunks = rerank_result.chunks
             rerank_status = rerank_result.status
 
-            vertical = request.vertical
-            rules = request.rules
-            restricted_topics = request.restricted_topics
-            handoff_triggers = request.handoff_triggers
-            if not rules and self._policy_loader is not None:
-                policy = await self._policy_loader(request.workspace_id)
-                vertical = policy.vertical
-                rules = policy.rules
-                restricted_topics = policy.restricted_topics
-                handoff_triggers = policy.handoff_triggers
-
             source_ids = tuple(dict.fromkeys(str(c.source_id) for c in chunks))
             messages = build_grounded_messages(
                 request.question,
                 chunks,
                 history=request.history,
                 channel=request.channel,
-                vertical=vertical,
-                rules=rules,
-                restricted_topics=restricted_topics,
-                handoff_triggers=handoff_triggers,
+                vertical=request.vertical,
+                rules=request.rules,
+                restricted_topics=request.restricted_topics,
+                handoff_triggers=request.handoff_triggers,
             )
 
             sent_any = False

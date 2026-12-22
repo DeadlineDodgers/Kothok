@@ -111,6 +111,7 @@ async def test_grounded_chat_streams_tokens_and_sources() -> None:
                 workspace_id=ws_id,
                 question="ঢাকায় ডেলিভারি চার্জ কত?",
                 release_version=2,
+                rules=("Answer only from verified context.",),
             )
         )
     ]
@@ -150,6 +151,7 @@ async def test_grounded_voice_streams_sentence_by_sentence() -> None:
                 question="Delivery info?",
                 release_version=1,
                 channel="voice",
+                rules=("Answer only from verified context.",),
             )
         )
     ]
@@ -267,7 +269,12 @@ async def test_embedder_failure_falls_back_to_not_sure() -> None:
     chunks = [
         c
         async for c in engine.stream_answer(
-            AnswerRequest(workspace_id=uuid7(), question="Delivery cost?", release_version=1)
+            AnswerRequest(
+                workspace_id=uuid7(),
+                question="Delivery cost?",
+                release_version=1,
+                rules=("Answer only from verified context.",),
+            )
         )
     ]
 
@@ -298,7 +305,12 @@ async def test_provider_timeout_falls_back_to_not_sure() -> None:
     chunks = [
         c
         async for c in engine.stream_answer(
-            AnswerRequest(workspace_id=uuid7(), question="Delivery cost?", release_version=1)
+            AnswerRequest(
+                workspace_id=uuid7(),
+                question="Delivery cost?",
+                release_version=1,
+                rules=("Answer only from verified context.",),
+            )
         )
     ]
 
@@ -326,7 +338,12 @@ async def test_mid_stream_provider_failure_separates_handoff() -> None:
     chunks = [
         c
         async for c in engine.stream_answer(
-            AnswerRequest(workspace_id=uuid7(), question="Delivery cost?", release_version=1)
+            AnswerRequest(
+                workspace_id=uuid7(),
+                question="Delivery cost?",
+                release_version=1,
+                rules=("Answer only from verified context.",),
+            )
         )
     ]
 

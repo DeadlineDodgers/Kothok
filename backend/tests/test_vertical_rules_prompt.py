@@ -9,10 +9,10 @@ import pytest
 
 from app.core.db import uuid7
 from app.modules.agents import service as agents_service
-from app.modules.agents.schemas import LiveAgentPolicy
 from app.modules.agents.service import _policy_from_snapshot, live_agent_policy
 from app.modules.answer_engine.engine import GroundedAnswerEngine
 from app.modules.answer_engine.interface import AnswerRequest
+from app.modules.answer_engine.prompts.grounded import NOT_SURE_REPLY_EN
 from app.modules.answer_engine.retrieval import RetrievedChunk
 from app.providers.base import ChatMessage, TokenChunk
 from app.providers.fakes import FakeEmbedder, FakeLLM
@@ -102,31 +102,23 @@ async def test_engine_includes_vertical_rules_topics_and_triggers_for_each_verti
         assert trigger in system_prompt
 
 
-@pytest.mark.parametrize("vertical", ["ecommerce", "bank", "islamic"])
-async def test_engine_uses_policy_loader_when_request_has_no_rules(vertical: str) -> None:
-    pack = get_vertical_pack(vertical)
+async def test_engine_refuses_and_returns_not_sure_when_rules_empty() -> None:
     llm = _RecordingLLM()
-
-    async def _load_policy(_workspace_id: uuid.UUID) -> LiveAgentPolicy:
-        return _policy_from_snapshot(vertical, None, knowledge_release=1)
-
     engine = GroundedAnswerEngine(
         embedder=FakeEmbedder(),
         llm=llm,
         retriever=_StaticRetriever([_chunk("Approved workspace content.")]),
-        policy_loader=_load_policy,
     )
 
-    _ = [
+    chunks = [
         c
         async for c in engine.stream_answer(
             AnswerRequest(workspace_id=uuid7(), question="Policy?", release_version=1)
         )
     ]
 
-    system_prompt = llm.seen_system_prompts[0]
-    for rule in pack.rules:
-        assert rule in system_prompt
+    assert "".join(c.text for c in chunks) == NOT_SURE_REPLY_EN
+    assert llm.seen_system_prompts == []
 
 
 def test_policy_from_snapshot_falls_back_to_current_pack_when_rules_missing() -> None:

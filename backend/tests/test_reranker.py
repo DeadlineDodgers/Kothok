@@ -188,7 +188,12 @@ async def test_engine_survives_unexpected_reranker_error() -> None:
     chunks = [
         c
         async for c in engine.stream_answer(
-            AnswerRequest(workspace_id=ws_id, question="Which chunk?", release_version=1)
+            AnswerRequest(
+                workspace_id=ws_id,
+                question="Which chunk?",
+                release_version=1,
+                rules=("Answer only from verified context.",),
+            )
         )
     ]
 
@@ -222,6 +227,7 @@ async def test_engine_runs_reranker_in_chat_and_voice_and_skips_on_cache_hit() -
                     question="Which chunk?",
                     release_version=1,
                     channel=channel,
+                    rules=("Answer only from verified context.",),
                 )
             )
         ]
@@ -252,7 +258,12 @@ async def test_engine_runs_reranker_in_chat_and_voice_and_skips_on_cache_hit() -
     _ = [
         c
         async for c in cached_engine.stream_answer(
-            AnswerRequest(workspace_id=ws_id, question="Cached question", release_version=1)
+            AnswerRequest(
+                workspace_id=ws_id,
+                question="Cached question",
+                release_version=1,
+                rules=("Answer only from verified context.",),
+            )
         )
     ]
     assert reranker_unused.called is False

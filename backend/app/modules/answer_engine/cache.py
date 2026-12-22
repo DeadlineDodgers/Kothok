@@ -27,6 +27,8 @@ def question_hash(question: str) -> str:
 
 def build_exact_cache_key(workspace_id: uuid.UUID, release_version: int, q_hash: str) -> str:
     """Build a tenant- and release-scoped exact cache key (ADR-0026)."""
+    # TODO(#84): include a vertical-rules hash in cache keys (or invalidate on rule changes)
+    # before enabling production answer caching, since a new version can keep the same release.
     return f"kothok:ans:{workspace_id}:{release_version}:{q_hash}"
 
 
