@@ -1,11 +1,18 @@
-"""Stub service returning fixed example data for the F5-1 contract."""
+"""Agent versions and the shared audit log (F5-2); publish and restore are still stubs."""
 
 import uuid
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 
+from sqlalchemy import func, select, text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.db import tenant_session, uuid7
+from app.core.errors import NotFoundError
+from app.modules.agents.models import AgentVersion, AuditLog
 from app.modules.agents.schemas import (
     AgentGenerateRequest,
+    AgentLanguage,
     AgentVersionCreate,
     AgentVersionListResponse,
     AgentVersionRead,
@@ -14,9 +21,13 @@ from app.modules.agents.schemas import (
     AuditLogRead,
     VerticalPackRead,
 )
+from app.modules.auth.schemas import WorkspaceUser
+from app.modules.workspaces.schemas import WorkspaceRead
+from app.modules.workspaces.service import get_workspace
+
+DEFAULT_VOICE = "bn-BD-default"
 
 _STUB_VERSION_ID = uuid.UUID("0193f500-0000-7000-8000-000000000001")
-_STUB_AUDIT_ID = uuid.UUID("0193f500-0000-7000-8000-000000000002")
 _STUB_USER_ID = uuid.UUID("0193f500-0000-7000-8000-000000000003")
 _STUB_TIME = datetime(2026, 12, 18, 0, 0, 0, tzinfo=UTC)
 
@@ -48,16 +59,32 @@ def _example_version(
     )
 
 
+def _to_read(row: AgentVersion) -> AgentVersionRead:
+    return AgentVersionRead.model_validate(row, from_attributes=True)
+
+
 async def list_versions(workspace_id: uuid.UUID) -> AgentVersionListResponse:
-    """List immutable agent versions in the current workspace."""
-    # TODO(#44): query agent_version rows inside tenant_session(workspace_id).
-    return AgentVersionListResponse(items=[_example_version(workspace_id)])
+    """List the workspace's agent versions, newest first."""
+    async with tenant_session(workspace_id) as session:
+        rows = await session.scalars(
+            select(AgentVersion)
+            .where(AgentVersion.workspace_id == workspace_id)
+            .order_by(AgentVersion.version_number.desc())
+        )
+        return AgentVersionListResponse(items=[_to_read(row) for row in rows])
 
 
 async def get_version(workspace_id: uuid.UUID, version_id: uuid.UUID) -> AgentVersionRead:
     """Return a single agent version by ID."""
-    # TODO(#44): fetch agent_version inside tenant_session(workspace_id) or raise NotFoundError.
-    return _example_version(workspace_id, version_id=version_id)
+    async with tenant_session(workspace_id) as session:
+        row = await session.scalar(
+            select(AgentVersion).where(
+                AgentVersion.workspace_id == workspace_id, AgentVersion.id == version_id
+            )
+        )
+        if row is None:
+            raise NotFoundError("Agent version not found")
+        return _to_read(row)
 
 
 def current_knowledge_release(workspace_id: uuid.UUID) -> int:
@@ -67,44 +94,76 @@ def current_knowledge_release(workspace_id: uuid.UUID) -> int:
     return 1
 
 
-async def generate_version(
-    workspace_id: uuid.UUID,
-    actor_id: uuid.UUID,
-    body: AgentGenerateRequest,
-) -> AgentVersionRead:
-    """Generate an initial agent version from vertical defaults."""
-    # TODO(#44): load workspace vertical, build config_snapshot, save draft, and write audit_log.
-    _ = actor_id
-    return _example_version(
-        workspace_id,
-        name=body.name or "Kothok Shop Assistant",
-        knowledge_release=current_knowledge_release(workspace_id),
+async def generate_version(actor: WorkspaceUser, body: AgentGenerateRequest) -> AgentVersionRead:
+    """Save a first draft from the workspace's languages and default greeting."""
+    # TODO(#45): take the defaults from the real vertical pack and approved facts (FR-5.01).
+    workspace = await get_workspace(actor.workspace_id)
+    pack = await get_vertical_pack(actor.workspace_id)
+    return await _save_draft(
+        actor,
+        workspace,
+        AgentVersionCreate(
+            name=body.name or f"{workspace.name[:100]} Assistant",
+            tone=pack.default_tone,
+            voice=DEFAULT_VOICE,
+            greeting=(
+                pack.default_greeting_bn
+                if "bn" in workspace.languages
+                else pack.default_greeting_en
+            ),
+            languages=cast(list[AgentLanguage], workspace.languages),
+        ),
     )
 
 
-async def create_version(
-    workspace_id: uuid.UUID,
-    actor_id: uuid.UUID,
-    body: AgentVersionCreate,
+async def create_version(actor: WorkspaceUser, body: AgentVersionCreate) -> AgentVersionRead:
+    """Save an edited configuration as a new draft; older versions never change (FR-5.04)."""
+    return await _save_draft(actor, await get_workspace(actor.workspace_id), body)
+
+
+async def _save_draft(
+    actor: WorkspaceUser, workspace: WorkspaceRead, config: AgentVersionCreate
 ) -> AgentVersionRead:
-    """Validate and save a new immutable agent version."""
-    # TODO(#44): validate AI disclosure + vertical rules, insert new version, write audit_log.
-    return AgentVersionRead(
-        id=_STUB_VERSION_ID,
-        workspace_id=workspace_id,
-        version_number=2,
-        vertical="ecommerce",
-        name=body.name,
-        tone=body.tone,
-        voice=body.voice,
-        greeting=body.greeting,
-        languages=body.languages,
-        knowledge_release=current_knowledge_release(workspace_id),
-        config_snapshot={"vertical": "ecommerce", "tone": body.tone},
-        status="draft",
-        created_by=actor_id,
-        created_at=_STUB_TIME,
-    )
+    """Insert the next version and its audit entry in one transaction."""
+    release = current_knowledge_release(workspace.id)
+    async with tenant_session(workspace.id) as session:
+        # Saves in one workspace take turns, so two at once get different numbers.
+        await session.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+            {"key": f"agent_version:{workspace.id}"},
+        )
+        latest = await session.scalar(
+            select(func.max(AgentVersion.version_number)).where(
+                AgentVersion.workspace_id == workspace.id
+            )
+        )
+        settings = config.model_dump(mode="json")
+        row = AgentVersion(
+            id=uuid7(),
+            workspace_id=workspace.id,
+            version_number=(latest or 0) + 1,
+            vertical=workspace.vertical,
+            **settings,
+            knowledge_release=release,
+            # TODO(#45): add the vertical pack's rules to the snapshot (FR-5.06).
+            config_snapshot={"vertical": workspace.vertical, **settings},
+            status="draft",
+            created_by=actor.user_id,
+        )
+        session.add(row)
+        await session.flush()
+        await session.refresh(row)
+        await record_audit_event(
+            session,
+            workspace_id=workspace.id,
+            actor_id=actor.user_id,
+            actor_role=actor.role,
+            action="agent_version.created",
+            entity_type="agent_version",
+            entity_id=row.id,
+            details={"version_number": row.version_number, "knowledge_release": release},
+        )
+        return _to_read(row)
 
 
 async def restore_version(
@@ -150,27 +209,21 @@ async def list_audit_logs(
     entity_type: str | None = None,
     limit: int = 50,
 ) -> AuditLogListResponse:
-    """List immutable audit log entries for the current workspace."""
-    # TODO(#44): query audit_log rows inside tenant_session(workspace_id).
-    _ = (entity_type, limit)
-    return AuditLogListResponse(
-        items=[
-            AuditLogRead(
-                id=_STUB_AUDIT_ID,
-                workspace_id=workspace_id,
-                actor_id=_STUB_USER_ID,
-                actor_role="owner",
-                action="agent_version.created",
-                entity_type="agent_version",
-                entity_id=_STUB_VERSION_ID,
-                details={"version_number": 1},
-                created_at=_STUB_TIME,
-            )
-        ]
-    )
+    """List the workspace's audit log entries, newest first."""
+    query = select(AuditLog).where(AuditLog.workspace_id == workspace_id)
+    if entity_type is not None:
+        query = query.where(AuditLog.entity_type == entity_type)
+    async with tenant_session(workspace_id) as session:
+        rows = await session.scalars(
+            query.order_by(AuditLog.created_at.desc(), AuditLog.id.desc()).limit(limit)
+        )
+        return AuditLogListResponse(
+            items=[AuditLogRead.model_validate(row, from_attributes=True) for row in rows]
+        )
 
 
 async def record_audit_event(
+    session: AsyncSession,
     *,
     workspace_id: uuid.UUID,
     actor_id: uuid.UUID,
@@ -180,6 +233,17 @@ async def record_audit_event(
     entity_id: uuid.UUID,
     details: dict[str, Any] | None = None,
 ) -> None:
-    """Shared helper to append an audit_log entry inside the active tenant session."""
-    # TODO(#44): persist AuditLog row inside tenant_session(workspace_id).
-    _ = (workspace_id, actor_id, actor_role, action, entity_type, entity_id, details)
+    """Add an audit entry in the caller's transaction, so change and entry save together."""
+    session.add(
+        AuditLog(
+            id=uuid7(),
+            workspace_id=workspace_id,
+            actor_id=actor_id,
+            actor_role=actor_role,
+            action=action,
+            entity_type=entity_type,
+            entity_id=entity_id,
+            details=details or {},
+        )
+    )
+    await session.flush()

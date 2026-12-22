@@ -1,8 +1,10 @@
 # F5: Agent Builder & Vertical Packs, Design
 
-**Version:** 0.1 · **Date:** 2026-12-18 · **Owner:** Md Hasan Jamil · **Reviewers:** Samidul Islam, Muhammad Rahatul Islam · **Status:** Draft
+**Version:** 0.2 · **Date:** 2026-12-22 · **Owner:** Md Hasan Jamil · **Reviewers:** Samidul Islam, Muhammad Rahatul Islam · **Status:** Draft
 
 Depends on [ADR-0026](../03-decisions/adr/0026-versioned-approved-knowledge.md) (Proposed).
+
+**Build status (F5-2):** slice A is built: both tables, creating, listing and reading versions, the disclosure check, and the audit log. Publish and restore are still stubs until slice B. Vertical pack rules come in F5-3.
 
 ## 1. Summary
 
@@ -84,7 +86,8 @@ erDiagram
   - `reviewer_approved_at` (TIMESTAMPTZ nullable — set by F7's approve endpoint per `FR-7.06`)
   - `created_by` (UUID NOT NULL)
   - `created_at` (TIMESTAMPTZ NOT NULL)
-  - Immutability: `config_snapshot` and `knowledge_release` never change after insert; only `status`, `reviewer_approved_by`, and `reviewer_approved_at` can change.
+  - Immutability: `config_snapshot` and `knowledge_release` never change after insert; only `status`, `reviewer_approved_by`, and `reviewer_approved_at` can change. The database enforces this: the `app` role may update only those three columns and may not delete rows.
+  - `config_snapshot` holds the vertical and the owner's settings for now; F5-3 adds the vertical pack's rules.
   - Indexes: `UNIQUE (workspace_id, version_number)`, `UNIQUE (workspace_id) WHERE status = 'live'` (prevents two concurrent publishes from making two live versions; the second gets `409`), `(workspace_id, status)`.
 - **`audit_log`** (shared across F3, F5, F7, F10):
   - `id` (UUIDv7 PK)
@@ -97,7 +100,7 @@ erDiagram
   - `details` (JSONB NOT NULL DEFAULT `{}`)
   - `created_at` (TIMESTAMPTZ NOT NULL)
   - Indexes: `(workspace_id, created_at DESC)`, `(workspace_id, entity_type, entity_id)`.
-- **Migration name:** Created in F5-2 (not F5-1), e.g. `0005_add_agent_version_and_audit_log.py`.
+- **Migration name:** `0005_add_agent_version_audit_log.py` (F5-2).
 
 ## 6. Behaviour
 
@@ -153,16 +156,17 @@ stateDiagram-v2
 
 | Case | Behaviour |
 |---|---|
-| Greeting does not mention virtual assistant / AI (`FR-5.03`) | Rejected with `422` (`validation_error`) before saving |
+| Greeting does not mention virtual assistant / AI (`FR-5.03`) | Rejected with `422` (`validation_error`, detail type `ai_disclosure_missing`) before saving. The check (`agents/disclosure.py`) needs an AI or virtual word near an assistant word, in Bangla or English, and rejects a denial such as "I am not an AI assistant". It is a phrase check, so unusual wording can be rejected or missed |
 | `bank` or `islamic` version published without `reviewer` approval | Rejected with `409` (`reviewer_approval_required`) |
 | `staff` or `reviewer` tries to create/edit/publish a version | Rejected with `403` (`forbidden`) |
-| Two concurrent edits on the same workspace | `UNIQUE (workspace_id, version_number)` prevents duplicate version numbers |
+| Two concurrent edits on the same workspace | Saves take turns through a per-workspace database lock, so both succeed with different numbers; `UNIQUE (workspace_id, version_number)` is the safety net |
+| The audit entry cannot be written | The version is not saved either (one transaction) |
 | Restoring a `retired` version | Makes that version `live` again (keeping its own config and `knowledge_release`); retires the current `live` version; writes `audit_log` |
 
 ## 9. Security and tenant isolation
 
 - **Role enforcement:** Only `owner` can create, restore, or publish agent versions; `staff` and `reviewer` can read versions and the vertical pack.
-- **Immutable audit log (`NFR-S-06`):** `audit_log` has no `UPDATE` or `DELETE` endpoints; rows are append-only inside `tenant_session`.
+- **Immutable audit log (`NFR-S-06`):** `audit_log` has no `UPDATE` or `DELETE` endpoints, and the `app` database role has no `UPDATE` or `DELETE` right on it. Entries disappear only when the whole workspace is deleted.
 - **Isolation:** Both `agent_version` and `audit_log` have `workspace_id UUID NOT NULL` + `FORCE ROW LEVEL SECURITY` (`enable_rls_sql`).
 
 ## 10. Latency impact
