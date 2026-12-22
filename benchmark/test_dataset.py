@@ -76,7 +76,7 @@ def test_every_group_has_lines_and_an_answerable_question() -> None:
         if item["expected_behaviour"] == "answer"
     }
     assert len(sizes) == 9
-    assert min(sizes.values()) >= 3
+    assert min(sizes.values()) >= 10
     assert answerable == set(sizes)
 
 
