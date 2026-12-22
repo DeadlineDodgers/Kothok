@@ -53,8 +53,8 @@ export function WorkspaceSwitcher() {
         body: { workspace_id: nextWorkspaceId },
       });
       if (data) {
-        setActiveWorkspaceId(data.workspace_id ?? null);
-        router.refresh();
+        // A full reload, so no page keeps data of the old workspace.
+        window.location.reload();
       }
     } finally {
       setSwitching(false);

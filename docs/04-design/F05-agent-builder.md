@@ -30,7 +30,7 @@ Feature F5 lets workspace owners configure their AI agent (name, tone, voice, gr
 
 ## 3. User flow
 
-1. An owner opens **Agent Settings** (`/[locale]/(dashboard)/agent`) in Bangla or English.
+1. An owner opens **Agent Settings** (`/[locale]/(dashboard)/agent`) in Bangla or English. Staff and reviewers see the same form, read-only.
 2. When a workspace has no agent version yet, the owner can generate an initial configuration (`POST /api/v1/agents/generate`) pre-filled from the workspace's vertical pack defaults (`ecommerce`, `bank`, or `islamic`) and current knowledge release.
 3. The owner edits the agent's `name`, `tone`, `voice`, `greeting` (validated to include AI/virtual-assistant disclosure in Bangla or English), and `languages` (`["bn", "en", "mixed"]`).
 4. Saving (`POST /api/v1/agents/versions`) validates the config against its Pydantic/vertical schema (`FR-5.05`), creates a **new** immutable `agent_version` row (`version_number + 1`, `status = "draft"`), and writes an `audit_log` entry (`NFR-S-06`).

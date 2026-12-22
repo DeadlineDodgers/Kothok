@@ -161,6 +161,7 @@
     "saveButton": "Save New Version",
     "saving": "Saving…",
     "saved": "New agent version saved as draft.",
-    "saveError": "Could not save agent version. Please check your inputs and try again."
+    "saveError": "Could not save agent version. Please check your inputs and try again.",
+    "ownerOnlyNotice": "Only workspace owners can change these settings."
   }
 }

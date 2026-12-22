@@ -36,12 +36,15 @@ const PACK = {
   default_greeting_bn: "আমি একটি ভার্চুয়াল অ্যাসিস্ট্যান্ট।",
 };
 
-/** Answer like the API: the saved versions, or the vertical pack. */
-function mockApi(items: object[], pack: object = PACK) {
+/** Answer like the API: the user, the saved versions, or the vertical pack. */
+function mockApi(items: object[], pack: object = PACK, role = "owner") {
+  const answers: Record<string, object> = {
+    "/api/v1/auth/me": { role },
+    "/api/v1/agents/versions": { items },
+    "/api/v1/agents/vertical-pack": pack,
+  };
   getMock.mockImplementation((path: string) =>
-    Promise.resolve({
-      data: path === "/api/v1/agents/vertical-pack" ? pack : { items },
-    }),
+    Promise.resolve({ data: answers[path] }),
   );
 }
 
@@ -177,6 +180,41 @@ describe("AgentSettingsPage (F5-4)", () => {
     );
     expect(screen.queryByLabelText("Agent Name")).not.toBeInTheDocument();
   });
+
+  it("shows an error when the vertical pack cannot be loaded", async () => {
+    getMock.mockImplementation((path: string) =>
+      Promise.resolve({
+        data: {
+          "/api/v1/auth/me": { role: "owner" },
+          "/api/v1/agents/versions": { items: [] },
+        }[path],
+      }),
+    );
+    renderPage();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      enMessages.agentSettings.loadError,
+    );
+    expect(screen.queryByLabelText("Agent Name")).not.toBeInTheDocument();
+  });
+
+  it.each(["staff", "reviewer"])(
+    "lets a %s read the settings but not change them",
+    async (role) => {
+      mockApi([], PACK, role);
+      renderPage();
+
+      expect(await screen.findByLabelText("Greeting")).toBeDisabled();
+      expect(screen.getByLabelText("Agent Name")).toBeDisabled();
+      expect(screen.getByLabelText("Bangla")).toBeDisabled();
+      expect(
+        screen.getByText(enMessages.agentSettings.ownerOnlyNotice),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "Save New Version" }),
+      ).not.toBeInTheDocument();
+    },
+  );
 
   it("disables the button while saving, so a double click saves once", async () => {
     postMock.mockReturnValue(new Promise(() => {}));
