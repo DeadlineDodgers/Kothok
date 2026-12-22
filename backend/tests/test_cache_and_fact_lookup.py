@@ -23,6 +23,7 @@ from app.modules.answer_engine.facts_lookup import (
 )
 from app.modules.answer_engine.interface import AnswerRequest
 from app.modules.answer_engine.retrieval import RetrievedChunk
+from app.providers.base import ChatMessage
 from app.providers.fakes import FakeEmbedder, FakeLLM
 
 
@@ -323,9 +324,172 @@ async def test_ecommerce_product_lookup_by_category_and_price_range() -> None:
     )
 
     assert extract_price_range("১০০০ টাকার নিচে কুর্তি") == (None, 1000)
+    assert extract_price_range("under 1,000") == (None, 1000)
     assert extract_price_range("products 500 to 1200") == (500, 1200)
 
     match = await lookup.lookup(ws_id, "Show product under 1000", release_version=1)
     assert match is not None
     assert "Cotton Kurti: 950 BDT" in match.answer_text
     assert "Silk Sharee" not in match.answer_text
+
+    # Naming a category whose only item is over budget must NOT return other products
+    assert await lookup.lookup(ws_id, "sharee under 1000", release_version=1) is None
+
+
+async def test_fact_lookup_rejects_false_positives_and_respects_bangla() -> None:
+    ws_id = uuid7()
+    lookup = InMemoryFactLookup(
+        [
+            ApprovedFact(
+                id="f-dhaka",
+                workspace_id=ws_id,
+                kind="charge",
+                name="Dhaka delivery",
+                value="60 BDT",
+                name_bn="ঢাকা ডেলিভারি",
+                value_bn="৬০ টাকা",
+                source_id="src-ship",
+                keywords=("ঢাকা", "dhaka"),
+            ),
+            ApprovedFact(
+                id="f-gift",
+                workspace_id=ws_id,
+                kind="price",
+                name="Gift wrap",
+                value="50 BDT",
+                source_id="src-gift",
+                keywords=("gift wrap",),
+            ),
+            ApprovedFact(
+                id="f-hours",
+                workspace_id=ws_id,
+                kind="hours",
+                name="Shop hours",
+                value="10 AM - 8 PM",
+                source_id="src-hours",
+                keywords=("shop hours", "hours"),
+            ),
+        ]
+    )
+
+    # Single-fact fallback removed: Chittagong must not match Dhaka
+    assert await lookup.lookup(ws_id, "Chittagong delivery charge?", release_version=1) is None
+    # Whole-word & dispute guards: "damaged" must not match "dam"; "open" alone != hours
+    assert (
+        await lookup.lookup(ws_id, "I received a damaged shirt, I want a refund", release_version=1)
+        is None
+    )
+    assert (
+        await lookup.lookup(ws_id, "Can I open the box before paying?", release_version=1) is None
+    )
+    # Bangla question gets Bangla text when available, else None (never raw English)
+    bn_hit = await lookup.lookup(ws_id, "ঢাকা ডেলিভারি চার্জ কত?", release_version=1)
+    assert bn_hit is not None
+    assert bn_hit.answer_text == "ঢাকা ডেলিভারি: ৬০ টাকা"
+    assert await lookup.lookup(ws_id, "গিফট র‍্যাপ দাম কত?", release_version=1) is None
+
+
+async def test_cache_and_fact_errors_fall_through_to_search() -> None:
+    class _BrokenCache:
+        async def get_exact(self, *_args: object) -> None:
+            raise ConnectionError("redis down")
+
+        async def get_semantic(self, *_args: object, **_kwargs: object) -> None:
+            raise ConnectionError("redis down")
+
+        async def invalidate_for_fact(self, *_args: object) -> int:
+            return 0
+
+        async def invalidate_for_source(self, *_args: object) -> int:
+            return 0
+
+    class _BrokenFacts:
+        async def lookup(self, *_args: object) -> None:
+            raise ConnectionError("facts db down")
+
+    ws_id = uuid7()
+    src_id = uuid7()
+    chunk = RetrievedChunk(
+        id=uuid7(),
+        source_id=src_id,
+        source_page_id=None,
+        content="Dhaka delivery costs 60 BDT.",
+        heading_path="Delivery",
+        vec_rank=1,
+        trgm_rank=1,
+        rrf_score=0.032,
+    )
+    engine = GroundedAnswerEngine(
+        embedder=FakeEmbedder(),
+        llm=FakeLLM(response_text="60 BDT."),
+        retriever=_RecordingRetriever([chunk]),
+        cache=_BrokenCache(),
+        fact_lookup=_BrokenFacts(),
+    )
+
+    chunks = [
+        c
+        async for c in engine.stream_answer(
+            AnswerRequest(workspace_id=ws_id, question="Dhaka delivery?", release_version=1)
+        )
+    ]
+    assert "".join(c.text for c in chunks) == "60 BDT."
+    assert chunks[-1].sources == (str(src_id),)
+
+
+async def test_invalidate_for_source_and_skip_shortcuts_with_history() -> None:
+    ws_id = uuid7()
+    cache = InMemoryAnswerCache()
+    emb = (1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+    cache.put(
+        ws_id,
+        "How much is it?",
+        CachedAnswer(
+            answer_text="Stale answer",
+            sources=("src-del",),
+            release_from=1,
+            question_embedding=emb,
+        ),
+    )
+
+    # With conversation history, cache and fact lookup are skipped so context is respected
+    sink = InMemoryTraceSink()
+    engine = GroundedAnswerEngine(
+        embedder=FakeEmbedder(),
+        llm=FakeLLM(response_text="From history"),
+        retriever=_RecordingRetriever(
+            [
+                RetrievedChunk(
+                    id=uuid7(),
+                    source_id=uuid7(),
+                    source_page_id=None,
+                    content="Cotton Kurti is 950 BDT.",
+                    heading_path="Catalog",
+                    vec_rank=1,
+                    trgm_rank=1,
+                    rrf_score=0.03,
+                )
+            ]
+        ),
+        cache=cache,
+        trace_sink=sink,
+    )
+    chunks = [
+        c
+        async for c in engine.stream_answer(
+            AnswerRequest(
+                workspace_id=ws_id,
+                question="How much is it?",
+                release_version=1,
+                history=(ChatMessage(role="user", content="Tell me about Cotton Kurti"),),
+            )
+        )
+    ]
+    assert "".join(c.text for c in chunks) == "From history"
+    assert sink.traces[0].metadata["outcome"] == "grounded"
+
+    # Source deletion invalidates both exact and semantic entries citing that source
+    removed = await cache.invalidate_for_source(ws_id, "src-del")
+    assert removed == 2
+    assert await cache.get_exact(ws_id, 1, "How much is it?") is None
+    assert await cache.get_semantic(ws_id, 1, emb, threshold=0.9) is None

@@ -10,17 +10,47 @@ from typing import Literal, Protocol, runtime_checkable
 
 FactKind = Literal["price", "charge", "hours", "branch", "stock", "product"]
 
+_BANGLA_RE = re.compile(r"[\u0980-\u09ff]")
 _BANGLA_DIGITS = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
+_THOUSANDS_COMMA_RE = re.compile(r"(?<=\d),(?=\d)")
 _RANGE_RE = re.compile(r"(\d+)\s*(?:-|to|থেকে)\s*(\d+)", re.IGNORECASE)
 _MAX_PRICE_RE = re.compile(r"(?:under|below|max|<=?)\s*(\d+)|(\d+)\s*(?:টাকার)?\s*(?:নিচে|কম)", re.I)
 _MIN_PRICE_RE = re.compile(r"(?:above|over|min|>=?)\s*(\d+)|(\d+)\s*(?:টাকার)?\s*(?:উপরে|বেশি)", re.I)
 
+_DISPUTE_TERMS: tuple[str, ...] = (
+    "damaged",
+    "broken",
+    "defective",
+    "refund",
+    "return",
+    "missing",
+    "wrong item",
+    "নষ্ট",
+    "ভাঙা",
+    "রিফান্ড",
+    "ফেরত",
+)
+
 _INTENT_KEYWORDS: tuple[tuple[FactKind, tuple[str, ...]], ...] = (
-    ("charge", ("ডেলিভারি চার্জ", "delivery charge", "shipping", "delivery fee", "চার্জ")),
-    ("hours", ("কখন খোলা", "hours", "open", "close", "timing", "সময়")),
+    ("charge", ("ডেলিভারি চার্জ", "delivery charge", "shipping fee", "delivery fee", "চার্জ")),
+    (
+        "hours",
+        (
+            "opening hours",
+            "business hours",
+            "shop hours",
+            "open time",
+            "closing time",
+            "hours",
+            "timing",
+            "কখন খোলা",
+            "খোলার সময়",
+            "বন্ধ কখন",
+        ),
+    ),
     ("branch", ("শাখা", "branch", "ঠিকানা", "address", "location", "শোরুম")),
     ("stock", ("স্টক", "stock", "available", "আছে কি")),
-    ("product", ("category", "ক্যাটাগরি", "product", "পণ্য", "under", "below", "নিচে", "তালিকা")),
+    ("product", ("category", "ক্যাটাগরি", "product", "products", "পণ্য", "under", "below", "নিচে")),
     ("price", ("দাম", "price", "dam", "cost", "কত টাকা")),
 )
 
@@ -35,6 +65,8 @@ class ApprovedFact:
     name: str
     value: str
     source_id: str
+    name_bn: str | None = None
+    value_bn: str | None = None
     category: str = ""
     price_bdt: int | None = None
     keywords: tuple[str, ...] = ()
@@ -49,6 +81,16 @@ class ApprovedFact:
             and self.release_from <= release_version
             and (self.release_to is None or self.release_to > release_version)
         )
+
+    def format_for_question(self, *, is_bangla: bool) -> str | None:
+        """Return localized text, or None if a Bangla question only has English text."""
+        if is_bangla:
+            if self.name_bn and self.value_bn:
+                return f"{self.name_bn}: {self.value_bn}"
+            if _BANGLA_RE.search(self.name) or _BANGLA_RE.search(self.value):
+                return f"{self.name}: {self.value}"
+            return None
+        return f"{self.name}: {self.value}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,18 +114,30 @@ class FactLookup(Protocol):
     ) -> FactMatch | None: ...
 
 
+def _term_matches(question_lower: str, term: str) -> bool:
+    """Use whole-word matching for Latin terms and substring matching for Bangla."""
+    cleaned = term.strip().casefold()
+    if not cleaned:
+        return False
+    if cleaned.isascii():
+        return re.search(rf"\b{re.escape(cleaned)}\b", question_lower) is not None
+    return cleaned in question_lower
+
+
 def detect_fact_intent(question: str) -> FactKind | None:
     """Detect whether a Bangla, English, or Banglish question asks for a structured fact."""
     lower = question.casefold()
+    if any(_term_matches(lower, term) for term in _DISPUTE_TERMS):
+        return None
     for kind, terms in _INTENT_KEYWORDS:
-        if any(term in lower for term in terms):
+        if any(_term_matches(lower, term) for term in terms):
             return kind
     return None
 
 
 def extract_price_range(question: str) -> tuple[int | None, int | None]:
     """Extract optional (min_price, max_price) BDT bounds from a question."""
-    normalized = question.translate(_BANGLA_DIGITS)
+    normalized = _THOUSANDS_COMMA_RE.sub("", question.translate(_BANGLA_DIGITS))
     range_match = _RANGE_RE.search(normalized)
     if range_match:
         low, high = int(range_match.group(1)), int(range_match.group(2))
@@ -101,8 +155,8 @@ def extract_price_range(question: str) -> tuple[int | None, int | None]:
 
 
 def _matches_text(question_lower: str, fact: ApprovedFact) -> bool:
-    candidates = (fact.name, fact.category, *fact.keywords)
-    return any(term and term.casefold() in question_lower for term in candidates)
+    candidates = (fact.name, fact.name_bn or "", fact.category, *fact.keywords)
+    return any(_term_matches(question_lower, term) for term in candidates if term)
 
 
 class NoOpFactLookup:
@@ -138,21 +192,27 @@ class InMemoryFactLookup:
             return None
 
         question_lower = question.casefold()
+        is_bangla = bool(_BANGLA_RE.search(question))
         eligible = [f for f in self._facts if f.is_eligible(workspace_id, release_version)]
         if not eligible:
             return None
 
         if intent == "product":
-            return self._lookup_products(eligible, question, question_lower)
+            return self._lookup_products(eligible, question, question_lower, is_bangla=is_bangla)
 
-        # Prefer exact kind + keyword match; fall back to a unique fact of the same kind.
+        # Require an explicit keyword/name match; never return an unrelated single fact.
         by_kind = [f for f in eligible if f.kind == intent]
-        keyword_hits = [f for f in by_kind if _matches_text(question_lower, f)]
-        matches = keyword_hits if keyword_hits else (by_kind if len(by_kind) == 1 else [])
+        matches = [f for f in by_kind if _matches_text(question_lower, f)]
         if not matches:
             return None
 
-        lines = [f"{f.name}: {f.value}" for f in matches]
+        lines: list[str] = []
+        for fact in matches:
+            rendered = fact.format_for_question(is_bangla=is_bangla)
+            if rendered is None:
+                return None
+            lines.append(rendered)
+
         sources = tuple(dict.fromkeys(f.source_id for f in matches))
         fact_ids = tuple(f.id for f in matches)
         return FactMatch(answer_text="\n".join(lines), sources=sources, fact_ids=fact_ids)
@@ -162,12 +222,16 @@ class InMemoryFactLookup:
         eligible: Sequence[ApprovedFact],
         question: str,
         question_lower: str,
+        *,
+        is_bangla: bool,
     ) -> FactMatch | None:
         products = [f for f in eligible if f.kind == "product"]
         if not products:
             return None
 
         min_price, max_price = extract_price_range(question)
+        has_named_product = any(_matches_text(question_lower, p) for p in products)
+
         filtered: list[ApprovedFact] = []
         for product in products:
             if min_price is not None and (
@@ -178,13 +242,22 @@ class InMemoryFactLookup:
                 product.price_bdt is None or product.price_bdt > max_price
             ):
                 continue
-            text_ok = _matches_text(question_lower, product)
-            if text_ok or min_price is not None or max_price is not None:
+            if has_named_product:
+                if _matches_text(question_lower, product):
+                    filtered.append(product)
+            elif min_price is not None or max_price is not None:
                 filtered.append(product)
 
         if not filtered:
             return None
-        lines = [f"{p.name}: {p.value}" for p in filtered]
+
+        lines: list[str] = []
+        for product in filtered:
+            rendered = product.format_for_question(is_bangla=is_bangla)
+            if rendered is None:
+                return None
+            lines.append(rendered)
+
         sources = tuple(dict.fromkeys(p.source_id for p in filtered))
         fact_ids = tuple(p.id for p in filtered)
         return FactMatch(answer_text="\n".join(lines), sources=sources, fact_ids=fact_ids)

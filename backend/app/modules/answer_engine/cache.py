@@ -85,6 +85,8 @@ class AnswerCache(Protocol):
 
     async def invalidate_for_fact(self, workspace_id: uuid.UUID, fact_id: str) -> int: ...
 
+    async def invalidate_for_source(self, workspace_id: uuid.UUID, source_id: str) -> int: ...
+
 
 class NoOpAnswerCache:
     """Default cache implementation when no cache backend is configured."""
@@ -111,6 +113,10 @@ class NoOpAnswerCache:
 
     async def invalidate_for_fact(self, workspace_id: uuid.UUID, fact_id: str) -> int:
         _ = (workspace_id, fact_id)
+        return 0
+
+    async def invalidate_for_source(self, workspace_id: uuid.UUID, source_id: str) -> int:
+        _ = (workspace_id, source_id)
         return 0
 
 
@@ -190,6 +196,25 @@ class InMemoryAnswerCache:
 
         if workspace_id in self._semantic:
             kept = [e for e in self._semantic[workspace_id] if fact_id not in e.linked_fact_ids]
+            removed += len(self._semantic[workspace_id]) - len(kept)
+            self._semantic[workspace_id] = kept
+        return removed
+
+    async def invalidate_for_source(self, workspace_id: uuid.UUID, source_id: str) -> int:
+        """Remove cached answers whose sources include a deleted source (ADR-0026)."""
+        removed = 0
+        prefix = f"kothok:ans:{workspace_id}:"
+        stale_keys = [
+            key
+            for key, entry in self._exact.items()
+            if key.startswith(prefix) and source_id in entry.sources
+        ]
+        for key in stale_keys:
+            del self._exact[key]
+            removed += 1
+
+        if workspace_id in self._semantic:
+            kept = [e for e in self._semantic[workspace_id] if source_id not in e.sources]
             removed += len(self._semantic[workspace_id]) - len(kept)
             self._semantic[workspace_id] = kept
         return removed
