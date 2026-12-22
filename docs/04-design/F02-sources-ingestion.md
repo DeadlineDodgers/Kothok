@@ -1,6 +1,6 @@
 # F2: Sources, Ingestion & Vocabulary, Design
 
-**Version:** 0.1 · **Date:** 2026-12-18 · **Owner:** Md Hasan Jamil · **Reviewers:** Samidul Islam, Muhammad Rahatul Islam · **Status:** Draft
+**Version:** 0.2 · **Date:** 2026-12-22 · **Owner:** Md Hasan Jamil · **Reviewers:** Samidul Islam, Muhammad Rahatul Islam · **Status:** Draft
 
 Depends on [ADR-0026](../03-decisions/adr/0026-versioned-approved-knowledge.md) (pending acceptance).
 
@@ -60,9 +60,9 @@ All routes live under `/api/v1`, require a signed-in user (`current_user`), and 
 | POST | `/api/v1/vocabulary` | `VocabularyCreate` (`term`, `variants`, `pronunciation`) | `VocabularyRead` (`201`) | owner, staff |
 | DELETE | `/api/v1/vocabulary/{id}` | Path: `id` (`UUID`) | `204 No Content` | owner, staff |
 
-**Manual notes (`POST /api/v1/sources/manual`):** Stored as a `source` with `kind = "manual"`. Its text is stored in `source_page` and split into `knowledge_chunk` rows (with `review_status = "pending"`). Structured key-value facts and approvals remain in F3.
+**Manual notes (`POST /api/v1/sources/manual`):** Stored as a `source` with `kind = "manual"`. Its text is stored in `source_page` and split into `knowledge_chunk` rows (with `review_status = "pending"`). Structured key-value facts and approvals remain in F3. The API saves the source and its one page together, then queues `chunk_source_job`. The job puts the note's title first in every chunk (`content` and `heading_path`), because search and the reviewer only see the chunk.
 
-**Error codes:** `400` (unsupported file type or invalid URL), `401` (not signed in), `403` (insufficient role), `404` (source or term not found in this workspace), `413` (file exceeds 20 MB), `422` (validation error, or URL blocked by SSRF guard).
+**Error codes:** `400` (unsupported file type or invalid URL), `401` (not signed in), `403` (insufficient role), `404` (source or term not found in this workspace), `409` (the term is already in the vocabulary), `413` (file exceeds 20 MB), `422` (validation error, or URL blocked by SSRF guard).
 
 ## 5. Data model changes
 
@@ -86,8 +86,8 @@ erDiagram
   - *Chunking rules:* split by Markdown headings, plain-text title lines (nested under Markdown headings), lists, tables, and CSV rows (each row keeps its column names, for example `PRICE: 450`). The nearest heading is repeated as the first line of `content` so keyword search finds it; a heading with no text under it is kept as its own chunk. Tiny pieces (under 80 characters) merge only with the next piece of the **same** section. Long sections split at `।` `.` `?` `!` followed by a space, never inside `Tk. 60` or `১.৫`; target size 1,200 characters, at most 20,000 chunks per source.
   - *Re-chunking and reviewed chunks (ADR-0026):* `chunk_source_job` deletes and rewrites only `pending` chunks. `ingest_file_job` does not replace a source's pages when any of its chunks has left `pending`, because deleting pages would cascade to approved chunks that a published knowledge release may use.
   - *Decision (embedding column):* `knowledge_chunk.embedding` is added as untyped `vector NULL` (with no fixed dimension and no HNSW index) so F4's `retrieval.sql` can query the table immediately while F11-3 still chooses the embedding model. Once F11-3 picks the model dimension `N`, F4 alters the column to `vector(N)` and creates the HNSW index.
-- **`vocabulary_term`**: `id` (UUIDv7 PK), `workspace_id` (UUID NOT NULL), `term` (TEXT), `variants` (TEXT[] / JSONB list of strings), `pronunciation` (TEXT nullable), `created_at` (TIMESTAMPTZ). Index: `(workspace_id, term)`.
-- **Migration name:** `0002_add_source_table.py` (F2-2: `source` table + RLS), `0003_add_source_page_table.py` (F2-3: `source_page`), `0004_add_knowledge_chunk_table.py` (F2-5: `knowledge_chunk`). `vocabulary_term` is added in F2-6.
+- **`vocabulary_term`**: `id` (UUIDv7 PK), `workspace_id` (UUID NOT NULL), `term` (VARCHAR 120), `variants` (JSONB list of up to 20 strings), `pronunciation` (VARCHAR 200 nullable), `created_at` (TIMESTAMPTZ). Unique index: `(workspace_id, lower(term))`, so `bKash` and `BKASH` cannot both be added. *(Implemented in F2-6 via `0006_add_vocabulary_term_table.py`, without FK to `workspace` until #54, like `source`.)*
+- **Migration name:** `0002_add_source_table.py` (F2-2: `source` table + RLS), `0003_add_source_page_table.py` (F2-3: `source_page`), `0004_add_knowledge_chunk_table.py` (F2-5: `knowledge_chunk`). `0006_add_vocabulary_term_table.py` (F2-6: `vocabulary_term`).
 
 ## 6. Behaviour
 
@@ -136,6 +136,7 @@ stateDiagram-v2
 | URL resolves to private/loopback/metadata IP (or redirects to one) | Blocked by SSRF guard; source marked `failed` with reason (`NFR-S-04`) |
 | Legacy non-Unicode Bangla font (e.g., Bijoy) detected | `source_page.is_legacy_bangla = true`; UI shows warning (`FR-2.05`) |
 | Empty page or unreadable/corrupt PDF | Source marked `failed` with clear `error_reason` (`FR-2.08`) |
+| Queue is down when a file or note is added | Source marked `failed` with a reason to try again (`FR-2.08`) |
 | Source deleted while `processing` | Cascade delete removes rows; worker checks source existence before committing (`FR-2.11`) |
 
 ## 9. Security and tenant isolation

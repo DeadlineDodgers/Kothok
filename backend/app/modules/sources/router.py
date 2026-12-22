@@ -95,9 +95,16 @@ async def upload_file_source(
 async def add_manual_source(
     body: SourceManualCreate,
     user: WorkspaceUser = Depends(require_role("owner", "staff")),  # noqa: B008
+    settings: Settings = Depends(get_settings),  # noqa: B008
+    queue: JobQueue = Depends(get_job_queue),  # noqa: B008
 ) -> SourceRead:
     """Add a manual note as a knowledge source."""
-    return await service.create_manual_source(user.workspace_id, body)
+    return await service.create_manual_source(
+        user.workspace_id,
+        body,
+        database_url=settings.database_url,
+        queue=queue,
+    )
 
 
 @router.get("/sources", response_model=SourceListResponse)
@@ -150,25 +157,32 @@ async def delete_source(
 @router.get("/vocabulary", response_model=VocabularyListResponse)
 async def list_vocabulary(
     user: WorkspaceUser = Depends(current_workspace_user),  # noqa: B008
+    settings: Settings = Depends(get_settings),  # noqa: B008
 ) -> VocabularyListResponse:
     """List vocabulary terms for the signed-in workspace."""
-    return await service.list_vocabulary(user.workspace_id)
+    return await service.list_vocabulary(user.workspace_id, database_url=settings.database_url)
 
 
 @router.post("/vocabulary", response_model=VocabularyRead, status_code=status.HTTP_201_CREATED)
 async def add_vocabulary_term(
     body: VocabularyCreate,
     user: WorkspaceUser = Depends(require_role("owner", "staff")),  # noqa: B008
+    settings: Settings = Depends(get_settings),  # noqa: B008
 ) -> VocabularyRead:
     """Add a vocabulary term with spelling variants and pronunciation."""
-    return await service.create_vocabulary_term(user.workspace_id, body)
+    return await service.create_vocabulary_term(
+        user.workspace_id, body, database_url=settings.database_url
+    )
 
 
 @router.delete("/vocabulary/{term_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_vocabulary_term(
     term_id: uuid.UUID,
     user: WorkspaceUser = Depends(require_role("owner", "staff")),  # noqa: B008
+    settings: Settings = Depends(get_settings),  # noqa: B008
 ) -> Response:
     """Delete a vocabulary term."""
-    await service.delete_vocabulary_term(user.workspace_id, term_id)
+    await service.delete_vocabulary_term(
+        user.workspace_id, term_id, database_url=settings.database_url
+    )
     return Response(status_code=status.HTTP_204_NO_CONTENT)

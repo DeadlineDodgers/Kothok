@@ -1,17 +1,20 @@
-"""Source CRUD service (F2-2, F2-3) with upload and S3 storage support."""
+"""Sources and vocabulary service: URLs, uploads, manual notes, and terms (F2)."""
 
+import hashlib
 import uuid
 from functools import lru_cache
 
-from sqlalchemy import select
+from sqlalchemy import delete, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.db import create_engine, tenant_session, uuid7
-from app.core.errors import AppError, NotFoundError
+from app.core.errors import ConflictError, NotFoundError
 from app.core.logging import get_logger
 from app.core.queue import INGEST_QUEUE, JobQueue
 from app.core.storage import FileStorage
-from app.modules.sources.models import Source
+from app.modules.sources.models import Source, SourcePage, VocabularyTerm
+from app.modules.sources.parsers import detect_legacy_bangla
 from app.modules.sources.schemas import (
     SourceKind,
     SourceListResponse,
@@ -29,6 +32,9 @@ _logger = get_logger(__name__)
 
 INGEST_FILE_JOB = "ingest_file_job"
 """arq function name for the file ingestion job."""
+
+CHUNK_SOURCE_JOB = "chunk_source_job"
+"""arq function name for the job that chunks already saved pages."""
 
 QUEUE_FAILURE_REASON = "Could not start processing, please try again"
 """Shown to the user when the job could not be queued (FR-2.08)."""
@@ -54,6 +60,10 @@ def _to_read(row: Source) -> SourceRead:
         created_at=row.created_at,
         updated_at=row.updated_at,
     )
+
+
+def _to_vocabulary_read(row: VocabularyTerm) -> VocabularyRead:
+    return VocabularyRead.model_validate(row, from_attributes=True)
 
 
 async def create_url_source(
@@ -128,26 +138,35 @@ async def create_upload_source(
             )
         raise exc
 
+    return await _enqueue_or_fail(INGEST_FILE_JOB, read, database_url=database_url, queue=queue)
+
+
+async def _enqueue_or_fail(
+    job_name: str,
+    source: SourceRead,
+    *,
+    database_url: str,
+    queue: JobQueue,
+) -> SourceRead:
+    """Queue the job for a saved source, or mark the source failed if the queue is down."""
     try:
         await queue.enqueue(
-            INGEST_FILE_JOB,
-            str(workspace_id),
-            str(source_id),
-            job_id=str(source_id),
+            job_name,
+            str(source.workspace_id),
+            str(source.id),
+            job_id=str(source.id),
             queue_name=INGEST_QUEUE,
         )
     except Exception as exc:  # noqa: BLE001 - the source must not stay pending forever
-        _logger.error("ingest_enqueue_failed", source_id=str(source_id), error=str(exc))
+        _logger.error("ingest_enqueue_failed", source_id=str(source.id), error=str(exc))
         await _mark_source_failed(
-            workspace_id,
-            source_id,
+            source.workspace_id,
+            source.id,
             QUEUE_FAILURE_REASON,
             database_url=database_url,
         )
-        failed = await get_source(workspace_id, source_id, database_url=database_url)
-        return failed
-
-    return read
+        return await get_source(source.workspace_id, source.id, database_url=database_url)
+    return source
 
 
 async def _mark_source_failed(
@@ -169,11 +188,39 @@ async def _mark_source_failed(
         row.error_reason = reason
 
 
-async def create_manual_source(workspace_id: uuid.UUID, body: SourceManualCreate) -> SourceRead:
-    """Store a manual note as a source and enqueue chunk_source_job."""
-    # TODO(#29): persist manual source + source_page and enqueue chunk_source_job.
-    _ = (workspace_id, body)
-    raise AppError("Manual source is not implemented yet", code="not_implemented", status_code=501)
+async def create_manual_source(
+    workspace_id: uuid.UUID,
+    body: SourceManualCreate,
+    *,
+    database_url: str,
+    queue: JobQueue,
+) -> SourceRead:
+    """Save a typed note as a source with one page, and queue the chunking job (FR-2.06)."""
+    factory = _session_factory_for_url(database_url)
+    async with tenant_session(workspace_id, session_factory=factory) as session:
+        row = Source(
+            workspace_id=workspace_id,
+            kind="manual",
+            title=body.title,
+            status="pending",
+            page_count=1,
+        )
+        session.add(row)
+        await session.flush()
+        session.add(
+            SourcePage(
+                workspace_id=workspace_id,
+                source_id=row.id,
+                content_hash=hashlib.sha256(body.content.encode("utf-8")).hexdigest(),
+                title=body.title,
+                raw_text=body.content,
+                is_legacy_bangla=detect_legacy_bangla(body.content),
+            )
+        )
+        await session.refresh(row)
+        read = _to_read(row)
+
+    return await _enqueue_or_fail(CHUNK_SOURCE_JOB, read, database_url=database_url, queue=queue)
 
 
 async def list_sources(
@@ -240,25 +287,44 @@ async def delete_source(
             _logger.error("source_file_delete_failed", s3_key=s3_key, error=str(exc))
 
 
-async def list_vocabulary(workspace_id: uuid.UUID) -> VocabularyListResponse:
-    """List vocabulary terms for the current workspace."""
-    # TODO(#29): query vocabulary_term rows inside tenant_session(workspace_id).
-    _ = workspace_id
-    raise AppError("Vocabulary is not implemented yet", code="not_implemented", status_code=501)
+async def list_vocabulary(workspace_id: uuid.UUID, *, database_url: str) -> VocabularyListResponse:
+    """List vocabulary terms in the current workspace, in alphabetical order."""
+    factory = _session_factory_for_url(database_url)
+    stmt = select(VocabularyTerm).order_by(func.lower(VocabularyTerm.term))
+    async with tenant_session(workspace_id, session_factory=factory) as session:
+        rows = (await session.scalars(stmt)).all()
+        return VocabularyListResponse(items=[_to_vocabulary_read(r) for r in rows])
 
 
 async def create_vocabulary_term(
     workspace_id: uuid.UUID,
     body: VocabularyCreate,
+    *,
+    database_url: str,
 ) -> VocabularyRead:
-    """Add a vocabulary term to the current workspace."""
-    # TODO(#29): insert vocabulary_term inside tenant_session(workspace_id).
-    _ = (workspace_id, body)
-    raise AppError("Vocabulary is not implemented yet", code="not_implemented", status_code=501)
+    """Add a term to the current workspace; the same term twice is a conflict (FR-2.07)."""
+    factory = _session_factory_for_url(database_url)
+    try:
+        async with tenant_session(workspace_id, session_factory=factory) as session:
+            row = VocabularyTerm(workspace_id=workspace_id, **body.model_dump())
+            session.add(row)
+            await session.flush()
+            await session.refresh(row)
+            return _to_vocabulary_read(row)
+    except IntegrityError as exc:
+        if "uq_vocabulary_term_ws_term" not in str(exc.orig):
+            raise
+        raise ConflictError(
+            "This term is already in your vocabulary", code="vocabulary_term_exists"
+        ) from exc
 
 
-async def delete_vocabulary_term(workspace_id: uuid.UUID, term_id: uuid.UUID) -> None:
-    """Delete a vocabulary term from the current workspace."""
-    # TODO(#29): delete vocabulary_term inside tenant_session(workspace_id).
-    _ = (workspace_id, term_id)
-    raise AppError("Vocabulary is not implemented yet", code="not_implemented", status_code=501)
+async def delete_vocabulary_term(
+    workspace_id: uuid.UUID, term_id: uuid.UUID, *, database_url: str
+) -> None:
+    """Delete a vocabulary term from the current workspace or raise NotFoundError."""
+    factory = _session_factory_for_url(database_url)
+    stmt = delete(VocabularyTerm).where(VocabularyTerm.id == term_id).returning(VocabularyTerm.id)
+    async with tenant_session(workspace_id, session_factory=factory) as session:
+        if await session.scalar(stmt) is None:
+            raise NotFoundError("Vocabulary term not found")

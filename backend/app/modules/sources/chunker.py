@@ -173,13 +173,30 @@ def _parse_markdown_table(lines: list[str]) -> list[str]:
     return out or ["\n".join(lines)]
 
 
+def _with_doc_title(draft: ChunkDraft, title: str) -> ChunkDraft:
+    """Put the title first in the text and the heading path, unless it is already there."""
+    key = title.casefold()
+    content, path = draft.content, draft.heading_path
+    if content.split("\n", 1)[0].strip().casefold() != key:
+        content = f"{title}\n{content}"
+    if path is None:
+        path = title
+    elif path.casefold() != key and not path.casefold().startswith(f"{key} > "):
+        path = f"{title} > {path}"
+    return ChunkDraft(content=content, heading_path=path)
+
+
 def chunk_text(
     raw_text: str,
     *,
     is_csv: bool = False,
     max_chars: int = MAX_CHUNK_CHARS,
+    doc_title: str | None = None,
 ) -> list[ChunkDraft]:
-    """Split NFC-normalized text into structure-aware chunks keeping heading_path."""
+    """Split NFC-normalized text into structure-aware chunks keeping heading_path.
+
+    `doc_title` is repeated in every chunk, for texts whose title is not in the text itself.
+    """
     text = unicodedata.normalize("NFC", raw_text).strip()
     if not text:
         return []
@@ -303,14 +320,16 @@ def chunk_text(
         else:
             merged.append((carry_heading, carry_text))
 
+    top = " ".join(unicodedata.normalize("NFC", doc_title or "").split())
     result: list[ChunkDraft] = []
     for heading, body in merged:
         # Repeat the nearest heading in the text so keyword search can find it.
         title = heading.rsplit(" > ", 1)[-1] if heading else ""
         if title and body.startswith(title):
             title = ""
-        budget = max_chars - (len(title) + 1 if title else 0)
+        budget = max_chars - (len(title) + 1 if title else 0) - (len(top) + 1 if top else 0)
         for part in _split_long_text(body, budget):
             content = f"{title}\n{part}" if title else part
-            result.append(ChunkDraft(content=content, heading_path=heading))
+            draft = ChunkDraft(content=content, heading_path=heading)
+            result.append(_with_doc_title(draft, top) if top else draft)
     return result

@@ -1,16 +1,51 @@
 """Pydantic v2 request and response contracts for sources and vocabulary (F2-1)."""
 
+import unicodedata
 import uuid
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl, UrlConstraints
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    HttpUrl,
+    StringConstraints,
+    UrlConstraints,
+    model_validator,
+)
 
 SourceKind = Literal["url", "file", "manual"]
 SourceStatus = Literal["pending", "processing", "done", "failed"]
 HttpOrHttpsUrl = Annotated[
     HttpUrl,
     UrlConstraints(allowed_schemes=["http", "https"], max_length=2000),
+]
+
+
+def _clean_text(value: Any) -> Any:
+    """Normalize Bangla to NFC (NFR-L-02) and drop NUL, which PostgreSQL cannot store."""
+    if isinstance(value, str):
+        return unicodedata.normalize("NFC", value.replace("\x00", ""))
+    return value
+
+
+# Cleaning runs before the length checks, because NFC can make Bangla text longer.
+Term = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=120),
+    BeforeValidator(_clean_text),
+]
+ShortText = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=200),
+    BeforeValidator(_clean_text),
+]
+NoteText = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=50_000),
+    BeforeValidator(_clean_text),
 ]
 
 
@@ -26,8 +61,10 @@ class SourceUrlCreate(BaseModel):
 class SourceManualCreate(BaseModel):
     """Request body for adding a manual note source."""
 
-    title: str = Field(min_length=1, max_length=200)
-    content: str = Field(min_length=1, max_length=50_000)
+    model_config = ConfigDict(extra="forbid")
+
+    title: ShortText
+    content: NoteText
 
 
 class SourceRead(BaseModel):
@@ -55,9 +92,18 @@ class SourceListResponse(BaseModel):
 class VocabularyCreate(BaseModel):
     """Request body for adding a domain vocabulary term."""
 
-    term: str = Field(min_length=1, max_length=120)
-    variants: list[str] = Field(default_factory=list)
-    pronunciation: str | None = Field(default=None, max_length=200)
+    model_config = ConfigDict(extra="forbid")
+
+    term: Term
+    variants: list[Term] = Field(default_factory=list, max_length=20)
+    pronunciation: ShortText | None = None
+
+    @model_validator(mode="after")
+    def _drop_repeated_variants(self) -> "VocabularyCreate":
+        unique = {variant.casefold(): variant for variant in reversed(self.variants)}
+        unique.pop(self.term.casefold(), None)
+        self.variants = list(reversed(unique.values()))
+        return self
 
 
 class VocabularyRead(BaseModel):
