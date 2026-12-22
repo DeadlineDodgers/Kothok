@@ -1,6 +1,6 @@
 """E-commerce vertical pack (VR-E-01..VR-E-04)."""
 
-from app.verticals.base import VerticalPack
+from app.verticals.base import COMMON_HANDOFF_TRIGGERS, VerticalPack
 
 ECOMMERCE_PACK = VerticalPack(
     vertical="ecommerce",
@@ -13,8 +13,7 @@ ECOMMERCE_PACK = VerticalPack(
     handoff_triggers=(
         "payment_dispute",
         "damaged_or_wrong_item",
-        "customer_requests_human",
-        "repeated_unknown_answer",
+        *COMMON_HANDOFF_TRIGGERS,
     ),
     rules=(
         "Never state a price, discount, delivery charge, or stock level not in "

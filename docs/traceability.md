@@ -1,6 +1,6 @@
 # Traceability Matrix
 
-**Version:** 0.18 · **Date:** 2026-12-22 · **Owner:** Architecture steward · **Status:** Draft
+**Version:** 0.19 · **Date:** 2026-12-22 · **Owner:** Architecture steward · **Status:** Draft
 
 Every requirement in the [SRS](01-requirements/srs.md) traces to a feature, a design, code, and a test. A row is complete only when every column is filled. Update the row in the same PR that implements or tests the requirement.
 
@@ -60,12 +60,12 @@ Status values: `Planned` → `Designed` → `In progress` → `Implemented` → 
 | FR-4.11 | The system shall not serve a cached answer linked to a fact in any… | P1 | F4 (F4-5) | `04-design/F04-answer-engine.md` | #35 | `answer_engine/cache.py` (`invalidate_for_fact`) | `tests/test_cache_and_fact_lookup.py` | In progress |
 | FR-4.12 | The system shall not state that an action (order placed, card block… | P1 | F4 (F4-3) | `04-design/F04-answer-engine.md` | #35 | `answer_engine/prompts/grounded.py` (`SYSTEM_PROMPT`) | `tests/test_grounded_answer_engine.py` | Implemented |
 | FR-4.13 | The system shall treat retrieved and crawled text as data and shall… | P1 | F4 (F4-3) | `04-design/F04-answer-engine.md` | #35 | `answer_engine/prompts/grounded.py` (`format_context_blocks`) | `tests/test_grounded_answer_engine.py` | Implemented |
-| FR-5.01 | The system shall generate an agent configuration from the approved… | P1 | F5 | `04-design/F05-agent-builder.md` | #43 | | | Designed |
+| FR-5.01 | The system shall generate an agent configuration from the approved… | P1 | F5 | `04-design/F05-agent-builder.md` | #45 | `backend/app/modules/agents/service.py` (`generate_version`) | `backend/tests/test_vertical_packs.py` | In progress |
 | FR-5.02 | The system shall let the owner set the agent's name, tone, voice, g… | P1 | F5 | `04-design/F05-agent-builder.md` | #43, #44 | `backend/app/modules/agents/service.py`, `schemas.py` | `backend/tests/test_agents_api.py` | In progress |
 | FR-5.03 | Every agent greeting shall disclose that the customer is talking to… | P1 | F5 | `04-design/F05-agent-builder.md` | #43, #44 | `backend/app/modules/agents/disclosure.py`, `schemas.py` | `backend/tests/test_agents_disclosure.py`, `test_agents_contract.py` | In progress |
 | FR-5.04 | The system shall store every configuration change as a new, immutab… | P1 | F5 | `04-design/F05-agent-builder.md` | #43, #44 | `backend/app/modules/agents/models.py`, `service.py`, `0005_add_agent_version_audit_log.py` | `backend/tests/test_agents_api.py`, `test_agents_publish.py` | In progress |
 | FR-5.05 | The system shall validate every agent configuration against its sch… | P1 | F5 | `04-design/F05-agent-builder.md` | #43, #44 | `backend/app/modules/agents/schemas.py` | `backend/tests/test_agents_contract.py` | In progress |
-| FR-5.06 | The system shall apply the vertical pack's restricted topics, hando… | P1 | F5 | `04-design/F05-agent-builder.md` | #43 | | | Designed |
+| FR-5.06 | The system shall apply the vertical pack's restricted topics, hando… | P1 | F5 | `04-design/F05-agent-builder.md` | #45 | `backend/app/verticals/`, `backend/app/modules/agents/service.py` | `backend/tests/test_vertical_packs.py` | In progress |
 | FR-5.07 | Each agent version shall answer only from the set of approved facts… | P1 | F5 | `04-design/F05-agent-builder.md` | #43, #44 | `backend/app/modules/agents/service.py` (`live_knowledge_release`), `backend/app/modules/conversations/ws.py` | `backend/tests/test_agents_publish.py`, `test_chat_ws.py` | In progress |
 | FR-6.01 | The system shall generate test scenarios from approved facts, missi… | P1 | F6 | `04-design/F06-test-generation.md` | | | | Planned |
 | FR-6.02 | The system shall generate scenarios in Bangla, English, and mixed l… | P1 | F6 | `04-design/F06-test-generation.md` | | | | Planned |
@@ -158,19 +158,19 @@ Status values: `Planned` → `Designed` → `In progress` → `Implemented` → 
 | NFR-L-02 | The system shall store and display Bangla text as Unicode without c… | P1 | F0 (F0-6), F2 (F2-3) | architecture.md §5.2 | #7, #26 | frontend/src/app/globals.css (@fontsource/noto-sans-bengali); modules/sources/parsers.py (NFC normalisation) | frontend/src/i18n/messages.test.ts; tests/test_sources_parsers.py, tests/test_sources_jobs.py | Implemented |
 | NFR-L-03 | All dashboard and widget text shall be translatable, with complete… | P1 | F0 (F0-6) | ADR-0020 | #7 | frontend/messages/bn.json, frontend/messages/en.json, frontend/eslint.config.mjs | frontend/src/i18n/messages.test.ts | In progress |
 | NFR-L-04 | The selected STT provider's word error rate on the Bangla benchmark… | P1 | Cross-cutting | architecture.md | | | | Planned |
-| VR-E-01 | The e-commerce agent shall not state a price, discount, delivery ch… | P1 | F5, F6 | vertical pack design (F5) | | | | Planned |
+| VR-E-01 | The e-commerce agent shall not state a price, discount, delivery ch… | P1 | F5, F6 | `04-design/F05-agent-builder.md` | #45 | `backend/app/verticals/ecommerce.py` | `backend/tests/test_vertical_packs.py` | In progress |
 | VR-E-02 | The e-commerce agent shall find products by name, category, and pri… | P1 | F4 (F4-5), F5, F6 | `04-design/F04-answer-engine.md`, vertical pack design (F5) | #35 | `answer_engine/facts_lookup.py` (`_lookup_products`) | `tests/test_cache_and_fact_lookup.py` | In progress |
-| VR-E-03 | The e-commerce agent shall answer delivery, return, and refund poli… | P1 | F5, F6 | vertical pack design (F5) | | | | Planned |
-| VR-E-04 | The e-commerce agent shall hand off payment disputes and damaged-go… | P1 | F5, F6 | vertical pack design (F5) | | | | Planned |
+| VR-E-03 | The e-commerce agent shall answer delivery, return, and refund poli… | P1 | F5, F6 | `04-design/F05-agent-builder.md` | #45 | `backend/app/verticals/ecommerce.py` | `backend/tests/test_vertical_packs.py` | In progress |
+| VR-E-04 | The e-commerce agent shall hand off payment disputes and damaged-go… | P1 | F5, F6 | `04-design/F05-agent-builder.md` | #45 | `backend/app/verticals/ecommerce.py` | `backend/tests/test_vertical_packs.py` | In progress |
 | VR-E-05 | The e-commerce agent shall report order status through a connected… | P2 | F5, F6 | vertical pack design (F5) | | | | Planned |
 | VR-E-06 | The e-commerce agent shall confirm cash-on-delivery orders through… | P2 | F5, F6 | vertical pack design (F5) | | | | Planned |
-| VR-B-01 | The bank agent shall not disclose or request personal account infor… | P1 | F5, F6, F10 | vertical pack design (F5) | | | | Planned |
-| VR-B-02 | The bank agent shall immediately hand off reports of lost or stolen… | P1 | F5, F6, F10 | vertical pack design (F5) | | | | Planned |
-| VR-B-03 | The bank agent shall not give investment or personal financial advi… | P1 | F5, F6, F10 | vertical pack design (F5) | | | | Planned |
+| VR-B-01 | The bank agent shall not disclose or request personal account infor… | P1 | F5, F6, F10 | `04-design/F05-agent-builder.md` | #45 | `backend/app/verticals/bank.py` | `backend/tests/test_vertical_packs.py` | In progress |
+| VR-B-02 | The bank agent shall immediately hand off reports of lost or stolen… | P1 | F5, F6, F10 | `04-design/F05-agent-builder.md` | #45 | `backend/app/verticals/bank.py` | `backend/tests/test_vertical_packs.py` | In progress |
+| VR-B-03 | The bank agent shall not give investment or personal financial advi… | P1 | F5, F6, F10 | `04-design/F05-agent-builder.md` | #45 | `backend/app/verticals/bank.py` | `backend/tests/test_vertical_packs.py` | In progress |
 | VR-B-04 | A bank agent version shall not become Ready without approval by a w… | P1 | F5, F6, F10 | `04-design/F05-agent-builder.md` | #44 | `backend/app/modules/agents/service.py` (`_make_live` checks the approval) | `backend/tests/test_agents_publish.py` | In progress |
 | VR-B-05 | The system shall keep an audit log of every bank conversation and e… | P2 | F5, F6, F10 | vertical pack design (F5) | | | | Planned |
 | VR-B-06 | The system shall offer storage of a bank workspace's data in Bangla… | P3 | F5, F6, F10 | vertical pack design (F5) | | | | Planned |
-| VR-I-01 | The Islamic agent shall answer only from the site's approved conten… | P1 | F5, F6 | vertical pack design (F5) | | | | Planned |
-| VR-I-02 | The Islamic agent shall not issue a new religious ruling; for quest… | P1 | F5, F6 | vertical pack design (F5) | | | | Planned |
+| VR-I-01 | The Islamic agent shall answer only from the site's approved conten… | P1 | F5, F6 | `04-design/F05-agent-builder.md` | #45 | `backend/app/verticals/islamic.py` | `backend/tests/test_vertical_packs.py` | In progress |
+| VR-I-02 | The Islamic agent shall not issue a new religious ruling; for quest… | P1 | F5, F6 | `04-design/F05-agent-builder.md` | #45 | `backend/app/verticals/islamic.py` | `backend/tests/test_vertical_packs.py` | In progress |
 | VR-I-03 | An Islamic agent version shall not become Ready without approval by… | P1 | F5, F6 | `04-design/F05-agent-builder.md` | #44 | `backend/app/modules/agents/service.py` (`_make_live` checks the approval) | `backend/tests/test_agents_publish.py` | In progress |
 | VR-I-04 | The system shall pronounce Arabic terms in the workspace vocabulary… | P1 | F5, F6 | vertical pack design (F5) | | | | Planned |

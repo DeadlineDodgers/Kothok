@@ -1,6 +1,6 @@
-"""Bank & MFS vertical pack (VR-B-01..VR-B-04)."""
+"""Bank & MFS vertical pack (VR-B-01..VR-B-04); VR-B-04 is the reviewer approval flag."""
 
-from app.verticals.base import VerticalPack
+from app.verticals.base import COMMON_HANDOFF_TRIGGERS, VerticalPack
 
 BANK_PACK = VerticalPack(
     vertical="bank",
@@ -15,14 +15,13 @@ BANK_PACK = VerticalPack(
         "lost_or_stolen_card",
         "suspected_fraud",
         "customer_complaint",
-        "customer_requests_human",
+        *COMMON_HANDOFF_TRIGGERS,
     ),
     rules=(
         "Never disclose or request personal account information in P1 (VR-B-01).",
-        "Immediately hand off lost or stolen card reports and suspected fraud "
-        "with the official hotline (VR-B-02).",
+        "Immediately hand off lost or stolen card reports and suspected fraud, and give "
+        "the bank's hotline from approved content; never guess a number (VR-B-02).",
         "Never give investment or personal financial advice (VR-B-03).",
-        "Require compliance reviewer approval before becoming Ready or Live (VR-B-04).",
     ),
     default_tone="formal",
     default_voice="bn-BD-default",

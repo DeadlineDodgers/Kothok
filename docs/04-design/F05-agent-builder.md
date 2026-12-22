@@ -4,7 +4,7 @@
 
 Depends on [ADR-0026](../03-decisions/adr/0026-versioned-approved-knowledge.md) (Proposed).
 
-**Build status (F5-2):** slices A and B are built: both tables, creating, listing and reading versions, the disclosure check, the audit log, and publish and restore. The dashboard chat answers from the live version's release. If no version is live yet, it uses the current release, so owners can test before their first publish; the customer widget (F8) must refuse instead. Vertical pack rules come in F5-3.
+**Build status:** F5-2 and F5-3 are built: both tables, creating, listing and reading versions, the disclosure check, the audit log, and publish and restore. The dashboard chat answers from the live version's release. If no version is live yet, it uses the current release, so owners can test before their first publish; the customer widget (F8) must refuse instead. The three vertical packs are real, and their rules are saved in every new version. The Answer Engine does not read those rules yet (FR-5.06), and `generate` does not use approved facts yet (FR-5.01).
 
 ## 1. Summary
 
@@ -87,7 +87,7 @@ erDiagram
   - `created_by` (UUID NOT NULL)
   - `created_at` (TIMESTAMPTZ NOT NULL)
   - Immutability: `config_snapshot` and `knowledge_release` never change after insert; only `status`, `reviewer_approved_by`, and `reviewer_approved_at` can change. The database enforces this: the `app` role may update only those three columns and may not delete rows.
-  - `config_snapshot` holds the vertical and the owner's settings for now; F5-3 adds the vertical pack's rules.
+  - `config_snapshot` holds the owner's settings and the vertical pack's `requires_reviewer_approval`, `restricted_topics`, `handoff_triggers`, and `rules`. Versions saved before F5-3 have no rules, so a reader must use the current pack when `rules` is missing.
   - Indexes: `UNIQUE (workspace_id, version_number)`, `UNIQUE (workspace_id) WHERE status = 'live'` (prevents two concurrent publishes from making two live versions; the second gets `409`), `(workspace_id, status)`.
 - **`audit_log`** (shared across F3, F5, F7, F10):
   - `id` (UUIDv7 PK)

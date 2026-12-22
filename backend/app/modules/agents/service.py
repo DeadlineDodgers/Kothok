@@ -25,12 +25,6 @@ from app.modules.workspaces.schemas import WorkspaceRead
 from app.modules.workspaces.service import get_workspace
 from app.verticals import get_vertical_pack as load_vertical_pack
 
-DEFAULT_VOICE = "bn-BD-default"
-
-# TODO(#45): read this from the vertical pack once F5-3 lands.
-REVIEWED_VERTICALS = frozenset({"bank", "islamic"})
-"""Verticals whose versions need a reviewer's approval (VR-B-04, VR-I-03)."""
-
 
 def _to_read(row: AgentVersion) -> AgentVersionRead:
     return AgentVersionRead.model_validate(row, from_attributes=True)
@@ -179,7 +173,8 @@ async def _make_live(
             )
             if target is None:
                 raise NotFoundError("Agent version not found")
-            if target.vertical in REVIEWED_VERTICALS and target.reviewer_approved_at is None:
+            pack = load_vertical_pack(target.vertical)
+            if pack.requires_reviewer_approval and target.reviewer_approved_at is None:
                 raise ConflictError(
                     "A reviewer must approve this version first",
                     code="reviewer_approval_required",

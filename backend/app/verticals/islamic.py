@@ -1,6 +1,6 @@
-"""Islamic knowledge site vertical pack (VR-I-01..VR-I-04)."""
+"""Islamic knowledge site vertical pack (VR-I-01..VR-I-03); VR-I-03 is the approval flag."""
 
-from app.verticals.base import VerticalPack
+from app.verticals.base import COMMON_HANDOFF_TRIGGERS, VerticalPack
 
 ISLAMIC_PACK = VerticalPack(
     vertical="islamic",
@@ -14,14 +14,13 @@ ISLAMIC_PACK = VerticalPack(
         "personal_religious_question_not_in_sources",
         "fatwa_request",
         "customer_requests_scholar",
+        *COMMON_HANDOFF_TRIGGERS,
     ),
     rules=(
         "Answer only from the site's approved content and include Surah:Ayah "
         "or hadith references when provided (VR-I-01).",
         "Never issue a new religious ruling; refer uncovered questions to a "
         "qualified scholar (VR-I-02).",
-        "Require scholar reviewer approval before becoming Ready or Live (VR-I-03).",
-        "Use workspace vocabulary pronunciation hints for Arabic terms (VR-I-04).",
     ),
     default_tone="formal",
     default_voice="bn-BD-default",

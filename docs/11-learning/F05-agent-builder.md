@@ -124,6 +124,14 @@ frontend/src/api/schema.d.ts                Regenerated via make api-client
 - **Still fake:** Every version gets release 1 until F3-6 creates real knowledge releases.
 - **Read this file:** [ws.py](../../backend/app/modules/conversations/ws.py), function `chat_socket`
 
+### F5-3: Vertical packs
+
+- **What changed:** Each business type (`ecommerce`, `bank`, `islamic`) has a pack with its restricted topics, handoff triggers, rules, default tone, and greetings. New versions save the rules, and publishing reads the approval rule from the pack.
+- **Why this way:** The packs are code reviewed in Git, so a workspace cannot weaken its own safety rules.
+- **Rejected:** Keeping packs in a database table; keeping a second list of verticals that need approval in `agents/service.py`.
+- **Still fake:** The Answer Engine does not read the rules yet, and `generate` does not use approved facts yet.
+- **Read this file:** [bank.py](../../backend/app/verticals/bank.py)
+
 ## 4. Debrief
 
 ### What happened

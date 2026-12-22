@@ -6,6 +6,13 @@ from typing import Any, Literal
 VerticalKind = Literal["ecommerce", "bank", "islamic"]
 AgentTone = Literal["friendly", "formal", "concise"]
 
+COMMON_HANDOFF_TRIGGERS = (
+    "customer_requests_human",
+    "customer_frustrated",
+    "repeated_unknown_answer",
+)
+"""Handoff triggers every vertical needs (FR-10.02)."""
+
 
 @dataclass(frozen=True, slots=True)
 class VerticalPack:

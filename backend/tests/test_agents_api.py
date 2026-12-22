@@ -10,6 +10,7 @@ from sqlalchemy.exc import DBAPIError
 
 from app.core.db import tenant_session
 from app.modules.agents import service
+from app.verticals import get_vertical_pack
 
 
 async def test_each_save_adds_a_version_and_an_audit_entry(database_url: str) -> None:
@@ -26,7 +27,8 @@ async def test_each_save_adds_a_version_and_an_audit_entry(database_url: str) ->
         assert (body["version_number"], body["status"]) == (2, "draft")
         assert body["workspace_id"] == str(ws_id)
         assert body["knowledge_release"] == 1
-        assert body["config_snapshot"] == {"vertical": "ecommerce", **agent_config()}
+        rules = get_vertical_pack("ecommerce").to_snapshot_dict()
+        assert body["config_snapshot"] == {**agent_config(), **rules}
 
         listed = (await client.get(VERSIONS)).json()["items"]
         assert [v["version_number"] for v in listed] == [2, 1]
