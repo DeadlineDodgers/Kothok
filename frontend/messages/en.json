@@ -126,7 +126,7 @@
     "empty": "No messages yet.",
     "user": "You: ",
     "agent": "Agent: ",
-    "sourcesLabel": "Sources",
+    "sourcesLabel": "Sources:",
     "noSources": "No matching sources",
     "failed": "Something went wrong. Please try again.",
     "status": {

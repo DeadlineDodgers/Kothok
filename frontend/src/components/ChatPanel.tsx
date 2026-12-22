@@ -160,7 +160,7 @@ export function ChatPanel() {
                 {turn.sources && turn.sources.length > 0 ? (
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="font-medium text-foreground">
-                      {t("sourcesLabel")}:
+                      {t("sourcesLabel")}
                     </span>
                     {turn.sources.map((source) =>
                       isHttpUrl(source) ? (
