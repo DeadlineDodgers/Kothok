@@ -345,6 +345,19 @@ async def test_ecommerce_product_lookup_by_category_and_price_range() -> None:
     assert kurti_range is not None
     assert "Cotton Kurti: 950 BDT" in kurti_range.answer_text
     assert await lookup.lookup(ws_id, "products under 1000 except kurti", release_version=1) is None
+    # Non-price units (weeks/days/size) must NOT be treated as price ranges (#74)
+    assert (
+        await lookup.lookup(ws_id, "My kurti order is over 2 weeks late", release_version=1) is None
+    )
+    assert await lookup.lookup(ws_id, "kurti size over 40?", release_version=1) is None
+    assert await lookup.lookup(ws_id, "kurti delivery over 3 days?", release_version=1) is None
+    # Explicit currency words still work even alongside size
+    price_hit = await lookup.lookup(ws_id, "kurti over 400 tk", release_version=1)
+    assert price_hit is not None
+    assert "Cotton Kurti: 950 BDT" in price_hit.answer_text
+    size_and_price = await lookup.lookup(ws_id, "kurti size 40 under 1000 tk", release_version=1)
+    assert size_and_price is not None
+    assert "Cotton Kurti: 950 BDT" in size_and_price.answer_text
 
 
 async def test_fact_lookup_rejects_false_positives_and_respects_bangla() -> None:
@@ -385,9 +398,14 @@ async def test_fact_lookup_rejects_false_positives_and_respects_bangla() -> None
 
     # Single-fact fallback removed: Chittagong must not match Dhaka
     assert await lookup.lookup(ws_id, "Chittagong delivery charge?", release_version=1) is None
-    # Exclusion words must NOT match the inside-Dhaka fact
+    # Exclusion words (English, Bangla, and Banglish) must NOT match the inside-Dhaka fact
     assert await lookup.lookup(ws_id, "Delivery charge outside Dhaka?", release_version=1) is None
     assert await lookup.lookup(ws_id, "ঢাকার বাইরে ডেলিভারি চার্জ কত?", release_version=1) is None
+    assert (
+        await lookup.lookup(ws_id, "Dhaka baire delivery charge koto?", release_version=1) is None
+    )
+    assert await lookup.lookup(ws_id, "Dhaka bairer delivery charge?", release_version=1) is None
+    assert await lookup.lookup(ws_id, "dhaka chara delivery charge?", release_version=1) is None
     # Whole-word & dispute guards: "damaged" must not match "dam"; "open" alone != hours
     assert (
         await lookup.lookup(ws_id, "I received a damaged shirt, I want a refund", release_version=1)
