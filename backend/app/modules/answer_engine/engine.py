@@ -13,6 +13,7 @@ from typing import Literal, Protocol, runtime_checkable
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core.config import get_settings
 from app.core.db import tenant_session
 from app.core.logging import get_logger
 from app.core.tracing import AnswerTrace, LangfuseSink, TraceSink
@@ -23,8 +24,9 @@ from app.modules.answer_engine.prompts.grounded import (
     build_grounded_messages,
     select_not_sure_reply,
 )
+from app.modules.answer_engine.rerank import rerank_chunks
 from app.modules.answer_engine.retrieval import RetrievedChunk, hybrid_search
-from app.providers.base import LLM, ChatMessage, Embedder, ProviderError
+from app.providers.base import LLM, ChatMessage, Embedder, ProviderError, Reranker
 from app.providers.registry import get_providers
 
 _logger = get_logger(__name__)
@@ -133,6 +135,8 @@ class GroundedAnswerEngine:
         cache: AnswerCache | None = None,
         fact_lookup: FactLookup | None = None,
         semantic_cache_threshold: float = 0.92,
+        reranker: Reranker | None = None,
+        reranker_timeout_ms: int | None = None,
     ) -> None:
         providers = get_providers()
         self._embedder = embedder or providers.embedder
@@ -143,6 +147,12 @@ class GroundedAnswerEngine:
         self._cache = cache or NoOpAnswerCache()
         self._fact_lookup = fact_lookup or NoOpFactLookup()
         self._semantic_cache_threshold = semantic_cache_threshold
+        self._reranker = reranker or providers.reranker
+        self._reranker_timeout_ms = (
+            reranker_timeout_ms
+            if reranker_timeout_ms is not None
+            else get_settings().reranker_timeout_ms
+        )
 
     async def aclose(self) -> None:
         """Flush pending trace uploads and close tracer resources."""
@@ -159,6 +169,7 @@ class GroundedAnswerEngine:
         )
         outcome = "grounded"
         chunk_count = 0
+        rerank_status: str | None = None
 
         async def _check_exact_cache() -> tuple[str, tuple[str, ...]] | None:
             try:
@@ -322,6 +333,16 @@ class GroundedAnswerEngine:
                     yield chunk
                 return
 
+            with trace.span("rerank"):
+                rerank_result = await rerank_chunks(
+                    self._reranker,
+                    request.question,
+                    chunks,
+                    timeout_ms=self._reranker_timeout_ms,
+                )
+            chunks = rerank_result.chunks
+            rerank_status = rerank_result.status
+
             source_ids = tuple(dict.fromkeys(str(c.source_id) for c in chunks))
             messages = build_grounded_messages(
                 request.question,
@@ -365,7 +386,11 @@ class GroundedAnswerEngine:
                 if t is not None
             ]
             await _cancel_tasks(*pending)
-            trace.finish(outcome=outcome, chunk_count=chunk_count)
+            trace.finish(
+                outcome=outcome,
+                chunk_count=chunk_count,
+                rerank_status=rerank_status,
+            )
 
     async def _stream_chat_tokens(
         self,
