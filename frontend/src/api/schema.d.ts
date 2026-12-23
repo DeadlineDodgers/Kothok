@@ -1078,6 +1078,11 @@ export interface components {
              * @default false
              */
             leaves_next_release: boolean;
+            /**
+             * Replaces Id
+             * @description The released fact this one takes the place of
+             */
+            replaces_id?: string | null;
             /** Conflicts With */
             conflicts_with?: string[];
             /** Sources */
@@ -1104,7 +1109,7 @@ export interface components {
         };
         /**
          * FactUpdate
-         * @description Request body to edit a fact; only the sent fields change.
+         * @description Request body to edit a fact; `value`, `value_bn`, and `price_bdt` change together.
          */
         FactUpdate: {
             /** Name */
@@ -1324,7 +1329,7 @@ export interface components {
         };
         /**
          * ReleaseWarning
-         * @description A text part with the same number as a rejected fact, but in another sentence.
+         * @description A text part with the same number as a held-back fact, but in another sentence.
          */
         ReleaseWarning: {
             /**

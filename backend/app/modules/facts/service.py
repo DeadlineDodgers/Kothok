@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 
 from app.core.db import uuid7
-from app.core.errors import ConflictError, NotFoundError
+from app.core.errors import AppError, ConflictError, NotFoundError
 from app.modules.auth.schemas import WorkspaceUser
 from app.modules.facts import example_data
 from app.modules.facts.schemas import (
@@ -31,6 +31,28 @@ def _find_fact(fact_id: uuid.UUID) -> FactRead:
         if fact.id == fact_id:
             return fact
     raise NotFoundError("Fact not found")
+
+
+AMOUNT_FIELDS = ("value", "value_bn", "price_bdt")
+"""Fields that say the same thing, so one edit must cover all of them."""
+
+
+def _check_amount_fields(fact: FactRead, changes: dict[str, object]) -> None:
+    """Refuse an edit that would leave an old price in another field."""
+    if not any(field in changes for field in AMOUNT_FIELDS):
+        return
+    missing = [
+        field
+        for field in AMOUNT_FIELDS
+        if field not in changes and getattr(fact, field) is not None
+    ]
+    if missing:
+        raise AppError(
+            "Send the value, the Bangla value, and the price together",
+            code="amount_fields_required",
+            status_code=422,
+            details={"missing": missing},
+        )
 
 
 def _find_source_text(source_id: uuid.UUID) -> SourceTextRead:
@@ -73,8 +95,18 @@ async def update_fact(actor: WorkspaceUser, fact_id: uuid.UUID, body: FactUpdate
     """Change a fact; it must be approved again before it is used."""
     # TODO(#91): F3-4 saves the edit, or a replacement row if the fact is in a release.
     _ = actor
+    fact = _find_fact(fact_id)
     changes = body.model_dump(exclude_unset=True)
-    return _find_fact(fact_id).model_copy(update={**changes, "review_status": "pending"})
+    _check_amount_fields(fact, changes)
+    pending: dict[str, object] = {
+        "review_status": "pending",
+        "reviewed_by": None,
+        "reviewed_at": None,
+    }
+    if fact.in_use:
+        # Customers keep the released fact until the next release swaps them (design §6.4).
+        pending |= {"id": uuid7(), "in_use": False, "replaces_id": fact.id}
+    return fact.model_copy(update={**changes, **pending})
 
 
 async def approve_fact(actor: WorkspaceUser, fact_id: uuid.UUID, body: FactApprove) -> FactRead:

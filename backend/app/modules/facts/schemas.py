@@ -44,6 +44,9 @@ class FactRead(BaseModel):
     review_status: ReviewStatus
     in_use: bool = Field(description="Part of the newest knowledge release")
     leaves_next_release: bool = False
+    replaces_id: uuid.UUID | None = Field(
+        default=None, description="The released fact this one takes the place of"
+    )
     conflicts_with: list[uuid.UUID] = Field(default_factory=list)
     sources: list[FactSource]
     reviewed_by: uuid.UUID | None = None
@@ -73,7 +76,7 @@ class MissingFactListResponse(BaseModel):
 
 
 class FactUpdate(BaseModel):
-    """Request body to edit a fact; only the sent fields change."""
+    """Request body to edit a fact; `value`, `value_bn`, and `price_bdt` change together."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -158,7 +161,7 @@ class SourceTextRead(BaseModel):
 
 
 class ReleaseWarning(TextPart):
-    """A text part with the same number as a rejected fact, but in another sentence."""
+    """A text part with the same number as a held-back fact, but in another sentence."""
 
     fact_id: uuid.UUID
     number: str

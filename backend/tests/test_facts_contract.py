@@ -65,7 +65,7 @@ def test_every_member_can_read_but_only_the_right_role_decides() -> None:
 
         review = 403 if role == "staff" else 200
         assert all(client.post(f"{API}{path}").status_code == review for path in REVIEW_PATHS)
-        edit = client.patch(f"{API}/facts/{FACT_60_ID}", json={"value": "65 BDT"})
+        edit = client.patch(f"{API}/facts/{FACT_60_ID}", json={"name": "Delivery fee"})
         assert edit.status_code == review
         extract = client.post(f"{API}/knowledge/sources/{PDF_ID}/extract")
         assert extract.status_code == (403 if role == "reviewer" else 202)
@@ -104,6 +104,46 @@ def test_review_actions_follow_the_contract() -> None:
 
     for path in (f"/facts/{uuid.uuid4()}/reject", f"/knowledge/sources/{uuid.uuid4()}/reject"):
         assert client.post(f"{API}{path}").status_code == 404
+
+
+def test_an_edit_never_leaves_an_old_price_behind() -> None:
+    client = _client("reviewer")
+    fact = f"{API}/facts/{FACT_60_ID}"
+
+    for body, missing in (
+        ({"value": "65 BDT"}, ["value_bn", "price_bdt"]),
+        ({"price_bdt": 65}, ["value", "value_bn"]),
+        ({"value": "65 BDT", "price_bdt": 65}, ["value_bn"]),
+    ):
+        res = client.patch(fact, json=body)
+        assert (res.status_code, res.json()["code"]) == (422, "amount_fields_required")
+        assert res.json()["details"] == {"missing": missing}
+
+    # Null clears a field on purpose.
+    res = client.patch(fact, json={"value": "65 BDT", "value_bn": None, "price_bdt": 65})
+    edited = res.json()
+    assert res.status_code == 200
+    assert (edited["value"], edited["value_bn"], edited["price_bdt"]) == ("65 BDT", None, 65)
+    assert (edited["id"], edited["replaces_id"]) == (str(FACT_60_ID), None)
+
+
+def test_editing_a_released_fact_makes_a_new_one() -> None:
+    client = _client("owner")
+    edited = client.patch(f"{API}/facts/{FACT_HOURS_ID}", json={"value": "9 AM to 8 PM"}).json()
+
+    assert edited["id"] != str(FACT_HOURS_ID)
+    assert edited["replaces_id"] == str(FACT_HOURS_ID)
+    assert (edited["review_status"], edited["in_use"]) == ("pending", False)
+
+
+def test_release_preview_matches_the_example_shop() -> None:
+    client = _client("staff")
+    preview = client.get(f"{API}/knowledge/releases/next").json()
+    website = client.get(f"{API}/facts", params={"source_id": str(WEBSITE_ID)}).json()["items"]
+
+    # Only the website text is approved, so only its facts and parts count.
+    assert preview["pending_facts"] == sum(f["review_status"] == "pending" for f in website)
+    assert [part["source_id"] for part in preview["held_back"]] == [str(WEBSITE_ID)]
 
 
 @pytest.mark.parametrize(

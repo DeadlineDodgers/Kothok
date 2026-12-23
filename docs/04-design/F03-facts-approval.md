@@ -1,6 +1,6 @@
 # F3: Facts & Approval, Design
 
-**Version:** 0.3 · **Date:** 2026-12-23 · **Owner:** Md Hasan Jamil · **Reviewers:** Samidul Islam, Muhammad Rahatul Islam · **Status:** Approved · **Issue:** [#92](https://github.com/DeadlineDodgers/Kothok/issues/92)
+**Version:** 0.4 · **Date:** 2026-12-23 · **Owner:** Md Hasan Jamil · **Reviewers:** Samidul Islam, Muhammad Rahatul Islam · **Status:** Approved · **Issue:** [#92](https://github.com/DeadlineDodgers/Kothok/issues/92)
 
 Depends on [ADR-0026](../03-decisions/adr/0026-versioned-approved-knowledge.md). This document answers its follow-up question: what happens to text that contains a rejected or conflicting fact (§6.3).
 
@@ -54,9 +54,11 @@ All routes live under `/api/v1`. The workspace comes from the session, never fro
 | GET | `/knowledge/releases/next` | — | `ReleasePreview` (what will be added, removed, held back, and warnings) | any member |
 | POST | `/knowledge/releases` | `ReleaseCreate` (`settings_from`: `live` or `newest`, optional) | `KnowledgeReleaseRead` (`201`) | owner |
 
-`FactRead`: `id`, `kind`, `fact_key`, `name`, `value`, `name_bn`, `value_bn`, `price_bdt`, `category`, `keywords`, `review_status`, `in_use` (part of the newest release), `leaves_next_release`, `conflicts_with` (ids), `sources` (source id, title, sentence), `reviewed_by`, `reviewed_at`.
+`FactRead`: `id`, `kind`, `fact_key`, `name`, `value`, `name_bn`, `value_bn`, `price_bdt`, `category`, `keywords`, `review_status`, `in_use` (part of the newest release), `leaves_next_release`, `replaces_id` (the released fact it takes the place of), `conflicts_with` (ids), `sources` (source id, title, sentence), `reviewed_by`, `reviewed_at`.
 
-**Error codes:** `401`, `403`, `404` (not in this workspace), `409` `fact_conflict` (another value exists and `replace_others` is false), `409` `facts_not_ready` (text approved while facts are still being extracted), `409` `nothing_to_release`, `409` `newer_draft_exists` (choose `settings_from`, §6.5), `422` (validation).
+**Editing an amount:** `value`, `value_bn`, and `price_bdt` say the same thing. If `FactUpdate` sends one of them, it must send every one that the fact has; `null` clears `value_bn` or `price_bdt`. Otherwise the answer is `422 amount_fields_required`, and nothing changes. So a new price can never leave the old one in the Bangla text. *Rejected:* clearing the other fields silently (the Bangla answer would disappear without a warning).
+
+**Error codes:** `401`, `403`, `404` (not in this workspace), `409` `fact_conflict` (another value exists and `replace_others` is false), `409` `facts_not_ready` (text approved while facts are still being extracted), `409` `nothing_to_release`, `409` `newer_draft_exists` (choose `settings_from`, §6.5), `422` (validation), `422` `amount_fields_required` (see above).
 
 ## 5. Data model changes
 
@@ -84,7 +86,7 @@ erDiagram
 - **`knowledge_chunk`** (F2): add `leaves_next_release` (BOOLEAN, default false) and `facts_checked` (BOOLEAN, default false).
 - **`source`** (F2): add `facts_status`: `none | processing | done | partial | failed`, default `none`. `partial` means some text parts could not be checked.
 - **RLS:** both new tables get `FORCE ROW LEVEL SECURITY` and the standard `workspace_id` policy in the same migration.
-- **Indexes:** `extracted_fact (workspace_id, review_status)`, `(workspace_id, fact_key)`, `(workspace_id, source_id)`, `(workspace_id, kind, release_from, release_to)`.
+- **Indexes:** `extracted_fact (workspace_id, review_status)`, `(workspace_id, fact_key)`, `(workspace_id, source_id)`, `(chunk_id)` (fast delete of a text part), `(workspace_id, kind, release_from, release_to)`.
 - **Migration:** `0007_add_facts_knowledge_release.py`.
 
 **One row per text part.** If a PDF says 60 BDT in two parts and the website says it once, there are three rows with the same `fact_key` and value. The API shows them as one fact with its sources, and one decision applies to every row. So a rejected price is held back in every part where it was found, and deleting the PDF removes only its own rows. *Rejected:* one row per source (it would hold back only the first part); one fact row with a separate table of sources (deleting a source would need extra code to find facts with no source left).

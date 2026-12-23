@@ -128,12 +128,12 @@ SOURCE_TEXTS = (
 RELEASE_PREVIEW = ReleasePreview(
     current_number=1,
     next_number=2,
-    facts_added=1,
+    facts_added=0,
     facts_removed=0,
-    text_parts_added=1,
+    text_parts_added=0,
     text_parts_removed=1,
-    pending_facts=2,
-    held_back=list(HELD_BACK),
+    pending_facts=1,
+    held_back=[HELD_BACK[1]],
     warnings=[
         ReleaseWarning(
             chunk_id=_id(23),
