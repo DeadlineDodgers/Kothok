@@ -1,6 +1,7 @@
 """API tests for F2-3 file uploads: type/size checks, S3 storage, and isolation."""
 
 import io
+import os
 import uuid
 import zipfile
 from typing import Any
@@ -8,6 +9,7 @@ from typing import Any
 import httpx
 import pytest
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import select, text
 
 from app.core.config import Settings
 from app.core.db import tenant_session
@@ -16,6 +18,7 @@ from app.core.storage import FakeStorage
 from app.main import create_app
 from app.modules.sources.models import Source, SourcePage
 from app.modules.sources.service import _session_factory_for_url
+from app.modules.workspaces.models import Workspace
 
 MINIMAL_PDF = b"%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< >>\n%%EOF\n"
 
@@ -61,6 +64,36 @@ async def _login_cookies(
     role: str = "owner",
     email: str = "owner@example.com",
 ) -> tuple[dict[str, str], dict[str, str]]:
+    factory = _session_factory_for_url(os.environ["TEST_DATABASE_URL"])
+    async with tenant_session(workspace_id, session_factory=factory) as session:
+        if await session.scalar(select(Workspace).where(Workspace.id == workspace_id)) is None:
+            uid = uuid.uuid4()
+            async with factory() as ws_session, ws_session.begin():
+                await ws_session.execute(
+                    text("SELECT upsert_app_user(:uid, :sub, :email, :name)"),
+                    {
+                        "uid": uid,
+                        "sub": f"test:{uid}",
+                        "email": f"{uid}@test.local",
+                        "name": "Test",
+                    },
+                )
+                await ws_session.execute(
+                    text(
+                        "SELECT create_workspace_for_user("
+                        ":wid, :mid, :uid, :name, :url, :vertical, :langs, :tz)"
+                    ),
+                    {
+                        "wid": workspace_id,
+                        "mid": uuid.uuid4(),
+                        "uid": uid,
+                        "name": "Test Shop",
+                        "url": "https://shop.example",
+                        "vertical": "ecommerce",
+                        "langs": ["bn", "en"],
+                        "tz": "Asia/Dhaka",
+                    },
+                )
     res = await client.post(
         "/api/v1/auth/dev-login",
         json={"email": email, "workspace_id": str(workspace_id), "role": role},

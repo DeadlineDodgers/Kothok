@@ -3,13 +3,44 @@
 import uuid
 
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import update
+from sqlalchemy import select, text, update
+from sqlalchemy.exc import IntegrityError
 
 from app.core.config import Settings
 from app.core.db import tenant_session
 from app.main import create_app
-from app.modules.sources.models import Source
+from app.modules.sources.models import Source, VocabularyTerm
 from app.modules.sources.service import _session_factory_for_url
+from app.modules.workspaces.models import Workspace
+
+
+async def _ensure_workspace(database_url: str, workspace_id: uuid.UUID) -> None:
+    factory = _session_factory_for_url(database_url)
+    async with tenant_session(workspace_id, session_factory=factory) as session:
+        if await session.scalar(select(Workspace).where(Workspace.id == workspace_id)) is not None:
+            return
+    uid = uuid.uuid4()
+    async with factory() as session, session.begin():
+        await session.execute(
+            text("SELECT upsert_app_user(:uid, :sub, :email, :name)"),
+            {"uid": uid, "sub": f"test:{uid}", "email": f"{uid}@test.local", "name": "Test"},
+        )
+        await session.execute(
+            text(
+                "SELECT create_workspace_for_user("
+                ":wid, :mid, :uid, :name, :url, :vertical, :langs, :tz)"
+            ),
+            {
+                "wid": workspace_id,
+                "mid": uuid.uuid4(),
+                "uid": uid,
+                "name": "Test Shop",
+                "url": "https://shop.example",
+                "vertical": "ecommerce",
+                "langs": ["bn", "en"],
+                "tz": "Asia/Dhaka",
+            },
+        )
 
 
 def _make_async_client(test_database_url: str) -> AsyncClient:
@@ -54,6 +85,7 @@ async def test_sources_crud_and_validation(test_database_url: str) -> None:
     """Create, list, get, delete URL sources; verify 403 (role & CSRF), 404, 422, updated_at."""
     ws_id = uuid.uuid4()
     try:
+        await _ensure_workspace(test_database_url, ws_id)
         async with _make_async_client(test_database_url) as client:
             owner_cookies, owner_csrf = await _login_cookies(client, ws_id, role="owner")
             rev_cookies, rev_csrf = await _login_cookies(
@@ -170,6 +202,8 @@ async def test_sources_api_isolates_workspaces(test_database_url: str) -> None:
     ws_x = uuid.uuid4()
     ws_y = uuid.uuid4()
     try:
+        await _ensure_workspace(test_database_url, ws_x)
+        await _ensure_workspace(test_database_url, ws_y)
         async with _make_async_client(test_database_url) as client:
             cookies_x, csrf_x = await _login_cookies(client, ws_x, email="x@example.com")
             cookies_y, csrf_y = await _login_cookies(client, ws_y, email="y@example.com")
@@ -205,5 +239,39 @@ async def test_sources_api_isolates_workspaces(test_database_url: str) -> None:
                 headers=csrf_x,
             )
             assert del_x.status_code == 204
+    finally:
+        await _cleanup_factory(test_database_url)
+
+
+async def test_source_and_vocabulary_fk_reject_missing_workspace(test_database_url: str) -> None:
+    """source.workspace_id and vocabulary_term.workspace_id enforce FK to workspace (#54)."""
+    missing_ws = uuid.uuid4()
+    factory = _session_factory_for_url(test_database_url)
+    try:
+        import pytest
+
+        with pytest.raises(IntegrityError):
+            async with tenant_session(missing_ws, session_factory=factory) as session:
+                session.add(
+                    Source(
+                        id=uuid.uuid4(),
+                        workspace_id=missing_ws,
+                        kind="url",
+                        title="Orphan",
+                        url="https://orphan.example",
+                        status="pending",
+                    )
+                )
+
+        with pytest.raises(IntegrityError):
+            async with tenant_session(missing_ws, session_factory=factory) as session:
+                session.add(
+                    VocabularyTerm(
+                        id=uuid.uuid4(),
+                        workspace_id=missing_ws,
+                        term="orphan",
+                        variants=["orphan"],
+                    )
+                )
     finally:
         await _cleanup_factory(test_database_url)

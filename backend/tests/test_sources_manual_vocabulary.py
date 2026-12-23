@@ -19,6 +19,7 @@ from app.modules.sources.models import KnowledgeChunk, SourcePage
 from app.modules.sources.router import get_job_queue
 from app.modules.sources.schemas import SourceManualCreate, VocabularyCreate
 from app.modules.sources.service import QUEUE_FAILURE_REASON, _session_factory_for_url
+from app.modules.workspaces.models import Workspace
 
 MANUAL = "/api/v1/sources/manual"
 VOCAB = "/api/v1/vocabulary"
@@ -29,6 +30,36 @@ NOTE = {"title": "Return policy", "content": "# Return policy\nপণ্য ৭ 
 async def _signed_in(
     database_url: str, queue: FakeQueue, workspace_id: uuid.UUID, role: str = "owner"
 ) -> AsyncIterator[AsyncClient]:
+    factory = _session_factory_for_url(database_url)
+    async with tenant_session(workspace_id, session_factory=factory) as session:
+        if await session.scalar(select(Workspace).where(Workspace.id == workspace_id)) is None:
+            uid = uuid.uuid4()
+            async with factory() as ws_session, ws_session.begin():
+                await ws_session.execute(
+                    text("SELECT upsert_app_user(:uid, :sub, :email, :name)"),
+                    {
+                        "uid": uid,
+                        "sub": f"test:{uid}",
+                        "email": f"{uid}@test.local",
+                        "name": "Test",
+                    },
+                )
+                await ws_session.execute(
+                    text(
+                        "SELECT create_workspace_for_user("
+                        ":wid, :mid, :uid, :name, :url, :vertical, :langs, :tz)"
+                    ),
+                    {
+                        "wid": workspace_id,
+                        "mid": uuid.uuid4(),
+                        "uid": uid,
+                        "name": "Test Shop",
+                        "url": "https://shop.example",
+                        "vertical": "ecommerce",
+                        "langs": ["bn", "en"],
+                        "tz": "Asia/Dhaka",
+                    },
+                )
     app = create_app(
         Settings(
             app_env="local",

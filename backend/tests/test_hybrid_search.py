@@ -226,8 +226,35 @@ async def test_hybrid_search_rrf_release_filter_rls_and_explain(
             """
         )
 
-        # Ensure parent source rows exist when running against F2-5's migrated knowledge_chunk
+        # Ensure parent workspace and source rows exist when running against F2-5/F2+#54
         for ws_id, src_id in ((ws_a, source_a), (ws_b, source_b)):
+            uid = uuid.uuid4()
+            async with factory() as ws_session, ws_session.begin():
+                await ws_session.execute(
+                    text("SELECT upsert_app_user(:uid, :sub, :email, :name)"),
+                    {
+                        "uid": uid,
+                        "sub": f"test:{uid}",
+                        "email": f"{uid}@test.local",
+                        "name": "Test",
+                    },
+                )
+                await ws_session.execute(
+                    text(
+                        "SELECT create_workspace_for_user("
+                        ":wid, :mid, :uid, :name, :url, :vertical, :langs, :tz)"
+                    ),
+                    {
+                        "wid": ws_id,
+                        "mid": uuid.uuid4(),
+                        "uid": uid,
+                        "name": "Test Shop",
+                        "url": "https://shop.example",
+                        "vertical": "ecommerce",
+                        "langs": ["bn", "en"],
+                        "tz": "Asia/Dhaka",
+                    },
+                )
             async with tenant_session(ws_id, session_factory=factory) as session:
                 await session.execute(
                     text(
