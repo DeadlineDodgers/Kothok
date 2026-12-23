@@ -2,7 +2,7 @@
 
 **Version:** 0.2 · **Date:** 2026-12-22 · **Owner:** Md Hasan Jamil · **Reviewers:** Samidul Islam, Muhammad Rahatul Islam · **Status:** Draft
 
-Depends on [ADR-0026](../03-decisions/adr/0026-versioned-approved-knowledge.md) (Proposed).
+Depends on [ADR-0026](../03-decisions/adr/0026-versioned-approved-knowledge.md).
 
 **Build status:** F5-2 and F5-3 are built: both tables, creating, listing and reading versions, the disclosure check, the audit log, and publish and restore. The dashboard chat answers from the live version's release and vertical policy (`rules`, `restricted_topics`, `handoff_triggers`, falling back to the current pack when an older `config_snapshot` has no `rules` or no version is live yet, `FR-5.06`); the customer widget (F8) must refuse when no version is live. `generate` still needs approved facts from F3 (`FR-5.01`).
 
@@ -178,7 +178,7 @@ Does **not** touch the chat/voice hot path during configuration edits. At runtim
 
 ## 11. Dependencies and stubs
 
-- **Depends on:** `F1-3` (`workspace` table, `require_role`), `F0-10` (thin slice), `ADR-0026` (pending acceptance).
+- **Depends on:** `F1-3` (`workspace` table, `require_role`), `F0-10` (thin slice), `ADR-0026` (accepted).
 - **Provides to others:** `AgentVersionRead`, `VerticalPackRead`, `AuditLogRead` contracts, and `record_audit_event` service interface for `F3` (fact approvals), `F6`/`F7` (verification + readiness gates), and `F4` (system prompt + release pin).
 
 ## 12. Test plan
@@ -193,5 +193,5 @@ Does **not** touch the chat/voice hot path during configuration edits. At runtim
 
 ## 13. Open questions
 
-- [ ] Accept [ADR-0026](../03-decisions/adr/0026-versioned-approved-knowledge.md) as a team.
+- [x] Accept [ADR-0026](../03-decisions/adr/0026-versioned-approved-knowledge.md) as a team (2026-12-23).
 - [ ] Confirm with Samidul (`F4`) the exact `config_snapshot` fields `answer_engine` reads for system prompts.
