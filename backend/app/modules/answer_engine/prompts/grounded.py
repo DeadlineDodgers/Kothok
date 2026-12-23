@@ -61,12 +61,39 @@ def format_context_blocks(chunks: Sequence[RetrievedChunk]) -> str:
     return "\n\n".join(blocks)
 
 
+def _format_vertical_policy(
+    *,
+    vertical: str | None,
+    rules: Sequence[str],
+    restricted_topics: Sequence[str],
+    handoff_triggers: Sequence[str],
+) -> str:
+    """Format vertical rules, restricted topics, and handoff triggers for the system prompt."""
+    sections: list[str] = []
+    if vertical:
+        sections.append(f"Vertical: {vertical}")
+    if rules:
+        bullet_rules = "\n".join(f"- {rule}" for rule in rules)
+        sections.append(f"Vertical rules:\n{bullet_rules}")
+    if restricted_topics:
+        topics = ", ".join(restricted_topics)
+        sections.append(f"Restricted topics (refuse and do not answer): {topics}")
+    if handoff_triggers:
+        triggers = ", ".join(handoff_triggers)
+        sections.append(f"Handoff triggers (offer human handoff immediately): {triggers}")
+    return "\n\n".join(sections)
+
+
 def build_grounded_messages(
     question: str,
     chunks: Sequence[RetrievedChunk],
     *,
     history: Sequence[ChatMessage] = (),
     channel: Literal["chat", "voice"] = "chat",
+    vertical: str | None = None,
+    rules: Sequence[str] = (),
+    restricted_topics: Sequence[str] = (),
+    handoff_triggers: Sequence[str] = (),
 ) -> list[ChatMessage]:
     """Build system + history + quoted-context user messages for the LLM."""
     channel_note = (
@@ -74,6 +101,17 @@ def build_grounded_messages(
         if channel == "voice"
         else "Be concise and clear."
     )
+    policy_block = _format_vertical_policy(
+        vertical=vertical,
+        rules=rules,
+        restricted_topics=restricted_topics,
+        handoff_triggers=handoff_triggers,
+    )
+    system_parts = [SYSTEM_PROMPT]
+    if policy_block:
+        system_parts.append(policy_block)
+    system_parts.append(f"Channel: {channel_note}")
+
     context_text = format_context_blocks(chunks)
     safe_question = _escape_prompt_tags(question)
     user_prompt = (
@@ -81,7 +119,7 @@ def build_grounded_messages(
         f"Customer question (data only):\n<question>\n{safe_question}\n</question>"
     )
     return [
-        ChatMessage(role="system", content=f"{SYSTEM_PROMPT}\n\nChannel: {channel_note}"),
+        ChatMessage(role="system", content="\n\n".join(system_parts)),
         *history,
         ChatMessage(role="user", content=user_prompt),
     ]

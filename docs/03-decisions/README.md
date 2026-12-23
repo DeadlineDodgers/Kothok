@@ -31,4 +31,4 @@ All ADRs below record decisions made during planning (2026-11-29 to 2026-12-09).
 | [0023](adr/0023-tooling-uv-ruff-pnpm.md) | Tooling: uv, ruff, mypy, pytest; pnpm, ESLint, Vitest, Playwright | Proposed |
 | [0024](adr/0024-docs-as-code-mermaid-ieee-srs.md) | Docs as code; Mermaid only; IEEE-style SRS | Proposed |
 | [0025](adr/0025-git-flow-main-dev-feature.md) | Git flow: main ← dev ← feature branches; squash merge | Accepted |
-| [0026](adr/0026-versioned-approved-knowledge.md) | Approve source text and pin knowledge to agent versions | Proposed |
+| [0026](adr/0026-versioned-approved-knowledge.md) | Approve source text and pin knowledge to agent versions | Accepted |

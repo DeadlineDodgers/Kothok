@@ -84,6 +84,16 @@ class VerticalPackRead(BaseModel):
     default_greeting_bn: str
 
 
+class LiveAgentPolicy(BaseModel):
+    """Runtime vertical rules and knowledge release for answering a workspace's questions."""
+
+    knowledge_release: int
+    vertical: VerticalKind
+    rules: tuple[str, ...]
+    restricted_topics: tuple[str, ...]
+    handoff_triggers: tuple[str, ...]
+
+
 class AuditLogRead(BaseModel):
     """Immutable audit log entry (NFR-S-06)."""
 

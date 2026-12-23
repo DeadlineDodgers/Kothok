@@ -183,13 +183,17 @@ async def test_chat_release_follows_the_live_version(
 ) -> None:
     async with (
         signed_in_owner(database_url) as (client, ws_id),
-        signed_in_owner(database_url) as (_, other_ws),
+        signed_in_owner(database_url, vertical="bank") as (_, other_ws),
     ):
         v1 = await _saved(client, ws_id)
         monkeypatch.setattr(service, "current_knowledge_release", lambda _ws: 2)
         v2 = await _saved(client, ws_id)
         monkeypatch.setattr(service, "current_knowledge_release", lambda _ws: 9)
-        assert await service.live_knowledge_release(ws_id) == 9  # nothing is live yet
+
+        initial = await service.live_agent_policy(ws_id)
+        assert initial.knowledge_release == 9  # nothing is live yet
+        assert initial.vertical == "ecommerce"
+        assert len(initial.rules) > 0
 
         for version_id, action, release in (
             (v1, "publish", 1),
@@ -198,6 +202,10 @@ async def test_chat_release_follows_the_live_version(
         ):
             res = await client.post(f"{VERSIONS}/{version_id}/{action}")
             assert res.status_code == 200
-            assert await service.live_knowledge_release(ws_id) == release
+            policy = await service.live_agent_policy(ws_id)
+            assert policy.knowledge_release == release
+            assert policy.vertical == "ecommerce"
 
-        assert await service.live_knowledge_release(other_ws) == 9  # not the first workspace's
+        other_policy = await service.live_agent_policy(other_ws)
+        assert other_policy.knowledge_release == 9  # not the first workspace's
+        assert other_policy.vertical == "bank"

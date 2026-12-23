@@ -520,6 +520,246 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/facts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Facts
+         * @description List the workspace's facts with their sources and conflicts.
+         */
+        get: operations["list_facts_api_v1_facts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/facts/missing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Missing Facts
+         * @description List expected facts that no source contains.
+         */
+        get: operations["list_missing_facts_api_v1_facts_missing_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/facts/{fact_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Fact
+         * @description Edit a fact.
+         */
+        patch: operations["update_fact_api_v1_facts__fact_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/facts/{fact_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Fact
+         * @description Approve a fact.
+         */
+        post: operations["approve_fact_api_v1_facts__fact_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/facts/{fact_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject Fact
+         * @description Reject a fact.
+         */
+        post: operations["reject_fact_api_v1_facts__fact_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/facts/{fact_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Fact History
+         * @description List who approved, edited, or rejected a fact, and when.
+         */
+        get: operations["get_fact_history_api_v1_facts__fact_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge/sources/{source_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Source Text
+         * @description Return the text of a source and its review state.
+         */
+        get: operations["get_source_text_api_v1_knowledge_sources__source_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge/sources/{source_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Source Text
+         * @description Approve the text of a source.
+         */
+        post: operations["approve_source_text_api_v1_knowledge_sources__source_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge/sources/{source_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject Source Text
+         * @description Reject the text of a source.
+         */
+        post: operations["reject_source_text_api_v1_knowledge_sources__source_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge/sources/{source_id}/extract": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Extraction
+         * @description Look for facts again in a source.
+         */
+        post: operations["start_extraction_api_v1_knowledge_sources__source_id__extract_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge/releases/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview Release
+         * @description Show what the next knowledge release would change.
+         */
+        get: operations["preview_release_api_v1_knowledge_releases_next_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Release
+         * @description Make the next knowledge release ("Update knowledge").
+         */
+        post: operations["create_release_api_v1_knowledge_releases_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -736,10 +976,183 @@ export interface components {
              */
             role: "owner" | "staff" | "reviewer";
         };
+        /**
+         * FactApprove
+         * @description Request body to approve a fact, and optionally settle its conflict.
+         */
+        FactApprove: {
+            /**
+             * Replace Others
+             * @default false
+             */
+            replace_others: boolean;
+        };
+        /**
+         * FactHistoryEntry
+         * @description One decision about a fact (FR-3.07).
+         */
+        FactHistoryEntry: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "fact.approved" | "fact.edited" | "fact.rejected";
+            /**
+             * Actor Id
+             * Format: uuid
+             */
+            actor_id: string;
+            /** Actor Role */
+            actor_role: string;
+            /** Details */
+            details: {
+                [key: string]: unknown;
+            };
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * FactHistoryResponse
+         * @description Decisions about one fact, newest first.
+         */
+        FactHistoryResponse: {
+            /** Items */
+            items: components["schemas"]["FactHistoryEntry"][];
+        };
+        /**
+         * FactListResponse
+         * @description One page of facts, with the total number that match.
+         */
+        FactListResponse: {
+            /** Items */
+            items: components["schemas"]["FactRead"][];
+            /** Total */
+            total: number;
+        };
+        /**
+         * FactRead
+         * @description One fact; rows with the same key and value are shown together.
+         */
+        FactRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "price" | "charge" | "hours" | "branch" | "stock" | "product" | "policy" | "contact" | "other";
+            /** Fact Key */
+            fact_key: string;
+            /** Name */
+            name: string;
+            /** Value */
+            value: string;
+            /** Name Bn */
+            name_bn?: string | null;
+            /** Value Bn */
+            value_bn?: string | null;
+            /** Price Bdt */
+            price_bdt?: number | null;
+            /** Category */
+            category?: string | null;
+            /** Keywords */
+            keywords?: string[];
+            /**
+             * Review Status
+             * @enum {string}
+             */
+            review_status: "pending" | "approved" | "rejected";
+            /**
+             * In Use
+             * @description Part of the newest knowledge release
+             */
+            in_use: boolean;
+            /**
+             * Leaves Next Release
+             * @default false
+             */
+            leaves_next_release: boolean;
+            /**
+             * Replaces Id
+             * @description The released fact this one takes the place of
+             */
+            replaces_id?: string | null;
+            /** Conflicts With */
+            conflicts_with?: string[];
+            /** Sources */
+            sources: components["schemas"]["FactSource"][];
+            /** Reviewed By */
+            reviewed_by?: string | null;
+            /** Reviewed At */
+            reviewed_at?: string | null;
+        };
+        /**
+         * FactSource
+         * @description One source of a fact, with the sentence that supports it (FR-3.02).
+         */
+        FactSource: {
+            /**
+             * Source Id
+             * Format: uuid
+             */
+            source_id: string;
+            /** Title */
+            title: string;
+            /** Snippet */
+            snippet: string;
+        };
+        /**
+         * FactUpdate
+         * @description Request body to edit a fact; `value`, `value_bn`, and `price_bdt` change together.
+         */
+        FactUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Value */
+            value?: string | null;
+            /** Name Bn */
+            name_bn?: string | null;
+            /** Value Bn */
+            value_bn?: string | null;
+            /** Price Bdt */
+            price_bdt?: number | null;
+            /** Category */
+            category?: string | null;
+            /** Keywords */
+            keywords?: string[] | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * HeldBackPart
+         * @description A text part the next release will not use, and why (design §6.3).
+         */
+        HeldBackPart: {
+            /**
+             * Chunk Id
+             * Format: uuid
+             */
+            chunk_id: string;
+            /**
+             * Source Id
+             * Format: uuid
+             */
+            source_id: string;
+            /** Source Title */
+            source_title: string;
+            /** Text */
+            text: string;
+            /** Reasons */
+            reasons: ("fact_rejected" | "fact_edited" | "open_conflict" | "same_sentence")[];
         };
         /**
          * InviteCreate
@@ -786,6 +1199,31 @@ export interface components {
             created_at: string;
         };
         /**
+         * KnowledgeReleaseRead
+         * @description One numbered knowledge release, and the draft agent version made for it.
+         */
+        KnowledgeReleaseRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: number;
+            /** Agent Version Id */
+            agent_version_id?: string | null;
+            /**
+             * Created By
+             * Format: uuid
+             */
+            created_by: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
          * MemberRead
          * @description Workspace member summary.
          */
@@ -820,6 +1258,101 @@ export interface components {
              * @enum {string}
              */
             role: "owner" | "staff" | "reviewer";
+        };
+        /**
+         * MissingFactListResponse
+         * @description List wrapper for missing facts.
+         */
+        MissingFactListResponse: {
+            /** Items */
+            items: components["schemas"]["MissingFactRead"][];
+        };
+        /**
+         * MissingFactRead
+         * @description A fact the vertical expects, but no source contains (FR-3.03).
+         */
+        MissingFactRead: {
+            /** Fact Key */
+            fact_key: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "price" | "charge" | "hours" | "branch" | "stock" | "product" | "policy" | "contact" | "other";
+            /** Name */
+            name: string;
+            /** Name Bn */
+            name_bn: string;
+        };
+        /**
+         * ReleaseCreate
+         * @description Request body for "Update knowledge".
+         */
+        ReleaseCreate: {
+            /** Settings From */
+            settings_from?: ("live" | "newest") | null;
+        };
+        /**
+         * ReleasePreview
+         * @description What "Update knowledge" would change (FR-5.07).
+         */
+        ReleasePreview: {
+            /**
+             * Current Number
+             * @description 0 means there is no release yet
+             */
+            current_number: number;
+            /** Next Number */
+            next_number: number;
+            /** Facts Added */
+            facts_added: number;
+            /** Facts Removed */
+            facts_removed: number;
+            /** Text Parts Added */
+            text_parts_added: number;
+            /** Text Parts Removed */
+            text_parts_removed: number;
+            /**
+             * Pending Facts
+             * @description Unchecked facts inside approved text
+             */
+            pending_facts: number;
+            /** Held Back */
+            held_back: components["schemas"]["HeldBackPart"][];
+            /** Warnings */
+            warnings: components["schemas"]["ReleaseWarning"][];
+            /**
+             * Newer Draft Exists
+             * @description If true, `settings_from` is required
+             */
+            newer_draft_exists: boolean;
+        };
+        /**
+         * ReleaseWarning
+         * @description A text part with the same number as a held-back fact, but in another sentence.
+         */
+        ReleaseWarning: {
+            /**
+             * Chunk Id
+             * Format: uuid
+             */
+            chunk_id: string;
+            /**
+             * Source Id
+             * Format: uuid
+             */
+            source_id: string;
+            /** Source Title */
+            source_title: string;
+            /** Text */
+            text: string;
+            /**
+             * Fact Id
+             * Format: uuid
+             */
+            fact_id: string;
+            /** Number */
+            number: string;
         };
         /**
          * SourceListResponse
@@ -889,6 +1422,68 @@ export interface components {
             updated_at: string;
         };
         /**
+         * SourceTextPage
+         * @description One page of a source, as the reviewer reads it.
+         */
+        SourceTextPage: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title?: string | null;
+            /** Text */
+            text: string;
+            /**
+             * Is Legacy Bangla
+             * @default false
+             */
+            is_legacy_bangla: boolean;
+        };
+        /**
+         * SourceTextRead
+         * @description The full text of a source and its review state (FR-3.08).
+         */
+        SourceTextRead: {
+            /**
+             * Source Id
+             * Format: uuid
+             */
+            source_id: string;
+            /** Title */
+            title: string;
+            /**
+             * Review Status
+             * @enum {string}
+             */
+            review_status: "pending" | "approved" | "rejected";
+            /**
+             * In Use
+             * @description Part of the newest knowledge release
+             */
+            in_use: boolean;
+            /**
+             * Leaves Next Release
+             * @default false
+             */
+            leaves_next_release: boolean;
+            /**
+             * Facts Status
+             * @enum {string}
+             */
+            facts_status: "none" | "processing" | "done" | "partial" | "failed";
+            /** Pages */
+            pages: components["schemas"]["SourceTextPage"][];
+            /** Held Back */
+            held_back: components["schemas"]["HeldBackPart"][];
+            /**
+             * Not Checked
+             * @description Parts where looking for facts failed
+             */
+            not_checked: components["schemas"]["TextPart"][];
+        };
+        /**
          * SourceUrlCreate
          * @description Request body for adding a website URL source.
          */
@@ -911,6 +1506,26 @@ export interface components {
              * Format: uuid
              */
             workspace_id: string;
+        };
+        /**
+         * TextPart
+         * @description One part of a source's text.
+         */
+        TextPart: {
+            /**
+             * Chunk Id
+             * Format: uuid
+             */
+            chunk_id: string;
+            /**
+             * Source Id
+             * Format: uuid
+             */
+            source_id: string;
+            /** Source Title */
+            source_title: string;
+            /** Text */
+            text: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -1892,6 +2507,370 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_facts_api_v1_facts_get: {
+        parameters: {
+            query?: {
+                status?: ("pending" | "approved" | "rejected") | null;
+                source_id?: string | null;
+                conflicts_only?: boolean;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FactListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_missing_facts_api_v1_facts_missing_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MissingFactListResponse"];
+                };
+            };
+        };
+    };
+    update_fact_api_v1_facts__fact_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FactUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FactRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_fact_api_v1_facts__fact_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["FactApprove"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FactRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_fact_api_v1_facts__fact_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FactRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_fact_history_api_v1_facts__fact_id__history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FactHistoryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_source_text_api_v1_knowledge_sources__source_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceTextRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_source_text_api_v1_knowledge_sources__source_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceTextRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_source_text_api_v1_knowledge_sources__source_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceTextRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_extraction_api_v1_knowledge_sources__source_id__extract_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceTextRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_release_api_v1_knowledge_releases_next_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleasePreview"];
+                };
+            };
+        };
+    };
+    create_release_api_v1_knowledge_releases_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ReleaseCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeReleaseRead"];
+                };
             };
             /** @description Validation Error */
             422: {

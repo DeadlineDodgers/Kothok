@@ -42,7 +42,10 @@ async def _create_file_source(
     *,
     filename: str,
 ) -> tuple[uuid.UUID, str]:
+    from workspace_helpers import ensure_workspace
+
     factory = _session_factory_for_url(database_url)
+    await ensure_workspace(factory, workspace_id)
     source_id = uuid.uuid4()
     s3_key = build_object_key(workspace_id, source_id, filename)
     async with tenant_session(workspace_id, session_factory=factory) as session:

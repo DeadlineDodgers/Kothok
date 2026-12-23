@@ -6,6 +6,8 @@ We ask every candidate provider the same questions, so we can choose with number
 
 **Every line is made up.** Never add real customer messages, names, phone numbers, or account data (AGENTS.md rules 2 and 15).
 
+The set has **90 questions** (10 for each language and vertical) and **32 made-up passages**.
+
 | File | What it holds |
 |---|---|
 | `dataset.jsonl` | The customer questions, one JSON object per line |

@@ -3,9 +3,21 @@
 import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { apiClient } from "@/api/client";
+import {
+  AgentVersionHistory,
+  type AgentVersionItem,
+} from "@/components/AgentVersionHistory";
 
 type Tone = "friendly" | "formal" | "concise";
 type AgentLanguage = "bn" | "en" | "mixed";
+
+function errorCodeFrom(error: unknown): string | null {
+  if (typeof error === "object" && error !== null && "code" in error) {
+    const code = (error as { code?: unknown }).code;
+    return typeof code === "string" ? code : null;
+  }
+  return null;
+}
 
 export default function AgentSettingsPage() {
   const t = useTranslations("agentSettings");
@@ -15,12 +27,15 @@ export default function AgentSettingsPage() {
   const [voice, setVoice] = useState("bn-BD-default");
   const [greeting, setGreeting] = useState("");
   const [languages, setLanguages] = useState<AgentLanguage[]>(["bn", "en"]);
+  const [versions, setVersions] = useState<AgentVersionItem[]>([]);
   const [saving, setSaving] = useState(false);
+  const [busyVersionId, setBusyVersionId] = useState<string | null>(null);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "failed">(
     "loading",
   );
   const [canEdit, setCanEdit] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [actionMessage, setActionMessage] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -36,6 +51,7 @@ export default function AgentSettingsPage() {
           return;
         }
         setCanEdit(meRes.data.role === "owner");
+        setVersions(versionsRes.data.items);
         const latest = versionsRes.data.items[0];
         if (latest) {
           setName(latest.name);
@@ -87,10 +103,13 @@ export default function AgentSettingsPage() {
     setSaving(true);
     setStatusMessage(null);
     try {
-      const { error } = await apiClient.POST("/api/v1/agents/versions", {
+      const { data, error } = await apiClient.POST("/api/v1/agents/versions", {
         body: { name, tone, voice, greeting, languages },
       });
       if (!error) {
+        if (data) {
+          setVersions((prev) => [data, ...prev]);
+        }
         setStatusMessage(t("saved"));
         return;
       }
@@ -104,6 +123,70 @@ export default function AgentSettingsPage() {
       setStatusMessage(t("saveError"));
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function refreshVersions(): Promise<boolean> {
+    try {
+      const versionsRes = await apiClient.GET("/api/v1/agents/versions");
+      if (versionsRes.data) {
+        setVersions(versionsRes.data.items);
+        return true;
+      }
+    } catch {
+      // Handled by caller so a failed refresh never hides a successful publish/restore.
+    }
+    return false;
+  }
+
+  async function handleVersionAction(
+    versionId: string,
+    action: "publish" | "restore",
+  ) {
+    setBusyVersionId(versionId);
+    setActionMessage(null);
+    try {
+      const path =
+        action === "publish"
+          ? "/api/v1/agents/versions/{version_id}/publish"
+          : "/api/v1/agents/versions/{version_id}/restore";
+      const { error } = await apiClient.POST(path, {
+        params: { path: { version_id: versionId } },
+      });
+      if (!error) {
+        const refreshed = await refreshVersions();
+        if (refreshed) {
+          setActionMessage(
+            t(action === "publish" ? "history.published" : "history.restored"),
+          );
+        } else {
+          setActionMessage(
+            t(
+              action === "publish"
+                ? "history.publishedRefreshFailed"
+                : "history.restoredRefreshFailed",
+            ),
+          );
+        }
+        return;
+      }
+      const code = errorCodeFrom(error);
+      if (code === "reviewer_approval_required") {
+        setActionMessage(t("history.errors.reviewerApprovalRequired"));
+      } else if (code === "version_not_ready") {
+        setActionMessage(t("history.errors.versionNotReady"));
+      } else if (code === "version_not_retired") {
+        setActionMessage(t("history.errors.versionNotRetired"));
+      } else if (code === "live_version_changed") {
+        await refreshVersions();
+        setActionMessage(t("history.errors.liveVersionChanged"));
+      } else {
+        setActionMessage(t("history.errors.actionFailed"));
+      }
+    } catch {
+      setActionMessage(t("history.errors.actionFailed"));
+    } finally {
+      setBusyVersionId(null);
     }
   }
 
@@ -254,6 +337,17 @@ export default function AgentSettingsPage() {
             </button>
           )}
         </form>
+      )}
+
+      {loadState === "ready" && (
+        <AgentVersionHistory
+          versions={versions}
+          canEdit={canEdit}
+          busyVersionId={busyVersionId}
+          actionMessage={actionMessage}
+          onPublish={(id) => void handleVersionAction(id, "publish")}
+          onRestore={(id) => void handleVersionAction(id, "restore")}
+        />
       )}
     </div>
   );

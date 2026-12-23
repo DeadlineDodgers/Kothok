@@ -12,6 +12,7 @@ from alembic import context
 from app.core.db import Base
 from app.modules.agents import models as _agent_models  # noqa: F401
 from app.modules.auth import models as _auth_models  # noqa: F401
+from app.modules.facts import models as _facts_models  # noqa: F401
 from app.modules.sources import models as _source_models  # noqa: F401
 from app.modules.workspaces import models as _workspace_models  # noqa: F401
 

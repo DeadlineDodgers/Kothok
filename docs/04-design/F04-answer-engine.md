@@ -39,7 +39,7 @@ The Answer Engine takes a customer question (from chat WebSocket or voice-agent)
 
 ## 4. API contract
 
-`AnswerEngine.stream_answer(request: AnswerRequest) -> AsyncIterator[AnswerChunk]` is an internal Python service interface (called in-process by `conversations/ws.py` and `voice.py`).
+`AnswerEngine.stream_answer(request: AnswerRequest) -> AsyncIterator[AnswerChunk]` is an internal Python service interface (called in-process by `conversations/ws.py` and `voice.py`). `AnswerRequest` carries the workspace's active vertical `rules` (`FR-5.06`); if `rules` is empty, `GroundedAnswerEngine` logs an error and returns the `"not sure"` reply.
 
 | Method / Channel | Path | Request | Response | Auth / role |
 |---|---|---|---|---|
@@ -59,7 +59,7 @@ erDiagram
 
 - **`knowledge_chunk`** *(created by **F2-5**)*: `id`, `workspace_id`, `source_id`, `source_page_id`, `content`, `heading_path`, `review_status`, `release_from`, `release_to`.
 - **F4 migration (after `F11-3` picks the embedding model and dimension `N`):** F4 adds `embedding vector(N)` plus the HNSW and `pg_trgm` GIN indexes on `knowledge_chunk` in its own migration. Until `F2-5` and `F11-3` land, `F4-1` and `F4-2` use the seed fixture.
-- **`answer_cache`** *(F4-5)*: `id`, `workspace_id`, `question_hash`, `question_embedding`, `answer_text`, `sources`, `linked_fact_ids`, `release_from`, `release_to`.
+- **`answer_cache`** *(F4-5)*: `id`, `workspace_id`, `question_hash`, `question_embedding`, `answer_text`, `sources`, `linked_fact_ids`, `release_from`, `release_to`. *(TODO(#84): before enabling production caching, include a vertical-rules hash in cache keys or invalidate when vertical rules change, because a new agent version can keep the same `release_version`.)*
 - **`workspace_id` + RLS policy:** `FORCE ROW LEVEL SECURITY` on `knowledge_chunk` and `answer_cache`, filtering by `workspace_id = NULLIF(current_setting('app.workspace_id', true), '')::uuid`.
 - **Indexes:** B-tree `(workspace_id, release_from, release_to)`, GIN trigram on `content` (`gin_trgm_ops`), HNSW on `embedding` for large tenants (exact search for `< ~20k` chunks per ADR-0010).
 
@@ -112,8 +112,8 @@ flowchart TB
 
 ## 11. Dependencies and stubs
 
-- **Depends on:** `F0-10` (done), `Embedder`/`Reranker`/`LLM` interfaces (`F0-7`), `knowledge_chunk` table (`F2-5` creates it; `F4` adds `embedding vector(N)` + indexes after `F11-3`), `facts` (`F3-4` / seed facts for `F4-5`).
-- **Stub/seed data:** Until `F2-5` and `F11-3` land, `F4-1` and `F4-2` use the seed chunk fixture + `FakeEmbedder`.
+- **Depends on:** `F0-10` (done), `Embedder`/`Reranker`/`LLM` interfaces (`F0-7`), `knowledge_chunk` table (`F2-5`, done), `facts` (`F3` — `InMemoryFactLookup` used until `F3` lands).
+- **Stub/seed data:** Uses `FakeEmbedder`/`FakeLLM`/`FakeReranker` until `F11-3`/`F11-4`. `InMemoryAnswerCache` and `InMemoryFactLookup` are built and tested, but switched off in the app (`NoOpAnswerCache` and `NoOpFactLookup`) until Redis, `#84`, and `F3-4`.
 - **Provides to others:** `AnswerEngine.stream_answer()` for `F8` (widget), `F9` (voice), `F6` (verification), `F10` (conversations).
 
 ## 12. Test plan

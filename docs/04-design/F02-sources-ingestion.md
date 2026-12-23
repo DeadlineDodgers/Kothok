@@ -2,7 +2,7 @@
 
 **Version:** 0.2 · **Date:** 2026-12-22 · **Owner:** Md Hasan Jamil · **Reviewers:** Samidul Islam, Muhammad Rahatul Islam · **Status:** Draft
 
-Depends on [ADR-0026](../03-decisions/adr/0026-versioned-approved-knowledge.md) (pending acceptance).
+Depends on [ADR-0026](../03-decisions/adr/0026-versioned-approved-knowledge.md).
 
 ## 1. Summary
 
@@ -39,7 +39,7 @@ Feature F2 lets workspace owners and staff add knowledge sources—website URLs,
    - pasting a website URL (`POST /api/v1/sources/url`; the page says "coming soon" until the crawler exists in F2-4),
    - uploading a PDF, DOCX, TXT, Markdown, or CSV file up to 20 MB (`POST /api/v1/sources/upload`), or
    - typing a manual note (`POST /api/v1/sources/manual`).
-3. The source appears immediately with status `pending`, then updates to `processing` while the worker crawls/parses and chunks it, and finally `done` (or `failed` with a plain-language reason). While a file or note is not finished, the page asks for the list again every 3 seconds. Reviewers can look but not change anything.
+3. The source appears immediately with status `pending`, then updates to `processing` while the worker crawls/parses and chunks it, and finally `done` (or `failed` with a plain-language reason). While a file or note is not finished, the page asks for the list again 3 seconds after the last answer. Reviewers can look but not change anything.
 4. If a file or page uses legacy non-Unicode Bangla fonts (such as Bijoy ANSI), the dashboard flags it with a warning so the user can upload a Unicode version. *(Not on the page yet: `SourceRead` does not return the flag.)*
 5. On the **Vocabulary** section of the page, they add domain terms, spelling variants, and pronunciation hints (`POST /api/v1/vocabulary`).
 6. Deleting a source (`DELETE /api/v1/sources/{id}`) removes its S3 file, pages, chunks, and (once F3 exists) linked facts.
@@ -80,13 +80,13 @@ erDiagram
 
 *Each source belongs to a workspace, holds one or more parsed/crawled pages, and produces structure-aware chunks; vocabulary terms belong directly to the workspace.*
 
-- **`source`**: `id` (UUIDv7 PK), `workspace_id` (UUID NOT NULL), `kind` (`url | file | manual`), `title` (TEXT), `url` (TEXT nullable), `s3_key` (TEXT nullable), `status` (`pending | processing | done | failed`), `error_reason` (TEXT nullable), `page_count` (INT default 0), `created_at` (TIMESTAMPTZ), `updated_at` (TIMESTAMPTZ). Index: `(workspace_id, status, created_at)`. *(Implemented in F2-2 via `0002_add_source_table.py` and `modules/sources/models.py`, without FK to `workspace` until F1-3.)*
+- **`source`**: `id` (UUIDv7 PK), `workspace_id` (UUID NOT NULL, FK → `workspace.id` ON DELETE CASCADE), `kind` (`url | file | manual`), `title` (TEXT), `url` (TEXT nullable), `s3_key` (TEXT nullable), `status` (`pending | processing | done | failed`), `error_reason` (TEXT nullable), `page_count` (INT default 0), `created_at` (TIMESTAMPTZ), `updated_at` (TIMESTAMPTZ). Index: `(workspace_id, status, created_at)`. *(Implemented in F2-2 via `0002_add_source_table.py`, FK added in `0008_add_source_workspace_fk.py` for #54.)*
 - **`source_page`**: `id` (UUIDv7 PK), `workspace_id` (UUID NOT NULL), `source_id` (FK → `source.id` ON DELETE CASCADE), `url` (TEXT nullable), `content_hash` (TEXT, SHA-256 for FR-2.09), `title` (TEXT nullable), `raw_text` (TEXT), `is_legacy_bangla` (BOOLEAN default false, FR-2.05), `created_at` (TIMESTAMPTZ). Index: `(workspace_id, source_id)`. *(Implemented in F2-3 via `0003_add_source_page_table.py` and `modules/sources/models.py`.)*
 - **`knowledge_chunk`**: `id` (UUIDv7 PK), `workspace_id` (UUID NOT NULL), `source_id` (FK → `source.id` ON DELETE CASCADE), `source_page_id` (FK → `source_page.id` ON DELETE CASCADE, nullable), `content` (TEXT), `heading_path` (TEXT nullable), `review_status` (TEXT default `'pending'`, exact name from ADR-0026; F2 always writes `pending`), `release_from` (INT nullable, empty in F2; set by F3-6), `release_to` (INT nullable, empty in F2; set by F3-6), `embedding` (`vector` NULL — untyped, no fixed dimension, no HNSW index yet), `created_at` (TIMESTAMPTZ). Indexes: `(workspace_id, review_status, release_from, release_to)`, `(workspace_id, source_id)`, and GIN `gin_trgm_ops` on `content`. *(Implemented in F2-5 via `0004_add_knowledge_chunk_table.py` and `modules/sources/models.py`.)*
   - *Chunking rules:* split by Markdown headings, plain-text title lines (nested under Markdown headings), lists, tables, and CSV rows (each row keeps its column names, for example `PRICE: 450`). The nearest heading is repeated as the first line of `content` so keyword search finds it; a heading with no text under it is kept as its own chunk. Tiny pieces (under 80 characters) merge only with the next piece of the **same** section. Long sections split at `।` `.` `?` `!` followed by a space, never inside `Tk. 60` or `১.৫`; target size 1,200 characters, at most 20,000 chunks per source.
   - *Re-chunking and reviewed chunks (ADR-0026):* `chunk_source_job` deletes and rewrites only `pending` chunks. `ingest_file_job` does not replace a source's pages when any of its chunks has left `pending`, because deleting pages would cascade to approved chunks that a published knowledge release may use.
   - *Decision (embedding column):* `knowledge_chunk.embedding` is added as untyped `vector NULL` (with no fixed dimension and no HNSW index) so F4's `retrieval.sql` can query the table immediately while F11-3 still chooses the embedding model. Once F11-3 picks the model dimension `N`, F4 alters the column to `vector(N)` and creates the HNSW index.
-- **`vocabulary_term`**: `id` (UUIDv7 PK), `workspace_id` (UUID NOT NULL), `term` (VARCHAR 120), `variants` (JSONB list of up to 20 strings), `pronunciation` (VARCHAR 200 nullable), `created_at` (TIMESTAMPTZ). Unique index: `(workspace_id, lower(term))`, so `bKash` and `BKASH` cannot both be added. *(Implemented in F2-6 via `0006_add_vocabulary_term_table.py`, without FK to `workspace` until #54, like `source`.)*
+- **`vocabulary_term`**: `id` (UUIDv7 PK), `workspace_id` (UUID NOT NULL, FK → `workspace.id` ON DELETE CASCADE), `term` (VARCHAR 120), `variants` (JSONB list of up to 20 strings), `pronunciation` (VARCHAR 200 nullable), `created_at` (TIMESTAMPTZ). Unique index: `(workspace_id, lower(term))`, so `bKash` and `BKASH` cannot both be added. *(Implemented in F2-6 via `0006_add_vocabulary_term_table.py`, FK added in `0008_add_source_workspace_fk.py` for #54.)*
 - **Migration name:** `0002_add_source_table.py` (F2-2: `source` table + RLS), `0003_add_source_page_table.py` (F2-3: `source_page`), `0004_add_knowledge_chunk_table.py` (F2-5: `knowledge_chunk`). `0006_add_vocabulary_term_table.py` (F2-6: `vocabulary_term`).
 
 ## 6. Behaviour
@@ -153,7 +153,7 @@ Does **not** touch the chat/voice hot path directly. Ingestion runs asynchronous
 
 ## 11. Dependencies and stubs
 
-- **Depends on:** `F0-10` (thin slice), `F1-2`/`F1-3` (real `current_user` & roles; uses `F0-9` dev-login stub until then), `ADR-0026` (pending acceptance).
+- **Depends on:** `F0-10` (thin slice), `F1-2`/`F1-3` (real `current_user` & roles; uses `F0-9` dev-login stub until then), `ADR-0026` (accepted).
 - **Provides to others:** `SourceRead`, `KnowledgeChunk` schema contract for `F3` (fact extraction) and `F4` (hybrid search).
 
 ## 12. Test plan
@@ -209,4 +209,4 @@ Wrong type → `400`. Over 20 MB → `413`. The upload is read in 1 MB pieces an
 ## 14. Open questions
 
 - [ ] Confirm with Samidul (`F4-1`) whether `F4-1` needs `knowledge_chunk` table before `F2-2` is merged.
-- [ ] Accept [ADR-0026](../03-decisions/adr/0026-versioned-approved-knowledge.md) as a team.
+- [x] Accept [ADR-0026](../03-decisions/adr/0026-versioned-approved-knowledge.md) as a team (2026-12-23).

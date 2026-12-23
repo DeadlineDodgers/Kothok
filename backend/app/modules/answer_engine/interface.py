@@ -18,6 +18,10 @@ class AnswerRequest:
     release_version: int
     channel: Literal["chat", "voice"] = "chat"
     history: Sequence[ChatMessage] = ()
+    vertical: str | None = None
+    rules: Sequence[str] = ()
+    restricted_topics: Sequence[str] = ()
+    handoff_triggers: Sequence[str] = ()
 
 
 @dataclass(frozen=True, slots=True)

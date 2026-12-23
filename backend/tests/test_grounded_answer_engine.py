@@ -111,6 +111,7 @@ async def test_grounded_chat_streams_tokens_and_sources() -> None:
                 workspace_id=ws_id,
                 question="ঢাকায় ডেলিভারি চার্জ কত?",
                 release_version=2,
+                rules=("Answer only from verified context.",),
             )
         )
     ]
@@ -150,6 +151,7 @@ async def test_grounded_voice_streams_sentence_by_sentence() -> None:
                 question="Delivery info?",
                 release_version=1,
                 channel="voice",
+                rules=("Answer only from verified context.",),
             )
         )
     ]
@@ -267,7 +269,12 @@ async def test_embedder_failure_falls_back_to_not_sure() -> None:
     chunks = [
         c
         async for c in engine.stream_answer(
-            AnswerRequest(workspace_id=uuid7(), question="Delivery cost?", release_version=1)
+            AnswerRequest(
+                workspace_id=uuid7(),
+                question="Delivery cost?",
+                release_version=1,
+                rules=("Answer only from verified context.",),
+            )
         )
     ]
 
@@ -298,7 +305,12 @@ async def test_provider_timeout_falls_back_to_not_sure() -> None:
     chunks = [
         c
         async for c in engine.stream_answer(
-            AnswerRequest(workspace_id=uuid7(), question="Delivery cost?", release_version=1)
+            AnswerRequest(
+                workspace_id=uuid7(),
+                question="Delivery cost?",
+                release_version=1,
+                rules=("Answer only from verified context.",),
+            )
         )
     ]
 
@@ -326,7 +338,12 @@ async def test_mid_stream_provider_failure_separates_handoff() -> None:
     chunks = [
         c
         async for c in engine.stream_answer(
-            AnswerRequest(workspace_id=uuid7(), question="Delivery cost?", release_version=1)
+            AnswerRequest(
+                workspace_id=uuid7(),
+                question="Delivery cost?",
+                release_version=1,
+                rules=("Answer only from verified context.",),
+            )
         )
     ]
 
@@ -390,6 +407,10 @@ async def test_postgres_retriever_isolates_workspaces(test_database_url: str) ->
                 for stmt in enable_rls_sql("knowledge_chunk"):
                     await conn.execute(text(stmt))
 
+        from workspace_helpers import ensure_workspace
+
+        await ensure_workspace(factory, ws_a)
+
         async with tenant_session(ws_a, session_factory=factory) as session:
             # knowledge_chunk.source_id has an FK to source since F2-5.
             await session.execute(
@@ -429,7 +450,12 @@ async def test_postgres_retriever_isolates_workspaces(test_database_url: str) ->
         ws_a_chunks = [
             c
             async for c in engine.stream_answer(
-                AnswerRequest(workspace_id=ws_a, question=question, release_version=1)
+                AnswerRequest(
+                    workspace_id=ws_a,
+                    question=question,
+                    release_version=1,
+                    rules=("Answer only from verified context.",),
+                )
             )
         ]
         assert "".join(c.text for c in ws_a_chunks) == "৬০ টাকা।"
@@ -438,7 +464,12 @@ async def test_postgres_retriever_isolates_workspaces(test_database_url: str) ->
         ws_b_chunks = [
             c
             async for c in engine.stream_answer(
-                AnswerRequest(workspace_id=ws_b, question=question, release_version=1)
+                AnswerRequest(
+                    workspace_id=ws_b,
+                    question=question,
+                    release_version=1,
+                    rules=("Answer only from verified context.",),
+                )
             )
         ]
         assert "".join(c.text for c in ws_b_chunks) == NOT_SURE_REPLY_BN

@@ -9,6 +9,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from pydantic import ValidationError
 from sqlalchemy import select, text
+from workspace_helpers import ensure_workspace
 
 from app.core.config import Settings
 from app.core.db import tenant_session
@@ -29,6 +30,7 @@ NOTE = {"title": "Return policy", "content": "# Return policy\nপণ্য ৭ 
 async def _signed_in(
     database_url: str, queue: FakeQueue, workspace_id: uuid.UUID, role: str = "owner"
 ) -> AsyncIterator[AsyncClient]:
+    await ensure_workspace(_session_factory_for_url(database_url), workspace_id)
     app = create_app(
         Settings(
             app_env="local",

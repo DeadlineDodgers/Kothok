@@ -23,7 +23,12 @@ class Source(TenantMixin, Base):
         primary_key=True,
         default=uuid7,
     )
-    # TODO(#54): add FK to workspace (needs a seeded dev workspace first).
+    workspace_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("workspace.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
     kind: Mapped[str] = mapped_column(String(16), nullable=False)
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     url: Mapped[str | None] = mapped_column(String(2000), nullable=True)
@@ -31,6 +36,9 @@ class Source(TenantMixin, Base):
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="pending")
     error_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     page_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    facts_status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="none", server_default="none"
+    )
 
 
 class SourcePage(TenantMixin, Base):
@@ -95,6 +103,12 @@ class KnowledgeChunk(Base):
     review_status: Mapped[str] = mapped_column(String(16), nullable=False, default="pending")
     release_from: Mapped[int | None] = mapped_column(Integer, nullable=True)
     release_to: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    leaves_next_release: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    facts_checked: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
@@ -111,8 +125,11 @@ class VocabularyTerm(Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid7)
-    # TODO(#54): add FK to workspace together with source (needs a seeded dev workspace first).
-    workspace_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("workspace.id", ondelete="CASCADE"),
+        nullable=False,
+    )
     term: Mapped[str] = mapped_column(String(120), nullable=False)
     variants: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
     pronunciation: Mapped[str | None] = mapped_column(String(200))

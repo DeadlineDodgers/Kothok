@@ -129,8 +129,22 @@ frontend/src/api/schema.d.ts                Regenerated via make api-client
 - **What changed:** Each business type (`ecommerce`, `bank`, `islamic`) has a pack with its restricted topics, handoff triggers, rules, default tone, and greetings. New versions save the rules, and publishing reads the approval rule from the pack.
 - **Why this way:** The packs are code reviewed in Git, so a workspace cannot weaken its own safety rules.
 - **Rejected:** Keeping packs in a database table; keeping a second list of verticals that need approval in `agents/service.py`.
-- **Still fake:** The Answer Engine does not read the rules yet, and `generate` does not use approved facts yet.
+- **Still fake:** `generate` does not use approved facts from F3 yet.
 - **Read this file:** [bank.py](../../backend/app/verticals/bank.py)
+
+### F5-3 follow-up (#84): Vertical rules in the Answer Engine
+
+- **What changed:** Added `live_agent_policy` in `agents/service.py` (reading `rules`, `restricted_topics`, and `handoff_triggers` from the live version's `config_snapshot` or falling back to the current pack), wired them into `AnswerRequest`, `GroundedAnswerEngine`, `build_grounded_messages`, and `conversations/ws.py`, made `GroundedAnswerEngine` fail closed ("not sure") if `rules` is empty, and seeded real `workspace` rows in `scripts/seed.py`.
+- **Why this way:** Passing vertical rules on every turn keeps `GroundedAnswerEngine` stateless and guarantees no answer is generated without vertical safety rules (`FR-5.06`).
+- **Rejected:** Catching missing-workspace errors in `live_agent_policy` and guessing a vertical pack (a bank workspace could silently get shop rules).
+- **Read this file:** [grounded.py](../../backend/app/modules/answer_engine/prompts/grounded.py)
+
+### F5-4 (#86): Agent version history with publish and restore
+
+- **What changed:** Added `AgentVersionHistory.tsx` and wired it into `agent/page.tsx` to display saved versions (`version_number`, `name`, `created_at`, `status`), let owners publish `ready` versions or restore `retired` ones, map `409` conflict codes (`reviewer_approval_required`, `version_not_ready`, `version_not_retired`, `live_version_changed`) to localized `bn`/`en` messages, and added Vitest tests in `agent/page.test.tsx`.
+- **Why this way:** Keeping version actions disabled while an update is in flight and refreshing the version list on success or `live_version_changed` prevents stale UI state.
+- **Rejected:** Letting non-owners see disabled Publish/Restore buttons (hiding them matches `FR-5.04` owner-only control).
+- **Read this file:** [AgentVersionHistory.tsx](../../frontend/src/components/AgentVersionHistory.tsx)
 
 ### F5-4: Agent settings page
 

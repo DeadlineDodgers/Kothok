@@ -24,6 +24,7 @@ FIELDS = {
     "stt_references",
 }
 BANGLA = re.compile(r"[\u0980-\u09ff]")
+LATIN = re.compile(r"[A-Za-z]")
 
 
 def _load(name: str) -> list[dict[str, Any]]:
@@ -76,7 +77,7 @@ def test_every_group_has_lines_and_an_answerable_question() -> None:
         if item["expected_behaviour"] == "answer"
     }
     assert len(sizes) == 9
-    assert min(sizes.values()) >= 3
+    assert min(sizes.values()) >= 10
     assert answerable == set(sizes)
 
 
@@ -85,3 +86,7 @@ def test_banglish_covers_both_scripts_and_has_more_than_one_transcript() -> None
         lines = [i for i in ITEMS if i["vertical"] == vertical and i["language"] == "mixed"]
         assert {bool(BANGLA.search(i["utterance"])) for i in lines} == {True, False}
         assert all(len(i["stt_references"]) >= 2 for i in lines)
+        assert all(
+            any(BANGLA.search(ref) and not LATIN.search(ref) for ref in i["stt_references"])
+            for i in lines
+        )

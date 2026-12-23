@@ -1,5 +1,6 @@
 """Tests for the chat WebSocket thin slice (F0-10)."""
 
+import asyncio
 import uuid
 from collections.abc import AsyncIterator
 
@@ -8,13 +9,18 @@ from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
 from app.core.config import Settings
+from app.core.db import get_engine
 from app.main import create_app
+from app.modules.agents.schemas import LiveAgentPolicy
+from app.modules.agents.service import live_agent_policy as real_live_agent_policy
 from app.modules.answer_engine.interface import AnswerChunk, AnswerRequest, StubAnswerEngine
 from app.modules.auth.schemas import AuthUserResponse
 from app.modules.auth.service import SESSION_COOKIE_NAME, sign_session
 from app.modules.conversations import ws as chat_ws
 from app.modules.conversations.ws import CLOSE_UNAUTHORIZED, get_answer_engine
 from app.providers.fakes import FakeLLM
+from app.verticals import ECOMMERCE_PACK
+from scripts.seed import seed_demo_workspaces
 
 SECRET = "test-secret"
 FRONTEND = "http://localhost:3000"
@@ -30,17 +36,23 @@ class FakeReleases:
         self.fail = False
         self.asked_for: list[uuid.UUID] = []
 
-    async def __call__(self, workspace_id: uuid.UUID) -> int:
+    async def __call__(self, workspace_id: uuid.UUID) -> LiveAgentPolicy:
         self.asked_for.append(workspace_id)
         if self.fail:
             raise ConnectionError("database down")
-        return self.release
+        return LiveAgentPolicy(
+            knowledge_release=self.release,
+            vertical=ECOMMERCE_PACK.vertical,
+            rules=ECOMMERCE_PACK.rules,
+            restricted_topics=ECOMMERCE_PACK.restricted_topics,
+            handoff_triggers=ECOMMERCE_PACK.handoff_triggers,
+        )
 
 
 @pytest.fixture(autouse=True)
 def releases(monkeypatch: pytest.MonkeyPatch) -> FakeReleases:
     fake = FakeReleases()
-    monkeypatch.setattr(chat_ws, "live_knowledge_release", fake)
+    monkeypatch.setattr(chat_ws, "live_agent_policy", fake)
     return fake
 
 
@@ -61,7 +73,14 @@ class RecordingEngine:
 
 
 def _client(engine: object | None = None) -> TestClient:
-    app = create_app(Settings(app_env="local", session_secret=SECRET, frontend_url=FRONTEND))
+    app = create_app(
+        Settings(
+            app_env="local",
+            session_secret=SECRET,
+            frontend_url=FRONTEND,
+            dev_login_enabled=True,
+        )
+    )
     if engine is not None:
         app.dependency_overrides[get_answer_engine] = lambda: engine
     return TestClient(app)
@@ -178,3 +197,36 @@ def test_cors_allows_frontend_with_credentials() -> None:
         headers={"origin": "https://evil.example", "access-control-request-method": "POST"},
     )
     assert "access-control-allow-origin" not in other.headers
+
+
+async def test_dev_login_chat_gets_answer_without_mocking_policy(
+    database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _ = database_url
+    monkeypatch.setattr(chat_ws, "live_agent_policy", real_live_agent_policy)
+    await seed_demo_workspaces()
+    await get_engine().dispose()
+
+    engine = RecordingEngine()
+
+    def _run_dev_login_chat() -> None:
+        client = _client(engine)
+        login = client.post(
+            "/api/v1/auth/dev-login",
+            json={
+                "email": "owner@demo.local",
+                "workspace_id": str(SHOP_ID),
+                "role": "owner",
+            },
+        )
+        assert login.status_code == 200
+        with client.websocket_connect("/api/v1/ws/chat", headers={"origin": FRONTEND}) as ws:
+            ws.send_json({"type": "question", "text": "Delivery charge?"})
+            assert ws.receive_json() == {"type": "delta", "text": "Hello"}
+            assert ws.receive_json() == {"type": "delta", "text": " there"}
+            assert ws.receive_json() == {"type": "done", "sources": ["stub"]}
+
+    await asyncio.to_thread(_run_dev_login_chat)
+    assert len(engine.requests) == 1
+    assert engine.requests[0].vertical == "ecommerce"
+    assert engine.requests[0].rules == ECOMMERCE_PACK.rules
