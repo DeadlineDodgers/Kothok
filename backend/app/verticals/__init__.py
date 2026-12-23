@@ -1,7 +1,7 @@
 """Vertical pack registry for ecommerce, bank, and islamic workspaces."""
 
 from app.verticals.bank import BANK_PACK
-from app.verticals.base import AgentTone, VerticalKind, VerticalPack
+from app.verticals.base import AgentTone, ExpectedFact, FactKind, VerticalKind, VerticalPack
 from app.verticals.ecommerce import ECOMMERCE_PACK
 from app.verticals.islamic import ISLAMIC_PACK
 
@@ -25,6 +25,8 @@ __all__ = [
     "ISLAMIC_PACK",
     "VERTICAL_PACKS",
     "AgentTone",
+    "ExpectedFact",
+    "FactKind",
     "VerticalKind",
     "VerticalPack",
     "get_vertical_pack",

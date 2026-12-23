@@ -1,6 +1,6 @@
 # F3: Facts & Approval, Design
 
-**Version:** 0.4 · **Date:** 2026-12-23 · **Owner:** Md Hasan Jamil · **Reviewers:** Samidul Islam, Muhammad Rahatul Islam · **Status:** Approved · **Issue:** [#92](https://github.com/DeadlineDodgers/Kothok/issues/92)
+**Version:** 0.5 · **Date:** 2026-12-23 · **Owner:** Md Hasan Jamil · **Reviewers:** Samidul Islam, Muhammad Rahatul Islam · **Status:** Approved · **Issue:** [#92](https://github.com/DeadlineDodgers/Kothok/issues/92)
 
 Depends on [ADR-0026](../03-decisions/adr/0026-versioned-approved-knowledge.md). This document answers its follow-up question: what happens to text that contains a rejected or conflicting fact (§6.3).
 
@@ -114,11 +114,14 @@ flowchart TB
 
 The worker sends one text part at a time to the model, with the vertical's list of expected facts. Our code then checks every fact before saving it:
 
-- The supporting sentence must exist in the text, word for word. Otherwise the fact is dropped.
-- Every number in the value must be in that sentence (Bangla and English digits count as equal). Otherwise the fact is dropped.
-- `fact_key` must be in the vertical's list, or our code builds it from the kind and name. The model never invents keys.
+- The supporting sentence must exist in the text, word for word (only spaces and line breaks may differ). Otherwise the fact is dropped. We save the whole sentence, so a quote cut from "160 BDT" to "60 BDT" cannot pass. A quote may cover at most 3 sentences.
+- Text from a PDF often breaks a sentence over several lines. We join such lines before saving the sentence, so a condition ("only for orders above 2000 BDT") is not lost. Headings, list items, table rows, and product lines without a full stop stay separate. Known limit: a wrapped Bangla sentence without `।` looks like separate lines.
+- Every number in the value must be in the quoted lines (Bangla and English digits count as equal, and so do `1,200` and `1200`). Otherwise the fact is dropped.
+- For a price or charge without digits, `value` ("Free") or `value_bn` ("ফ্রি") must be in the quoted lines as whole words. Otherwise the fact is dropped.
+- `value_bn` and `price_bdt` must agree with `value`. If one does not, only that field is left empty.
+- `fact_key` must be in the vertical's list, or our code builds it from the kind and name. The model never invents keys. A fact with an expected key gets its name from the pack, in both languages.
 
-So the model can miss a fact, but it cannot add a price that the source does not contain.
+So the model can miss a fact, but it cannot add a number that the source does not contain. The checks do not prove the meaning: the model can still pick the wrong number from the right sentence, or describe a rule badly. That is why a person approves every fact.
 
 **Missing:** each vertical pack lists its expected facts, for example `return_policy` for a shop. A key with no pending or approved fact is missing. **Conflict:** two facts have the same `fact_key` but different values, and neither is rejected. A fact and its own replacement are not a conflict. Both are worked out when the page loads, so they are never out of date.
 
@@ -191,7 +194,7 @@ Text that is allowed again after it ended gets a new row, because an ended range
 - **Safe to run twice:** it replaces only `pending` facts that nobody has edited, and skips a fact this text part already has with the same key and value. A rejected fact therefore does not come back.
 - **`api`** never calls the model. All review actions are short database transactions.
 - **Module imports:** `facts/releases.py` reads and creates release numbers and imports nothing from `agents`. `agents/service.py` uses it for `current_knowledge_release`. `facts/service.py` uses `agents/service.py` for the audit log and the draft version. This order avoids a circular import.
-- **Prompt:** the extraction prompt and expected facts live in `backend/app/verticals/` (AGENTS.md §5.5).
+- **Prompt:** the extraction prompt and expected facts live in `backend/app/verticals/` (AGENTS.md §5.5). The checks are in `facts/extraction.py`.
 
 ## 8. Edge cases and failures
 
@@ -200,6 +203,7 @@ Text that is allowed again after it ended gets a new row, because an ended range
 | The model is down or too slow | arq tries 3 times, then `facts_status = failed`. The page offers "Try again". The text can still be approved |
 | The model returns broken JSON | One more try for that text part. Then the part keeps `facts_checked = false` and the source gets `facts_status = partial`. The Review page shows "Some parts could not be checked", marks them, and offers "Try again" for those parts only |
 | The same wrong price is in two parts | Both are held back (§6.3) |
+| The answer is cut off, for example for a long price list | One more try. If that is cut too, the finished facts are kept, but the part keeps `facts_checked = false` and the source gets `partial`, as above |
 | No facts found | `facts_status = done`; expected facts show as missing |
 | Two people decide on the same fact | The first one wins; the second gets `409` and sees the new state |
 | Approving one value of a conflict | `409 fact_conflict`, unless `replace_others = true`. That approves this value and rejects or replaces the others |
@@ -246,6 +250,7 @@ Text that is allowed again after it ended gets a new row, because an ended range
 ## 13. Open questions
 
 - [x] **ADR-0026:** proposed by Jamil, and accepted by Samidul and Rahatul on 2026-12-23.
-- [ ] **Rahatul:** should each vertical pack list its expected facts, and which ones? Proposal: about 8 per vertical.
+- [ ] **Rahatul:** each vertical pack now lists 8 expected facts (F3-2) as a proposal. Are these the right ones?
+- [ ] **F3-3:** "60 BDT" and "60 Taka" are the same price. Compare `price_bdt` or the numbers before calling two values a conflict.
 - [x] **Fact lookup:** the shape is agreed (§10), and Samidul writes the F4 adapter.
 - [x] **Structured output:** F3-2 collects the stream and checks the JSON itself. F11-4 can add a method when we know what the chosen provider supports.

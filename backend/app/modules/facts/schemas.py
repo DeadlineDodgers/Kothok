@@ -9,10 +9,8 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 from pydantic_core import PydanticCustomError
 
 from app.modules.sources.schemas import NoteText, ShortText, Term
+from app.verticals import FactKind
 
-FactKind = Literal[
-    "price", "charge", "hours", "branch", "stock", "product", "policy", "contact", "other"
-]
 ReviewStatus = Literal["pending", "approved", "rejected"]
 FactsStatus = Literal["none", "processing", "done", "partial", "failed"]
 HeldBackReason = Literal["fact_rejected", "fact_edited", "open_conflict", "same_sentence"]

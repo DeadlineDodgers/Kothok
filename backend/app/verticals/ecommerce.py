@@ -1,6 +1,6 @@
 """E-commerce vertical pack (VR-E-01..VR-E-04)."""
 
-from app.verticals.base import COMMON_HANDOFF_TRIGGERS, VerticalPack
+from app.verticals.base import COMMON_HANDOFF_TRIGGERS, ExpectedFact, VerticalPack
 
 ECOMMERCE_PACK = VerticalPack(
     vertical="ecommerce",
@@ -38,5 +38,25 @@ ECOMMERCE_PACK = VerticalPack(
         "unknown_return_policy",
         "payment_dispute_handoff",
         "damaged_goods_handoff",
+    ),
+    expected_facts=(
+        ExpectedFact(
+            "delivery_charge.inside_dhaka",
+            "charge",
+            "Delivery charge inside Dhaka",
+            "ঢাকার ভিতরে ডেলিভারি চার্জ",
+        ),
+        ExpectedFact(
+            "delivery_charge.outside_dhaka",
+            "charge",
+            "Delivery charge outside Dhaka",
+            "ঢাকার বাইরে ডেলিভারি চার্জ",
+        ),
+        ExpectedFact("delivery_time", "policy", "Delivery time", "ডেলিভারির সময়"),
+        ExpectedFact("return_policy", "policy", "Return policy", "পণ্য ফেরতের নিয়ম"),
+        ExpectedFact("payment_methods", "policy", "Payment methods", "পেমেন্টের উপায়"),
+        ExpectedFact("opening_hours", "hours", "Opening hours", "খোলা থাকার সময়"),
+        ExpectedFact("contact_phone", "contact", "Phone number", "ফোন নম্বর"),
+        ExpectedFact("shop_address", "branch", "Shop address", "দোকানের ঠিকানা"),
     ),
 )
