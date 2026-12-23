@@ -37,13 +37,13 @@ flowchart TB
 - **Still needed:** A person with the right knowledge must check the Islamic texts, and a second Bangla speaker must check that the questions sound natural before the live run.
 - **Read this file:** [benchmark/README.md](../../benchmark/README.md)
 
-### F11-2: Benchmark script (LLM part)
+### F11-2: Benchmark runner (all layers)
 
-- **What changed:** `benchmark/run.py` asks the LLM every question 3 times, measures the first token and the total time, and saves every answer in a report.
-- **Why this way:** It uses the same prompt as our real agent, so we test our product and not only the model. One failed question does not stop the run.
-- **Rejected:** Showing only the average time: one very slow answer hides in an average, but p95 shows it.
-- **Not built yet:** Choosing a real candidate, and the STT, TTS, and retrieval parts. Only the fake LLM runs today.
-- **Read this file:** `benchmark/run.py`, starting at `run_llm`
+- **What changed:** `benchmark/run.py` now runs all four layers in one event loop, or one with `--layer`: LLM answers and timing, retrieval top-1/top-3 accuracy by cosine similarity (failed queries count as misses), STT word error rate (WER) from 16 kHz mono WAV files in `benchmark/audio/` (failed files count as 100% errors), and TTS WAV samples with timing. Each layer saves a JSON report under `benchmark/results/raw/`. `benchmark/test_run.py` tests all four layers and their failure cases with fakes.
+- **Why this way:** It uses the same prompt as our real agent and the same provider interfaces as production, so the script tests our product and not only the model. One failed question or provider error does not stop the run. STT compares every accepted transcript and keeps the lowest WER, because Banglish may be written in Bangla or Latin script.
+- **Rejected:** Showing only the average time (p95 is reported too); failing the whole run on one provider error; returning human scores for naturalness from the script (two people listen to the TTS samples and read the LLM answers).
+- **Still needed:** Real candidate providers are not connected until F11-4, so only fakes run today. Team must record human audio in `benchmark/audio/` for STT and choose candidates before the live run.
+- **Read this file:** `benchmark/run.py`, starting at `run_retrieval`, `run_stt`, and `run_tts`
 
 ## 4. Debrief
 

@@ -47,14 +47,14 @@ flowchart TB
 | Layer | Score | Who scores |
 |---|---|---|
 | LLM | Did it do the `expected_behaviour`, and does an answer contain `expected_answer`? Is the Bangla natural (1 to 5)? | A person reads the saved answers |
-| Retrieval | How often is `passage_id` the first result, and in the first three? | Script |
-| STT | Word error rate (WER), the share of words that are wrong | Script |
+| Retrieval | How often is `passage_id` the first result, and in the first three? Failed queries count as misses. | Script |
+| STT | Word error rate (WER), the share of words that are wrong; a failed file counts as 100% errors | Script |
 | TTS | Naturalness and pronunciation of `domain_terms` (1 to 5) | Two people listen |
 | Latency | p50 and p95; for the LLM, also the time to the first token (NFR-P-02) | Script |
 
-**Banglish and WER.** A provider may write spoken Banglish in Bangla or Latin letters, and both are correct. So each question lists all accepted transcripts in `stt_references`, we compare with each one, and the lowest error counts. Before comparing, both sides are changed to NFC and lowercase, Bangla digits become 0–9, and punctuation is removed.
+**Banglish and WER.** A provider may write spoken Banglish in Bangla or Latin letters, and both are correct. So each question lists all accepted transcripts in `stt_references`, we compare with each one, and the lowest error counts. Before comparing, both sides are changed to NFC and lowercase, Bangla digits become 0–9, punctuation becomes a space (commas inside numbers are removed, and apostrophes are dropped).
 
-**Audio.** Team members read the questions aloud, with at least two speakers for each question. Files are saved in `benchmark/audio/`, which Git ignores, because a voice is personal data. Each speaker must agree first.
+**Audio.** Team members read the questions aloud, with at least two speakers for each question. Every recording uses one format: 16 kHz mono WAV. Files are named `benchmark/audio/<question-id>-<speaker>.wav`, for example `bn-ec-1-speaker1.wav`. That folder is Git ignored because a voice is personal data. Each speaker must agree first. The runner transcribes every speaker's file, compares each transcript with all `stt_references`, keeps the lowest WER, and combines word errors across all samples for the overall WER; a failed file counts as 100% errors.
 
 ## 6. Decisions and alternatives
 
@@ -66,7 +66,7 @@ flowchart TB
 
 ## 7. Test plan
 
-`benchmark/test_dataset.py` checks the fields, allowed values, unique IDs, and that each expected answer has a text. It runs in CI and in `make test`, together with lint and type checks for `benchmark/`.
+`benchmark/test_dataset.py` checks the fields, allowed values, unique IDs, and that each expected answer has a text. `benchmark/test_run.py` tests all four runner layers with fake providers: LLM errors and timing, retrieval top-1/top-3 accuracy, STT WER normalisation and missing audio, TTS audio samples and timing, and the command-line reports. Both run in CI and in `make test`, together with lint and type checks for `benchmark/`.
 
 ## 8. Open questions
 
