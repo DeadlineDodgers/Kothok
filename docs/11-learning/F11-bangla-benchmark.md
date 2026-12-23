@@ -29,12 +29,12 @@ flowchart TB
 
 ## 3. Build log
 
-### F11-1: Test set (first version)
+### F11-1: Test set
 
-- **What changed:** 27 made-up questions and 11 made-up texts. Each question says what a good agent should do: answer, say "not sure", hand off, or refuse.
-- **Why this way:** A question without a correct answer cannot be scored. The "not sure" questions catch models that invent prices or hadith.
+- **What changed:** Expanded the set to 90 made-up questions (10 for each language and vertical) and 32 made-up texts, covering answers, "not sure", handoffs, and refusals. Each question says what a good agent should do: answer, say "not sure", hand off, or refuse.
+- **Why this way:** A question without a correct answer cannot be scored. The "not sure" questions catch models that invent prices or hadith, and 10 questions per group make group scores meaningful.
 - **Rejected:** Only checking the topic of a question (`expected_intent`): a model can understand the topic and still give a wrong price.
-- **Not built yet:** The set must grow to the agreed size before the live run.
+- **Still needed:** A person with the right knowledge must check the Islamic texts, and a second Bangla speaker must check that the questions sound natural before the live run.
 - **Read this file:** [benchmark/README.md](../../benchmark/README.md)
 
 ### F11-2: Benchmark script (LLM part)
@@ -44,3 +44,9 @@ flowchart TB
 - **Rejected:** Showing only the average time: one very slow answer hides in an average, but p95 shows it.
 - **Not built yet:** Choosing a real candidate, and the STT, TTS, and retrieval parts. Only the fake LLM runs today.
 - **Read this file:** `benchmark/run.py`, starting at `run_llm`
+
+## 4. Debrief
+
+### Worth revisiting
+
+- Why the benchmark includes `not_sure`, `handoff`, and `refuse` questions: they catch models that invent answers or agree to unsafe requests, not only models that answer well.

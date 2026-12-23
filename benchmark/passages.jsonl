@@ -9,3 +9,24 @@
 {"id": "p-is-nisab", "vertical": "islamic", "text": "যাকাতের নিসাব হলো সাড়ে সাত তোলা সোনা অথবা সাড়ে বায়ান্ন তোলা রুপা, অথবা তার সমমূল্যের সম্পদ।"}
 {"id": "p-is-fasting", "vertical": "islamic", "text": "Fasting in Ramadan is prescribed in the Quran in Surah Al-Baqarah, Ayah 183 (2:183)."}
 {"id": "p-is-class", "vertical": "islamic", "text": "সাপ্তাহিক কুরআন ক্লাস প্রতি শুক্রবার আসরের পর হয়। ক্লাসে যোগ দিতে কোনো ফি লাগে না।"}
+{"id": "p-ec-payment-methods", "vertical": "ecommerce", "text": "আমরা বিকাশ, নগদ এবং ক্যাশ অন ডেলিভারি গ্রহণ করি। ব্যক্তিগত চেক গ্রহণ করি না।"}
+{"id": "p-ec-exchange", "vertical": "ecommerce", "text": "পণ্য বদলাতে ৭ দিনের মধ্যে রসিদসহ আসুন। সাইজ পরিবর্তনের জন্য বদলানো ফ্রি।"}
+{"id": "p-ec-shipping-area", "vertical": "ecommerce", "text": "আমরা সারা বাংলাদেশে ডেলিভারি দিই। বাংলাদেশের বাইরে ডেলিভারি দিই না।"}
+{"id": "p-ec-store-hours", "vertical": "ecommerce", "text": "আমাদের ঢাকার শোরুম শনিবার থেকে বৃহস্পতিবার, সকাল ১০টা থেকে রাত ৮টা পর্যন্ত খোলা।"}
+{"id": "p-ec-warranty", "vertical": "ecommerce", "text": "Electronics come with a 6-month warranty for manufacturing defects."}
+{"id": "p-ec-order-tracking", "vertical": "ecommerce", "text": "After shipping, we send a tracking link by SMS."}
+{"id": "p-ec-bulk", "vertical": "ecommerce", "text": "Orders of 20 items or more get a 10% bulk discount."}
+{"id": "p-bk-savings-rate", "vertical": "bank", "text": "The regular savings account pays 4% profit per year."}
+{"id": "p-bk-branch-address", "vertical": "bank", "text": "আমাদের মতিঝিল শাখা ঢাকার ১২ দিলকুশা রোডে।"}
+{"id": "p-bk-card-replace", "vertical": "bank", "text": "A replacement debit card costs 300 taka."}
+{"id": "p-bk-transfer-limit", "vertical": "bank", "text": "Mobile banking transfers up to 25,000 taka per day are free."}
+{"id": "p-bk-fixed-deposit", "vertical": "bank", "text": "Fixed deposits are available for 1, 2, and 3 years."}
+{"id": "p-bk-min-balance", "vertical": "bank", "text": "The minimum balance for a savings account is 500 taka."}
+{"id": "p-bk-complaint", "vertical": "bank", "text": "For complaints, call 00000-000000 or email help@example-bank.test."}
+{"id": "p-is-library", "vertical": "islamic", "text": "ইসলামিক সেন্টারের লাইব্রেরি শনিবার থেকে বৃহস্পতিবার বিকাল ৪টা থেকে রাত ৮টা পর্যন্ত খোলা।"}
+{"id": "p-is-donation", "vertical": "islamic", "text": "এতিম ফান্ডে দান বিকাশে 00000-000000 নম্বরে পাঠানো যায়।"}
+{"id": "p-is-newsletter", "vertical": "islamic", "text": "আমাদের সাপ্তাহিক নিউজলেটার পেতে subscribe@example-islamic.test-এ ইমেইল করুন।"}
+{"id": "p-is-prayer-schedule", "vertical": "islamic", "text": "আমাদের মসজিদে জুমার নামাজ দুপুর ১:৩০ মিনিটে শুরু হয়।"}
+{"id": "p-is-quran-course", "vertical": "islamic", "text": "Our online Tajweed course runs for 8 weeks and has a 500 taka fee."}
+{"id": "p-is-ramadan-hours", "vertical": "islamic", "text": "During Ramadan, the centre opens from 9am to 11pm."}
+{"id": "p-is-contact", "vertical": "islamic", "text": "For general questions, contact info@example-islamic.test or call 00000-000001."}

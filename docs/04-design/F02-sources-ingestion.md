@@ -2,7 +2,7 @@
 
 **Version:** 0.2 · **Date:** 2026-12-22 · **Owner:** Md Hasan Jamil · **Reviewers:** Samidul Islam, Muhammad Rahatul Islam · **Status:** Draft
 
-Depends on [ADR-0026](../03-decisions/adr/0026-versioned-approved-knowledge.md) (pending acceptance).
+Depends on [ADR-0026](../03-decisions/adr/0026-versioned-approved-knowledge.md).
 
 ## 1. Summary
 
@@ -153,7 +153,7 @@ Does **not** touch the chat/voice hot path directly. Ingestion runs asynchronous
 
 ## 11. Dependencies and stubs
 
-- **Depends on:** `F0-10` (thin slice), `F1-2`/`F1-3` (real `current_user` & roles; uses `F0-9` dev-login stub until then), `ADR-0026` (pending acceptance).
+- **Depends on:** `F0-10` (thin slice), `F1-2`/`F1-3` (real `current_user` & roles; uses `F0-9` dev-login stub until then), `ADR-0026` (accepted).
 - **Provides to others:** `SourceRead`, `KnowledgeChunk` schema contract for `F3` (fact extraction) and `F4` (hybrid search).
 
 ## 12. Test plan
@@ -209,4 +209,4 @@ Wrong type → `400`. Over 20 MB → `413`. The upload is read in 1 MB pieces an
 ## 14. Open questions
 
 - [ ] Confirm with Samidul (`F4-1`) whether `F4-1` needs `knowledge_chunk` table before `F2-2` is merged.
-- [ ] Accept [ADR-0026](../03-decisions/adr/0026-versioned-approved-knowledge.md) as a team.
+- [x] Accept [ADR-0026](../03-decisions/adr/0026-versioned-approved-knowledge.md) as a team (2026-12-23).

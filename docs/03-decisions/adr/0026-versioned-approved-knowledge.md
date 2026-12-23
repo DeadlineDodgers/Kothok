@@ -1,7 +1,7 @@
 # ADR-0026: Approve source text and pin knowledge to agent versions
 
-**Status:** Proposed (team review pending) · **Date:** 2026-12-07  
-**Deciders:** Md Hasan Jamil (proposer); to be accepted by `@j-ami-l`, `@cmidul`, `@islamrahat`  
+**Status:** Accepted (2026-12-23) · **Date:** 2026-12-07  
+**Deciders:** Md Hasan Jamil (`@j-ami-l`), Samidul Islam (`@cmidul`), Muhammad Rahatul Islam (`@islamrahat`)  
 **Related:** SRS FR-3.06, FR-3.08, FR-4.11, FR-5.07, FR-12.04, FR-12.06; ADR-0003, ADR-0010, ADR-0011
 
 ## Context
