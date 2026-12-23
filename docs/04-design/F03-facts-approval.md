@@ -115,7 +115,7 @@ flowchart TB
 The worker sends one text part at a time to the model, with the vertical's list of expected facts. Our code then checks every fact before saving it:
 
 - The supporting sentence must exist in the text, word for word (only spaces and line breaks may differ). Otherwise the fact is dropped. We save the whole sentence, so a quote cut from "160 BDT" to "60 BDT" cannot pass. A quote may cover at most 3 sentences.
-- Text from a PDF often breaks a sentence over several lines. We join such lines before saving the sentence, so a condition ("only for orders above 2000 BDT") is not lost. Headings, list items, table rows, and product lines without a full stop stay separate. Known limit: a wrapped Bangla sentence without `।` looks like separate lines.
+- Text from a PDF often breaks a sentence over several lines. We join such lines before saving the sentence, so a condition ("only for orders above 2000 BDT") is not lost. Headings, list items, table rows, and product lines without a full stop stay separate. Known limit: a wrapped sentence without an end mark can look like separate lines.
 - Every number in the value must be in the quoted lines (Bangla and English digits count as equal, and so do `1,200` and `1200`). Otherwise the fact is dropped.
 - For a price or charge without digits, `value` ("Free") or `value_bn` ("ফ্রি") must be in the quoted lines as whole words. Otherwise the fact is dropped.
 - `value_bn` and `price_bdt` must agree with `value`. If one does not, only that field is left empty.
@@ -123,7 +123,7 @@ The worker sends one text part at a time to the model, with the vertical's list 
 
 So the model can miss a fact, but it cannot add a number that the source does not contain. The checks do not prove the meaning: the model can still pick the wrong number from the right sentence, or describe a rule badly. That is why a person approves every fact.
 
-**Missing:** each vertical pack lists its expected facts, for example `return_policy` for a shop. A key with no pending or approved fact is missing. **Conflict:** two facts have the same `fact_key` but different values, and neither is rejected. A fact and its own replacement are not a conflict. Both are worked out when the page loads, so they are never out of date.
+**Missing:** each vertical pack lists its expected facts, for example `return_policy` for a shop. A key with no pending or approved fact is missing. **One answer per key:** a key must have only one correct answer, because two values for one key are a conflict. So a bank has `cash_withdrawal_fee.atm` and `cash_withdrawal_fee.agent`, not one key for both. **Conflict:** two facts have the same `fact_key` but different values, and neither is rejected. A fact and its own replacement are not a conflict. Both are worked out when the page loads, so they are never out of date.
 
 **A new source repeats a fact we already know** (same `fact_key` and value). The new row gets the same decision at once: approved stays approved, and rejected stays rejected. So the API can always show one status for one fact, and a rejected price does not come back in next month's PDF. The new source's text still waits for its own approval. *Rejected:* a new `pending` row, because a person would decide the same thing again.
 
@@ -250,7 +250,8 @@ Text that is allowed again after it ended gets a new row, because an ended range
 ## 13. Open questions
 
 - [x] **ADR-0026:** proposed by Jamil, and accepted by Samidul and Rahatul on 2026-12-23.
-- [ ] **Rahatul:** each vertical pack now lists 8 expected facts (F3-2) as a proposal. Are these the right ones?
+- [x] **Expected facts:** 9 for a shop, 8 for a bank or MFS, 8 for an Islamic site, after Rahatul's review of PR #102.
+- [ ] **F3-3:** some expected facts do not fit every business, for example an office address for an online Q&A site. Proposal: the owner can answer "We don't have this", so it is not shown as missing.
 - [ ] **F3-3:** "60 BDT" and "60 Taka" are the same price. Compare `price_bdt` or the numbers before calling two values a conflict.
 - [x] **Fact lookup:** the shape is agreed (§10), and Samidul writes the F4 adapter.
 - [x] **Structured output:** F3-2 collects the stream and checks the JSON itself. F11-4 can add a method when we know what the chosen provider supports.
