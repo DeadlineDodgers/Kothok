@@ -68,7 +68,16 @@ describe("AgentSettingsPage (F5-4)", () => {
   });
 
   it("saves a new agent version via apiClient.POST", async () => {
-    postMock.mockResolvedValue({ data: { id: "v1" }, error: undefined });
+    postMock.mockResolvedValue({
+      data: {
+        id: "v1",
+        version_number: 1,
+        name: "Shop Bot",
+        status: "draft",
+        created_at: "2026-12-23T05:00:00Z",
+      },
+      error: undefined,
+    });
     renderPage();
 
     fireEvent.change(await screen.findByLabelText("Agent Name"), {
@@ -340,7 +349,7 @@ describe("AgentSettingsPage (F5-4)", () => {
     await waitFor(() => {
       expect(postMock).toHaveBeenCalledWith(
         "/api/v1/agents/versions/{version_id}/restore",
-        { params: { path: { version_id: "ver-3" } } },
+        { params: { path: { version_id: "ver-2" } } },
       );
     });
     expect(await screen.findByRole("status")).toHaveTextContent(
