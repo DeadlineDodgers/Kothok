@@ -1,12 +1,12 @@
 # F03: Facts & Approval, Walkthrough
 
-**Version:** 0.1 · **Date:** 2026-12-23 · **Owner:** Md Hasan Jamil · **Status:** Draft
+**Version:** 0.2 · **Date:** 2026-12-23 · **Owner:** Md Hasan Jamil · **Status:** Draft
 
 **Design:** [F03-facts-approval.md](../04-design/F03-facts-approval.md) · **Level:** Deep (F3-1: Standard) · **Issue:** [#91](https://github.com/DeadlineDodgers/Kothok/issues/91) (F3-1: [#92](https://github.com/DeadlineDodgers/Kothok/issues/92))
 
 ## Progress
 
-- [ ] Stage 1: Map
+- [x] Stage 1: Map
 - [ ] Stage 2: Skeleton
 - [ ] Stage 3: Build
 - [ ] Stage 4: Debrief
@@ -33,6 +33,7 @@ flowchart TB
 ```
 backend/app/modules/facts/models.py        extracted_fact and knowledge_release tables
 backend/app/modules/facts/schemas.py       API shapes
+backend/app/modules/facts/example_data.py  example facts, only until the real code exists
 backend/app/modules/facts/router.py        /facts and /knowledge routes
 backend/app/modules/facts/service.py       approve, edit, reject, conflicts, missing facts
 backend/app/modules/facts/releases.py      release numbers: read the current one, make the next one
@@ -49,3 +50,41 @@ frontend/src/app/[locale]/(dashboard)/review/page.tsx   the Review page
 | [ADR-0026, "Decision"](../03-decisions/adr/0026-versioned-approved-knowledge.md) | Why knowledge has numbered releases |
 | [Design §6.3 and §6.4](../04-design/F03-facts-approval.md) | The two rules that keep wrong or untested facts away from customers |
 | [retrieval.sql](../../backend/app/modules/answer_engine/retrieval.sql) | See how search already skips text that is not approved |
+
+## 2. The skeleton
+
+**Run it:** `make migrate`, then `make up`. Sign in with Dev Login, open <http://localhost:8000/docs>, and try `GET /api/v1/facts`. You should see three facts of a made-up shop: 60 BDT and 80 BDT (a conflict), and the opening hours. `POST` calls in `/docs` answer 403, because they need the `X-CSRF-Token` header; [test_facts_contract.py](../../backend/tests/test_facts_contract.py) shows how they work.
+
+*Figure 2: Approving a fact that has a conflict.*
+
+```mermaid
+sequenceDiagram
+    participant O as Owner
+    participant R as facts/router.py
+    participant S as facts/service.py
+    O->>R: POST /facts/{id}/approve
+    R->>S: approve_fact()
+    S-->>O: 409 fact_conflict
+    O->>R: the same, with replace_others = true
+    R->>S: approve_fact()
+    S-->>O: approved fact (example, not saved)
+```
+
+*The router checks the role first; the service decides.*
+
+**Tour** (in the order the code runs)
+
+1. [router.py](../../backend/app/modules/facts/router.py): the 12 routes, and which role may use each one.
+2. [schemas.py](../../backend/app/modules/facts/schemas.py): the shape of every request and answer; this is the contract.
+3. [service.py](../../backend/app/modules/facts/service.py): each function returns example data, and its `TODO` names the task that replaces it.
+4. [models.py](../../backend/app/modules/facts/models.py): the two real tables, still empty.
+5. [0007_add_facts_knowledge_release.py](../../backend/alembic/versions/0007_add_facts_knowledge_release.py): creates the tables with tenant isolation, and stops the app from changing a release.
+
+**Still fake:** every route returns the same example shop and saves nothing. `list_released_facts`, which will feed customer answers, returns an empty list, so an example price can never reach a customer.
+
+## 4. Debrief
+
+### Worth revisiting
+
+- A new release changes nothing for customers until an agent version that uses it is published. Before that, they still hear the old price.
+- A text part with a rejected price is held back, so the agent cannot repeat the price from the original text.

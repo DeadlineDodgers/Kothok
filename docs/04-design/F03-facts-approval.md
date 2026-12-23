@@ -1,8 +1,8 @@
 # F3: Facts & Approval, Design
 
-**Version:** 0.2 · **Date:** 2026-12-23 · **Owner:** Md Hasan Jamil · **Reviewers:** Samidul Islam, Muhammad Rahatul Islam · **Status:** In review · **Issue:** [#92](https://github.com/DeadlineDodgers/Kothok/issues/92)
+**Version:** 0.3 · **Date:** 2026-12-23 · **Owner:** Md Hasan Jamil · **Reviewers:** Samidul Islam, Muhammad Rahatul Islam · **Status:** Approved · **Issue:** [#92](https://github.com/DeadlineDodgers/Kothok/issues/92)
 
-Depends on [ADR-0026](../03-decisions/adr/0026-versioned-approved-knowledge.md) (Proposed). This document answers its follow-up question: what happens to text that contains a rejected or conflicting fact (§6.3).
+Depends on [ADR-0026](../03-decisions/adr/0026-versioned-approved-knowledge.md). This document answers its follow-up question: what happens to text that contains a rejected or conflicting fact (§6.3).
 
 ## 1. Summary
 
@@ -120,11 +120,13 @@ So the model can miss a fact, but it cannot add a price that the source does not
 
 **Missing:** each vertical pack lists its expected facts, for example `return_policy` for a shop. A key with no pending or approved fact is missing. **Conflict:** two facts have the same `fact_key` but different values, and neither is rejected. A fact and its own replacement are not a conflict. Both are worked out when the page loads, so they are never out of date.
 
+**A new source repeats a fact we already know** (same `fact_key` and value). The new row gets the same decision at once: approved stays approved, and rejected stays rejected. So the API can always show one status for one fact, and a rejected price does not come back in next month's PDF. The new source's text still waits for its own approval. *Rejected:* a new `pending` row, because a person would decide the same thing again.
+
 ### 6.3 Text that contains a wrong fact
 
 Rejecting "80 BDT" is not enough if the sentence "delivery costs 80 BDT" can still be found by search. A text part is **held back** from the next release when a fact in it:
 
-- was rejected, here or in any other source of the workspace (same `fact_key` and value), or
+- was rejected, here or in any other source of the workspace (same `fact_key` and value). A released fact that was removed with "Reject" (§6.4) counts too, also long after it left the release, or
 - was edited to a different value, or
 - is in a conflict that nobody has decided.
 
@@ -146,7 +148,7 @@ Search only finds rows with `review_status = 'approved'`. Changing a released ro
 | Action on a released fact or text | What we save | Effect |
 |---|---|---|
 | Edit | A new `pending` row with `replaces_id` | After approval, the next release swaps them |
-| Reject | `leaves_next_release = true` | The next release stops using it |
+| Reject | `leaves_next_release = true`. It stays `true` after the release ends, so we can still see that a person rejected it | The next release stops using it |
 | Delete the source | Rows are deleted | Gone from every version at once (ADR-0026) |
 
 **Undo:** approving a released fact or text again before the next release sets `leaves_next_release` back to `false`.
@@ -218,16 +220,21 @@ Text that is allowed again after it ended gets a new row, because an ended range
 
 ## 11. Dependencies and stubs
 
-- **Depends on:** F2-5 (text parts, merged), F5-2 (agent versions and audit log, merged), real workspace rows for Dev Login (#54, in PR #88).
+- **Depends on:** F2-5 (text parts, merged), F5-2 (agent versions and audit log, merged), demo workspace rows from `make seed` (merged in PR #88; #54 is still open for other Dev Login emails).
 - **Stub until F11-4 connects a real model:** the fake model returns fixed facts for the demo shop, bank, and Islamic site. The review and release steps work without a real model.
-- **Provides to others:** `list_released_facts` for F4 and F5 (FR-5.01, #84). Samidul writes the F4 adapter after F3-4, and changes `ApprovedFact.source_id` to a list; missing facts and conflicts for F6 test scenarios; `current_release` for F5.
+- **Change needed in F2 (with F3-2):** today `ingest_file_job` checks only the status of the text parts, and `chunk_source_job` deletes every `pending` part. Because of `ON DELETE CASCADE`, a second run would also delete reviewed facts. Both must first check that no fact of the source has been reviewed. The F2 design changes in the same PR.
+- **Provides to others:**
+  - F4 and F5: `list_released_facts` (FR-5.01, #84)
+  - F5: `current_release`
+  - F6: missing facts and conflicts, for test scenarios
+- **F4 adapter:** Samidul writes it after F3-4, and changes `ApprovedFact.source_id` to a list.
 - **Still needed for full answers:** no job saves embeddings yet, so search on real text works by matching words only. Real answers need the model from F11-4. An edited value reaches customers only after F4 switches on the fact lookup, because its text part is held back.
 
 ## 12. Test plan
 
 | Level | What |
 |---|---|
-| Unit | The sentence and number checks (Bangla digits, commas); key building; missing and conflict rules; which text parts are held back: the same price in two parts, a copy the model missed, and a value rejected in another source |
+| Unit | The sentence and number checks (Bangla digits, commas); key building; missing and conflict rules; which text parts are held back: the same price in two parts, a copy the model missed, a value rejected in another source, and a value rejected after its release and repeated in a new source |
 | API | Each route: success, `401`, `403` for staff, `404`, `409` |
 | Isolation | Both tables and all routes, with two workspaces on a real database |
 | Release | A change is invisible to the live version until its new version is published; restore brings back the old answer; deleted content is gone from every version; two "Update knowledge" clicks at once; undo of a rejection; an unpublished draft gives `newer_draft_exists` |
@@ -236,7 +243,7 @@ Text that is allowed again after it ended gets a new row, because an ended range
 
 ## 13. Open questions
 
-- [ ] **Rahatul:** accept ADR-0026 with this design. Jamil proposed it, and Samidul accepted it on 2026-12-23.
+- [x] **ADR-0026:** proposed by Jamil, and accepted by Samidul and Rahatul on 2026-12-23.
 - [ ] **Rahatul:** should each vertical pack list its expected facts, and which ones? Proposal: about 8 per vertical.
 - [x] **Fact lookup:** the shape is agreed (§10), and Samidul writes the F4 adapter.
 - [x] **Structured output:** F3-2 collects the stream and checks the JSON itself. F11-4 can add a method when we know what the chosen provider supports.
