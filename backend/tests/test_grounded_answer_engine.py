@@ -407,6 +407,10 @@ async def test_postgres_retriever_isolates_workspaces(test_database_url: str) ->
                 for stmt in enable_rls_sql("knowledge_chunk"):
                     await conn.execute(text(stmt))
 
+        from workspace_helpers import ensure_workspace
+
+        await ensure_workspace(factory, ws_a)
+
         async with tenant_session(ws_a, session_factory=factory) as session:
             # knowledge_chunk.source_id has an FK to source since F2-5.
             await session.execute(

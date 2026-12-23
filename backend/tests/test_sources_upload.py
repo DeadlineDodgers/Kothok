@@ -1,6 +1,7 @@
 """API tests for F2-3 file uploads: type/size checks, S3 storage, and isolation."""
 
 import io
+import os
 import uuid
 import zipfile
 from typing import Any
@@ -8,6 +9,7 @@ from typing import Any
 import httpx
 import pytest
 from httpx import ASGITransport, AsyncClient
+from workspace_helpers import ensure_workspace
 
 from app.core.config import Settings
 from app.core.db import tenant_session
@@ -61,6 +63,7 @@ async def _login_cookies(
     role: str = "owner",
     email: str = "owner@example.com",
 ) -> tuple[dict[str, str], dict[str, str]]:
+    await ensure_workspace(_session_factory_for_url(os.environ["TEST_DATABASE_URL"]), workspace_id)
     res = await client.post(
         "/api/v1/auth/dev-login",
         json={"email": email, "workspace_id": str(workspace_id), "role": role},
