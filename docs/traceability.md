@@ -39,14 +39,14 @@ Status values: `Planned` → `Designed` → `In progress` → `Implemented` → 
 | FR-2.09 | The system shall store a content hash for every crawled page. | P1 | F2 | `04-design/F02-sources-ingestion.md` | #24 | | | Designed |
 | FR-2.10 | The system shall split content into chunks along its structure (hea… | P1 | F2 (F2-5) | `04-design/F02-sources-ingestion.md` | #24, #28 | modules/sources/chunker.py, jobs.py, models.py, 0004_add_knowledge_chunk_table.py | tests/test_sources_chunker.py, tests/test_sources_jobs.py | Implemented |
 | FR-2.11 | The system shall delete a source's chunks, facts, and files when th… | P1 | F2 | `04-design/F02-sources-ingestion.md` | #24, #25 | modules/sources/service.py, router.py (row delete; S3/pages/chunks in F2-3/F2-5) | tests/test_sources_api.py | In progress |
-| FR-3.01 | The system shall extract structured facts from ingested content acc… | P1 | F3 | `04-design/F03-facts-approval.md` | | | | Planned |
-| FR-3.02 | The system shall link every extracted fact to its source (page URL… | P1 | F3 | `04-design/F03-facts-approval.md` | | | | Planned |
-| FR-3.03 | The system shall flag expected facts that were not found in any sou… | P1 | F3 | `04-design/F03-facts-approval.md` | | | | Planned |
-| FR-3.04 | The system shall flag facts on which two sources disagree as confli… | P1 | F3 | `04-design/F03-facts-approval.md` | | | | Planned |
-| FR-3.05 | The system shall let owners and reviewers approve, edit, or reject… | P1 | F3 | `04-design/F03-facts-approval.md` | | | | Planned |
-| FR-3.06 | The system shall use only approved facts and approved content for a… | P1 | F3 | `04-design/F03-facts-approval.md` | | | | Planned |
-| FR-3.07 | The system shall record who approved, edited, or rejected each fact… | P1 | F3 | `04-design/F03-facts-approval.md` | | | | Planned |
-| FR-3.08 | The system shall let owners and reviewers approve or reject the tex… | P1 | F3 | `04-design/F03-facts-approval.md` | | | | Planned |
+| FR-3.01 | The system shall extract structured facts from ingested content acc… | P1 | F3 | `04-design/F03-facts-approval.md` | #92 | | | Designed |
+| FR-3.02 | The system shall link every extracted fact to its source (page URL… | P1 | F3 | `04-design/F03-facts-approval.md` | #92 | | | Designed |
+| FR-3.03 | The system shall flag expected facts that were not found in any sou… | P1 | F3 | `04-design/F03-facts-approval.md` | #92 | | | Designed |
+| FR-3.04 | The system shall flag facts on which two sources disagree as confli… | P1 | F3 | `04-design/F03-facts-approval.md` | #92 | | | Designed |
+| FR-3.05 | The system shall let owners and reviewers approve, edit, or reject… | P1 | F3 | `04-design/F03-facts-approval.md` | #92 | | | Designed |
+| FR-3.06 | The system shall use only approved facts and approved content for a… | P1 | F3 | `04-design/F03-facts-approval.md` | #92 | | | Designed |
+| FR-3.07 | The system shall record who approved, edited, or rejected each fact… | P1 | F3 | `04-design/F03-facts-approval.md` | #92 | | | Designed |
+| FR-3.08 | The system shall let owners and reviewers approve or reject the tex… | P1 | F3 | `04-design/F03-facts-approval.md` | #92 | | | Designed |
 | FR-4.01 | The system shall answer questions using only approved content of th… | P1 | F4 (F4-3) | `04-design/F04-answer-engine.md` | #35 | `answer_engine/engine.py`, `answer_engine/prompts/grounded.py` | `tests/test_grounded_answer_engine.py` | Implemented |
 | FR-4.02 | The system shall return a pre-verified cached answer when a questio… | P1 | F4 (F4-5) | `04-design/F04-answer-engine.md` | #35 | `answer_engine/cache.py`, `answer_engine/engine.py` | `tests/test_cache_and_fact_lookup.py` | In progress |
 | FR-4.03 | The system shall answer structured questions (price, charge, hours,… | P1 | F4 (F4-5) | `04-design/F04-answer-engine.md` | #35 | `answer_engine/facts_lookup.py`, `answer_engine/engine.py` | `tests/test_cache_and_fact_lookup.py` | In progress |
