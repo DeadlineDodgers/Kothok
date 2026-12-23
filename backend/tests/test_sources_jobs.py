@@ -42,40 +42,10 @@ async def _create_file_source(
     *,
     filename: str,
 ) -> tuple[uuid.UUID, str]:
-    from sqlalchemy import select, text
-
-    from app.modules.workspaces.models import Workspace
+    from workspace_helpers import ensure_workspace
 
     factory = _session_factory_for_url(database_url)
-    async with tenant_session(workspace_id, session_factory=factory) as session:
-        if await session.scalar(select(Workspace).where(Workspace.id == workspace_id)) is None:
-            uid = uuid.uuid4()
-            async with factory() as ws_session, ws_session.begin():
-                await ws_session.execute(
-                    text("SELECT upsert_app_user(:uid, :sub, :email, :name)"),
-                    {
-                        "uid": uid,
-                        "sub": f"test:{uid}",
-                        "email": f"{uid}@test.local",
-                        "name": "Test",
-                    },
-                )
-                await ws_session.execute(
-                    text(
-                        "SELECT create_workspace_for_user("
-                        ":wid, :mid, :uid, :name, :url, :vertical, :langs, :tz)"
-                    ),
-                    {
-                        "wid": workspace_id,
-                        "mid": uuid.uuid4(),
-                        "uid": uid,
-                        "name": "Test Shop",
-                        "url": "https://shop.example",
-                        "vertical": "ecommerce",
-                        "langs": ["bn", "en"],
-                        "tz": "Asia/Dhaka",
-                    },
-                )
+    await ensure_workspace(factory, workspace_id)
     source_id = uuid.uuid4()
     s3_key = build_object_key(workspace_id, source_id, filename)
     async with tenant_session(workspace_id, session_factory=factory) as session:

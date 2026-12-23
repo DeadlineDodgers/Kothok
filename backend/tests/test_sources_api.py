@@ -1,46 +1,19 @@
 """API and PostgreSQL RLS isolation tests for F2-2 URL sources."""
 
+import os
 import uuid
 
+import pytest
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import select, text, update
+from sqlalchemy import text, update
 from sqlalchemy.exc import IntegrityError
+from workspace_helpers import ensure_workspace
 
 from app.core.config import Settings
-from app.core.db import tenant_session
+from app.core.db import create_engine, tenant_session
 from app.main import create_app
 from app.modules.sources.models import Source, VocabularyTerm
 from app.modules.sources.service import _session_factory_for_url
-from app.modules.workspaces.models import Workspace
-
-
-async def _ensure_workspace(database_url: str, workspace_id: uuid.UUID) -> None:
-    factory = _session_factory_for_url(database_url)
-    async with tenant_session(workspace_id, session_factory=factory) as session:
-        if await session.scalar(select(Workspace).where(Workspace.id == workspace_id)) is not None:
-            return
-    uid = uuid.uuid4()
-    async with factory() as session, session.begin():
-        await session.execute(
-            text("SELECT upsert_app_user(:uid, :sub, :email, :name)"),
-            {"uid": uid, "sub": f"test:{uid}", "email": f"{uid}@test.local", "name": "Test"},
-        )
-        await session.execute(
-            text(
-                "SELECT create_workspace_for_user("
-                ":wid, :mid, :uid, :name, :url, :vertical, :langs, :tz)"
-            ),
-            {
-                "wid": workspace_id,
-                "mid": uuid.uuid4(),
-                "uid": uid,
-                "name": "Test Shop",
-                "url": "https://shop.example",
-                "vertical": "ecommerce",
-                "langs": ["bn", "en"],
-                "tz": "Asia/Dhaka",
-            },
-        )
 
 
 def _make_async_client(test_database_url: str) -> AsyncClient:
@@ -85,7 +58,7 @@ async def test_sources_crud_and_validation(test_database_url: str) -> None:
     """Create, list, get, delete URL sources; verify 403 (role & CSRF), 404, 422, updated_at."""
     ws_id = uuid.uuid4()
     try:
-        await _ensure_workspace(test_database_url, ws_id)
+        await ensure_workspace(_session_factory_for_url(test_database_url), ws_id)
         async with _make_async_client(test_database_url) as client:
             owner_cookies, owner_csrf = await _login_cookies(client, ws_id, role="owner")
             rev_cookies, rev_csrf = await _login_cookies(
@@ -202,8 +175,8 @@ async def test_sources_api_isolates_workspaces(test_database_url: str) -> None:
     ws_x = uuid.uuid4()
     ws_y = uuid.uuid4()
     try:
-        await _ensure_workspace(test_database_url, ws_x)
-        await _ensure_workspace(test_database_url, ws_y)
+        await ensure_workspace(_session_factory_for_url(test_database_url), ws_x)
+        await ensure_workspace(_session_factory_for_url(test_database_url), ws_y)
         async with _make_async_client(test_database_url) as client:
             cookies_x, csrf_x = await _login_cookies(client, ws_x, email="x@example.com")
             cookies_y, csrf_y = await _login_cookies(client, ws_y, email="y@example.com")
@@ -248,8 +221,6 @@ async def test_source_and_vocabulary_fk_reject_missing_workspace(test_database_u
     missing_ws = uuid.uuid4()
     factory = _session_factory_for_url(test_database_url)
     try:
-        import pytest
-
         with pytest.raises(IntegrityError):
             async with tenant_session(missing_ws, session_factory=factory) as session:
                 session.add(
@@ -274,4 +245,53 @@ async def test_source_and_vocabulary_fk_reject_missing_workspace(test_database_u
                     )
                 )
     finally:
+        await _cleanup_factory(test_database_url)
+
+
+async def test_deleting_workspace_cascades_to_sources_and_vocabulary(
+    test_database_url: str,
+) -> None:
+    """Deleting a workspace cascades to its source and vocabulary_term rows (#54)."""
+    admin_url = os.environ.get("DATABASE_ADMIN_URL")
+    if not admin_url:
+        pytest.skip("DATABASE_ADMIN_URL not set; skipping cascade delete test")
+
+    ws_id = uuid.uuid4()
+    factory = _session_factory_for_url(test_database_url)
+    admin_engine = create_engine(admin_url)
+    try:
+        await ensure_workspace(factory, ws_id)
+        async with tenant_session(ws_id, session_factory=factory) as session:
+            session.add(
+                Source(
+                    id=uuid.uuid4(),
+                    workspace_id=ws_id,
+                    kind="url",
+                    title="Cascade Test",
+                    url="https://cascade.example",
+                    status="pending",
+                )
+            )
+            session.add(
+                VocabularyTerm(
+                    id=uuid.uuid4(),
+                    workspace_id=ws_id,
+                    term="cascade-term",
+                    variants=["cascade"],
+                )
+            )
+
+        async with admin_engine.begin() as conn:
+            await conn.execute(text("DELETE FROM workspace WHERE id = :wid"), {"wid": ws_id})
+            src_count = await conn.scalar(
+                text("SELECT count(*) FROM source WHERE workspace_id = :wid"), {"wid": ws_id}
+            )
+            vocab_count = await conn.scalar(
+                text("SELECT count(*) FROM vocabulary_term WHERE workspace_id = :wid"),
+                {"wid": ws_id},
+            )
+        assert src_count == 0
+        assert vocab_count == 0
+    finally:
+        await admin_engine.dispose()
         await _cleanup_factory(test_database_url)

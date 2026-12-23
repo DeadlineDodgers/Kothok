@@ -16,6 +16,14 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
+    op.execute(
+        "DELETE FROM source WHERE NOT EXISTS ("
+        "SELECT 1 FROM workspace w WHERE w.id = source.workspace_id)"
+    )
+    op.execute(
+        "DELETE FROM vocabulary_term WHERE NOT EXISTS ("
+        "SELECT 1 FROM workspace w WHERE w.id = vocabulary_term.workspace_id)"
+    )
     op.create_foreign_key(
         op.f("fk_source_workspace_id_workspace"),
         "source",

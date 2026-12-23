@@ -120,7 +120,6 @@ class VocabularyTerm(Base):
         UUID(as_uuid=True),
         ForeignKey("workspace.id", ondelete="CASCADE"),
         nullable=False,
-        index=True,
     )
     term: Mapped[str] = mapped_column(String(120), nullable=False)
     variants: Mapped[list[str]] = mapped_column(JSONB, nullable=False)

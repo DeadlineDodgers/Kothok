@@ -407,28 +407,9 @@ async def test_postgres_retriever_isolates_workspaces(test_database_url: str) ->
                 for stmt in enable_rls_sql("knowledge_chunk"):
                     await conn.execute(text(stmt))
 
-        uid = uuid.uuid4()
-        async with factory() as ws_session, ws_session.begin():
-            await ws_session.execute(
-                text("SELECT upsert_app_user(:uid, :sub, :email, :name)"),
-                {"uid": uid, "sub": f"test:{uid}", "email": f"{uid}@test.local", "name": "Test"},
-            )
-            await ws_session.execute(
-                text(
-                    "SELECT create_workspace_for_user("
-                    ":wid, :mid, :uid, :name, :url, :vertical, :langs, :tz)"
-                ),
-                {
-                    "wid": ws_a,
-                    "mid": uuid.uuid4(),
-                    "uid": uid,
-                    "name": "Test Shop",
-                    "url": "https://shop.example",
-                    "vertical": "ecommerce",
-                    "langs": ["bn", "en"],
-                    "tz": "Asia/Dhaka",
-                },
-            )
+        from workspace_helpers import ensure_workspace
+
+        await ensure_workspace(factory, ws_a)
 
         async with tenant_session(ws_a, session_factory=factory) as session:
             # knowledge_chunk.source_id has an FK to source since F2-5.
