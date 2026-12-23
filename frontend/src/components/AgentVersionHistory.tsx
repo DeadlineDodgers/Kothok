@@ -24,8 +24,7 @@ const STATUS_STYLES: Record<AgentVersionItem["status"], string> = {
   needs_fixes: "bg-destructive/15 text-destructive",
 };
 
-function formatDate(iso: string | undefined, locale: string): string {
-  if (!iso) return "—";
+function formatDate(iso: string, locale: string): string {
   const parsed = new Date(iso);
   if (Number.isNaN(parsed.getTime())) return iso;
   return new Intl.DateTimeFormat(locale, {
@@ -71,22 +70,19 @@ export function AgentVersionHistory({
         <p className="text-sm text-muted-foreground">{t("empty")}</p>
       ) : (
         <ul className="divide-y divide-border">
-          {versions.map((version, index) => {
-            const status = version.status ?? "draft";
-            const number = version.version_number ?? versions.length - index;
-            const key = version.id ?? `${number}-${index}`;
+          {versions.map((version) => {
             const isBusy = busyVersionId !== null;
             const isThisBusy = busyVersionId === version.id;
 
             return (
               <li
-                key={key}
+                key={version.id}
                 className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
               >
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-sm font-semibold text-foreground">
-                      {t("versionNumber", { number })}
+                      {t("versionNumber", { number: version.version_number })}
                     </span>
                     <span className="truncate text-sm text-foreground">
                       {version.name}
@@ -94,10 +90,10 @@ export function AgentVersionHistory({
                     <span
                       className={cn(
                         "rounded-full px-2 py-0.5 text-xs font-medium",
-                        STATUS_STYLES[status],
+                        STATUS_STYLES[version.status],
                       )}
                     >
-                      {t(`statuses.${status}`)}
+                      {t(`statuses.${version.status}`)}
                     </span>
                   </div>
                   <p className="text-xs text-muted-foreground">
@@ -105,7 +101,7 @@ export function AgentVersionHistory({
                   </p>
                 </div>
 
-                {canEdit && version.id && status === "ready" && (
+                {canEdit && version.status === "ready" && (
                   <button
                     type="button"
                     disabled={isBusy}
@@ -116,7 +112,7 @@ export function AgentVersionHistory({
                   </button>
                 )}
 
-                {canEdit && version.id && status === "retired" && (
+                {canEdit && version.status === "retired" && (
                   <button
                     type="button"
                     disabled={isBusy}

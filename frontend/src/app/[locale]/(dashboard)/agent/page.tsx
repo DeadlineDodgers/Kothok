@@ -80,55 +80,7 @@ export default function AgentSettingsPage() {
       }
     }
     void loadInitial();
-    async function refreshVersions() {
-    const versionsRes = await apiClient.GET("/api/v1/agents/versions");
-    if (versionsRes.data) {
-      setVersions(versionsRes.data.items);
-    }
-  }
-
-  async function handleVersionAction(
-    versionId: string,
-    action: "publish" | "restore",
-  ) {
-    setBusyVersionId(versionId);
-    setActionMessage(null);
-    try {
-      const path =
-        action === "publish"
-          ? "/api/v1/agents/versions/{version_id}/publish"
-          : "/api/v1/agents/versions/{version_id}/restore";
-      const { error } = await apiClient.POST(path, {
-        params: { path: { version_id: versionId } },
-      });
-      if (!error) {
-        await refreshVersions();
-        setActionMessage(
-          t(action === "publish" ? "history.published" : "history.restored"),
-        );
-        return;
-      }
-      const code = errorCodeFrom(error);
-      if (code === "reviewer_approval_required") {
-        setActionMessage(t("history.errors.reviewerApprovalRequired"));
-      } else if (code === "version_not_ready") {
-        setActionMessage(t("history.errors.versionNotReady"));
-      } else if (code === "version_not_retired") {
-        setActionMessage(t("history.errors.versionNotRetired"));
-      } else if (code === "live_version_changed") {
-        await refreshVersions();
-        setActionMessage(t("history.errors.liveVersionChanged"));
-      } else {
-        setActionMessage(t("history.errors.actionFailed"));
-      }
-    } catch {
-      setActionMessage(t("history.errors.actionFailed"));
-    } finally {
-      setBusyVersionId(null);
-    }
-  }
-
-  return () => {
+    return () => {
       active = false;
     };
   }, [locale]);
@@ -174,11 +126,17 @@ export default function AgentSettingsPage() {
     }
   }
 
-  async function refreshVersions() {
-    const versionsRes = await apiClient.GET("/api/v1/agents/versions");
-    if (versionsRes.data) {
-      setVersions(versionsRes.data.items);
+  async function refreshVersions(): Promise<boolean> {
+    try {
+      const versionsRes = await apiClient.GET("/api/v1/agents/versions");
+      if (versionsRes.data) {
+        setVersions(versionsRes.data.items);
+        return true;
+      }
+    } catch {
+      // Handled by caller so a failed refresh never hides a successful publish/restore.
     }
+    return false;
   }
 
   async function handleVersionAction(
@@ -196,10 +154,20 @@ export default function AgentSettingsPage() {
         params: { path: { version_id: versionId } },
       });
       if (!error) {
-        await refreshVersions();
-        setActionMessage(
-          t(action === "publish" ? "history.published" : "history.restored"),
-        );
+        const refreshed = await refreshVersions();
+        if (refreshed) {
+          setActionMessage(
+            t(action === "publish" ? "history.published" : "history.restored"),
+          );
+        } else {
+          setActionMessage(
+            t(
+              action === "publish"
+                ? "history.publishedRefreshFailed"
+                : "history.restoredRefreshFailed",
+            ),
+          );
+        }
         return;
       }
       const code = errorCodeFrom(error);

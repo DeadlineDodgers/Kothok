@@ -243,9 +243,11 @@
       "publish": "Publish",
       "publishing": "Publishing…",
       "published": "Agent version is now live.",
+      "publishedRefreshFailed": "Agent version is now live, but the list could not be refreshed. Reload the page to see the latest statuses.",
       "restore": "Restore",
       "restoring": "Restoring…",
       "restored": "Previous agent version restored to live.",
+      "restoredRefreshFailed": "Previous agent version restored to live, but the list could not be refreshed. Reload the page to see the latest statuses.",
       "statuses": {
         "draft": "Draft",
         "not_ready": "Not ready",

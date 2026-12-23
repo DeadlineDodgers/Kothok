@@ -141,13 +141,27 @@ describe("AgentSettingsPage (F5-4)", () => {
   it("loads the latest saved version into the form", async () => {
     mockApi([
       {
+        id: "ver-2",
+        version_number: 2,
         name: "Saved Bot",
         tone: "formal",
         voice: "bn-BD-default",
         greeting: "Hello, I am a virtual assistant.",
         languages: ["mixed"],
+        status: "draft",
+        created_at: "2026-12-22T05:00:00Z",
       },
-      { name: "Older Bot" },
+      {
+        id: "ver-1",
+        version_number: 1,
+        name: "Older Bot",
+        tone: "friendly",
+        voice: "bn-BD-default",
+        greeting: "Hello, I am a virtual assistant.",
+        languages: ["bn"],
+        status: "retired",
+        created_at: "2026-12-21T05:00:00Z",
+      },
     ]);
     renderPage();
 
@@ -234,7 +248,7 @@ describe("AgentSettingsPage (F5-4)", () => {
   });
 
   it("shows version history and lets an owner publish ready and restore retired versions", async () => {
-    const versions = [
+    const initialVersions = [
       {
         id: "ver-3",
         version_number: 3,
@@ -269,7 +283,33 @@ describe("AgentSettingsPage (F5-4)", () => {
         created_at: "2026-12-21T05:00:00Z",
       },
     ];
-    mockApi(versions);
+    const afterPublish = [
+      { ...initialVersions[0], status: "live" },
+      { ...initialVersions[1], status: "retired" },
+      initialVersions[2],
+    ];
+    const afterRestore = [
+      { ...initialVersions[0], status: "retired" },
+      { ...initialVersions[1], status: "retired" },
+      { ...initialVersions[2], status: "live" },
+    ];
+    let versionCalls = 0;
+    getMock.mockImplementation((path: string) => {
+      if (path === "/api/v1/auth/me") {
+        return Promise.resolve({ data: { role: "owner" } });
+      }
+      if (path === "/api/v1/agents/versions") {
+        const list =
+          versionCalls === 0
+            ? initialVersions
+            : versionCalls === 1
+              ? afterPublish
+              : afterRestore;
+        versionCalls += 1;
+        return Promise.resolve({ data: { items: list } });
+      }
+      return Promise.resolve({ data: PACK });
+    });
     postMock.mockResolvedValue({ data: { id: "ver-3", status: "live" }, error: undefined });
     renderPage();
 
@@ -290,16 +330,59 @@ describe("AgentSettingsPage (F5-4)", () => {
     expect(await screen.findByRole("status")).toHaveTextContent(
       enMessages.agentSettings.history.published,
     );
+    expect(screen.getByText("Live")).toBeInTheDocument();
+    expect(screen.getAllByText("Retired")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Publish" })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Restore" })[0]);
     await waitFor(() => {
       expect(postMock).toHaveBeenCalledWith(
         "/api/v1/agents/versions/{version_id}/restore",
-        { params: { path: { version_id: "ver-1" } } },
+        { params: { path: { version_id: "ver-3" } } },
       );
     });
     expect(await screen.findByRole("status")).toHaveTextContent(
       enMessages.agentSettings.history.restored,
+    );
+  });
+
+  it("keeps success message when publish succeeds but refreshing the list fails", async () => {
+    let versionCalls = 0;
+    getMock.mockImplementation((path: string) => {
+      if (path === "/api/v1/auth/me") {
+        return Promise.resolve({ data: { role: "owner" } });
+      }
+      if (path === "/api/v1/agents/versions") {
+        versionCalls += 1;
+        if (versionCalls === 1) {
+          return Promise.resolve({
+            data: {
+              items: [
+                {
+                  id: "ver-1",
+                  version_number: 1,
+                  name: "Ready Bot",
+                  tone: "friendly",
+                  voice: "bn-BD-default",
+                  greeting: "Hello! I am an AI virtual assistant.",
+                  languages: ["bn"],
+                  status: "ready",
+                  created_at: "2026-12-23T05:00:00Z",
+                },
+              ],
+            },
+          });
+        }
+        return Promise.reject(new Error("network timeout"));
+      }
+      return Promise.resolve({ data: PACK });
+    });
+    postMock.mockResolvedValue({ data: { id: "ver-1", status: "live" }, error: undefined });
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Publish" }));
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      enMessages.agentSettings.history.publishedRefreshFailed,
     );
   });
 
