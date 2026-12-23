@@ -139,6 +139,13 @@ frontend/src/api/schema.d.ts                Regenerated via make api-client
 - **Rejected:** Catching missing-workspace errors in `live_agent_policy` and guessing a vertical pack (a bank workspace could silently get shop rules).
 - **Read this file:** [grounded.py](../../backend/app/modules/answer_engine/prompts/grounded.py)
 
+### F5-4 (#86): Agent version history with publish and restore
+
+- **What changed:** Added `AgentVersionHistory.tsx` and wired it into `agent/page.tsx` to display saved versions (`version_number`, `name`, `created_at`, `status`), let owners publish `ready` versions or restore `retired` ones, map `409` conflict codes (`reviewer_approval_required`, `version_not_ready`, `version_not_retired`, `live_version_changed`) to localized `bn`/`en` messages, and added Vitest tests in `agent/page.test.tsx`.
+- **Why this way:** Keeping version actions disabled while an update is in flight and refreshing the version list on success or `live_version_changed` prevents stale UI state.
+- **Rejected:** Letting non-owners see disabled Publish/Restore buttons (hiding them matches `FR-5.04` owner-only control).
+- **Read this file:** [AgentVersionHistory.tsx](../../frontend/src/components/AgentVersionHistory.tsx)
+
 ### F5-4: Agent settings page
 
 - **What changed:** The "Agent" menu opens a form with the name, tone, voice, greeting, and languages. It starts from the latest version, or from the vertical pack when nothing is saved yet. Saving always creates a new version.
