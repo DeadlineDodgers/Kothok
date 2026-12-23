@@ -234,6 +234,33 @@
     "saving": "Saving…",
     "saved": "New agent version saved as draft.",
     "saveError": "Could not save agent version. Please check your inputs and try again.",
-    "ownerOnlyNotice": "Only workspace owners can change these settings."
+    "ownerOnlyNotice": "Only workspace owners can change these settings.",
+    "history": {
+      "title": "Version History",
+      "subtitle": "Publish a ready version to make it live, or restore a retired version.",
+      "empty": "No saved versions yet.",
+      "versionNumber": "v{number}",
+      "publish": "Publish",
+      "publishing": "Publishing…",
+      "published": "Agent version is now live.",
+      "restore": "Restore",
+      "restoring": "Restoring…",
+      "restored": "Previous agent version restored to live.",
+      "statuses": {
+        "draft": "Draft",
+        "not_ready": "Not ready",
+        "needs_fixes": "Needs fixes",
+        "ready": "Ready",
+        "live": "Live",
+        "retired": "Retired"
+      },
+      "errors": {
+        "reviewerApprovalRequired": "A reviewer must approve this version before it can be published.",
+        "versionNotReady": "Only a ready version can be published.",
+        "versionNotRetired": "Only a retired version can be restored.",
+        "liveVersionChanged": "Another version was made live at the same time. The list has been refreshed; please try again.",
+        "actionFailed": "Could not update the agent version. Please try again."
+      }
+    }
   }
 }

@@ -232,4 +232,148 @@ describe("AgentSettingsPage (F5-4)", () => {
     fireEvent.click(button);
     expect(postMock).toHaveBeenCalledTimes(1);
   });
+
+  it("shows version history and lets an owner publish ready and restore retired versions", async () => {
+    const versions = [
+      {
+        id: "ver-3",
+        version_number: 3,
+        name: "Ready Bot",
+        tone: "friendly",
+        voice: "bn-BD-default",
+        greeting: "Hello! I am an AI virtual assistant.",
+        languages: ["bn", "en"],
+        status: "ready",
+        created_at: "2026-12-23T05:00:00Z",
+      },
+      {
+        id: "ver-2",
+        version_number: 2,
+        name: "Live Bot",
+        tone: "formal",
+        voice: "bn-BD-default",
+        greeting: "Hello! I am an AI virtual assistant.",
+        languages: ["en"],
+        status: "live",
+        created_at: "2026-12-22T05:00:00Z",
+      },
+      {
+        id: "ver-1",
+        version_number: 1,
+        name: "Old Bot",
+        tone: "concise",
+        voice: "bn-BD-default",
+        greeting: "Hello! I am an AI virtual assistant.",
+        languages: ["bn"],
+        status: "retired",
+        created_at: "2026-12-21T05:00:00Z",
+      },
+    ];
+    mockApi(versions);
+    postMock.mockResolvedValue({ data: { id: "ver-3", status: "live" }, error: undefined });
+    renderPage();
+
+    expect(await screen.findByText("v3")).toBeInTheDocument();
+    expect(screen.getByText("v2")).toBeInTheDocument();
+    expect(screen.getByText("v1")).toBeInTheDocument();
+    expect(screen.getByText("Ready")).toBeInTheDocument();
+    expect(screen.getByText("Live")).toBeInTheDocument();
+    expect(screen.getByText("Retired")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Publish" }));
+    await waitFor(() => {
+      expect(postMock).toHaveBeenCalledWith(
+        "/api/v1/agents/versions/{version_id}/publish",
+        { params: { path: { version_id: "ver-3" } } },
+      );
+    });
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      enMessages.agentSettings.history.published,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+    await waitFor(() => {
+      expect(postMock).toHaveBeenCalledWith(
+        "/api/v1/agents/versions/{version_id}/restore",
+        { params: { path: { version_id: "ver-1" } } },
+      );
+    });
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      enMessages.agentSettings.history.restored,
+    );
+  });
+
+  it("hides publish and restore buttons for non-owners", async () => {
+    mockApi(
+      [
+        {
+          id: "ver-2",
+          version_number: 2,
+          name: "Ready Bot",
+          tone: "friendly",
+          voice: "bn-BD-default",
+          greeting: "Hello! I am an AI virtual assistant.",
+          languages: ["bn"],
+          status: "ready",
+          created_at: "2026-12-23T05:00:00Z",
+        },
+        {
+          id: "ver-1",
+          version_number: 1,
+          name: "Old Bot",
+          tone: "friendly",
+          voice: "bn-BD-default",
+          greeting: "Hello! I am an AI virtual assistant.",
+          languages: ["bn"],
+          status: "retired",
+          created_at: "2026-12-22T05:00:00Z",
+        },
+      ],
+      PACK,
+      "staff",
+    );
+    renderPage();
+
+    expect(await screen.findByText("v2")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Publish" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Restore" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      "reviewer_approval_required",
+      enMessages.agentSettings.history.errors.reviewerApprovalRequired,
+    ],
+    [
+      "version_not_ready",
+      enMessages.agentSettings.history.errors.versionNotReady,
+    ],
+    [
+      "live_version_changed",
+      enMessages.agentSettings.history.errors.liveVersionChanged,
+    ],
+  ])("shows a clear message when publish returns 409 %s", async (code, expected) => {
+    mockApi([
+      {
+        id: "ver-1",
+        version_number: 1,
+        name: "Bank Bot",
+        tone: "formal",
+        voice: "bn-BD-default",
+        greeting: "Hello! I am an AI virtual assistant.",
+        languages: ["bn"],
+        status: "ready",
+        created_at: "2026-12-23T05:00:00Z",
+      },
+    ]);
+    postMock.mockResolvedValue({ data: undefined, error: { code } });
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Publish" }));
+    expect(await screen.findByRole("status")).toHaveTextContent(expected);
+  });
 });
