@@ -54,7 +54,7 @@ _NON_BREAKING_ABBREVS = re.compile(
 )
 
 
-def _split_sentences(text: str) -> list[str]:
+def split_sentences(text: str) -> list[str]:
     """Split on । . ? ! followed by whitespace/newline, never inside numbers or 'Tk. 60'."""
     raw_parts = _SENTENCE_BREAK.split(text.strip())
     sentences: list[str] = []
@@ -74,7 +74,7 @@ def _split_long_text(text: str, max_chars: int) -> list[str]:
     if len(text) <= max_chars:
         return [text]
 
-    sentences = _split_sentences(text)
+    sentences = split_sentences(text)
     if len(sentences) <= 1:
         # Word-level fallback when a single sentence exceeds max_chars
         words = text.split()

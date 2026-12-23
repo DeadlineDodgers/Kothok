@@ -1,13 +1,13 @@
 # F03: Facts & Approval, Walkthrough
 
-**Version:** 0.2 · **Date:** 2026-12-23 · **Owner:** Md Hasan Jamil · **Status:** Draft
+**Version:** 0.3 · **Date:** 2026-12-23 · **Owner:** Md Hasan Jamil · **Status:** Draft
 
 **Design:** [F03-facts-approval.md](../04-design/F03-facts-approval.md) · **Level:** Deep (F3-1: Standard) · **Issue:** [#91](https://github.com/DeadlineDodgers/Kothok/issues/91) (F3-1: [#92](https://github.com/DeadlineDodgers/Kothok/issues/92))
 
 ## Progress
 
 - [x] Stage 1: Map
-- [ ] Stage 2: Skeleton
+- [x] Stage 2: Skeleton
 - [ ] Stage 3: Build
 - [ ] Stage 4: Debrief
 
@@ -82,9 +82,35 @@ sequenceDiagram
 
 **Still fake:** every route returns the same example shop and saves nothing. `list_released_facts`, which will feed customer answers, returns an empty list, so an example price can never reach a customer.
 
+## 3. Build log
+
+### F3-2 A: Find and check facts in one text part
+
+*Figure 3: Our code, not the model, decides what is kept.*
+
+```mermaid
+flowchart TB
+    A[One text part] --> B[Model suggests facts with a quote]
+    B --> C{Is the quote in the text?}
+    C -->|no| X[Dropped]
+    C -->|yes| D{Are the numbers in that sentence?}
+    D -->|no| X
+    D -->|yes| E[Kept, for a person to check]
+```
+
+*A price that the text does not contain cannot get through.*
+
+- **What changed:** each vertical pack lists 8 expected facts, `verticals/extraction_prompt.py` holds the prompt, and `facts/extraction.py` asks the model and checks its answer. Nothing calls it yet; the job comes in part B.
+- **Why this way:** a model can invent a price, but simple code can compare a sentence and a number exactly. The checks work the same with any model.
+- **Rejected:** trusting the model's own quote (it can cut "160 BDT" to "60 BDT", so we save the whole sentence); dropping a fact when only an extra field is wrong (we leave that field empty).
+- **Not tested yet:** a real model. The tests use fixed answers until F11-4.
+- **Read this file:** [extraction.py](../../backend/app/modules/facts/extraction.py), from `_supporting_text` to `check_answer`
+
 ## 4. Debrief
 
 ### Worth revisiting
 
 - A new release changes nothing for customers until an agent version that uses it is published. Before that, they still hear the old price.
+- Staff can look at facts but cannot approve them: the API answers 403.
+- The F3-1 routes only show example data. Pressing "Update knowledge" saves nothing until F3-6.
 - A text part with a rejected price is held back, so the agent cannot repeat the price from the original text.

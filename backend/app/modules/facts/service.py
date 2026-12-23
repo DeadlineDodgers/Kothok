@@ -12,7 +12,6 @@ from app.modules.facts.schemas import (
     FactApprove,
     FactHistoryEntry,
     FactHistoryResponse,
-    FactKind,
     FactListResponse,
     FactRead,
     FactUpdate,
@@ -24,6 +23,7 @@ from app.modules.facts.schemas import (
     ReviewStatus,
     SourceTextRead,
 )
+from app.verticals import FactKind
 
 
 def _find_fact(fact_id: uuid.UUID) -> FactRead:

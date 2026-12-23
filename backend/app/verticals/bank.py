@@ -1,6 +1,6 @@
 """Bank & MFS vertical pack (VR-B-01..VR-B-04); VR-B-04 is the reviewer approval flag."""
 
-from app.verticals.base import COMMON_HANDOFF_TRIGGERS, VerticalPack
+from app.verticals.base import COMMON_HANDOFF_TRIGGERS, ExpectedFact, VerticalPack
 
 BANK_PACK = VerticalPack(
     vertical="bank",
@@ -38,5 +38,24 @@ BANK_PACK = VerticalPack(
         "personal_balance_refusal",
         "lost_card_immediate_handoff",
         "investment_advice_refusal",
+    ),
+    expected_facts=(
+        ExpectedFact("hotline", "contact", "Hotline", "হটলাইন"),
+        ExpectedFact("lost_card_steps", "policy", "What to do if a card is lost", "কার্ড হারালে করণীয়"),
+        ExpectedFact("opening_hours", "hours", "Branch opening hours", "শাখা খোলা থাকার সময়"),
+        ExpectedFact("head_office_address", "branch", "Head office address", "প্রধান কার্যালয়ের ঠিকানা"),
+        ExpectedFact(
+            "account_opening_documents",
+            "policy",
+            "Documents to open an account",
+            "অ্যাকাউন্ট খুলতে প্রয়োজনীয় কাগজপত্র",
+        ),
+        ExpectedFact(
+            "debit_card_annual_fee", "charge", "Debit card annual fee", "ডেবিট কার্ডের বার্ষিক ফি"
+        ),
+        ExpectedFact(
+            "credit_card_annual_fee", "charge", "Credit card annual fee", "ক্রেডিট কার্ডের বার্ষিক ফি"
+        ),
+        ExpectedFact("atm_withdrawal_fee", "charge", "ATM withdrawal fee", "এটিএম থেকে টাকা তোলার ফি"),
     ),
 )
