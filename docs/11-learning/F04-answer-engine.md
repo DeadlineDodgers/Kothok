@@ -1,6 +1,6 @@
 # F4: Answer Engine and Test Chat, Walkthrough
 
-**Version:** 0.1 · **Date:** 2026-12-18 · **Owner:** Samidul Islam (B) · **Status:** Draft
+**Version:** 0.1 · **Date:** 2026-12-18 · **Owner:** Samidul Islam (B) · **Status:** Complete
 
 **Design:** [F04-answer-engine.md](../04-design/F04-answer-engine.md) · **Level:** Standard (F4-2 is Deep)
 
@@ -8,8 +8,8 @@
 
 - [x] Stage 1: Map
 - [x] Stage 2: Skeleton
-- [ ] Stage 3: Build
-- [ ] Stage 4: Debrief
+- [x] Stage 3: Build
+- [x] Stage 4: Debrief
 
 ## 1. The big picture
 
@@ -120,28 +120,59 @@ sequenceDiagram
 
 ### What happened
 
+The F4-1 skeleton only embedded two in-memory seed chunks in `jobs.py`. The finished Answer Engine runs real single-query hybrid search in Postgres, parallel cache and fact lookup, a 120 ms timeout-bounded reranker, vertical safety rules in the system prompt, Langfuse tracing, and a test chat UI that resolves source IDs to titles.
+
+```mermaid
+flowchart TB
+    Q["Customer asks a question"] --> P["Run cache, facts, and search together"]
+    P -->|"Cache or fact hit"| S["Stream saved answer"]
+    P -->|"Chunks found"| R["Rerank top 10 (120 ms limit)"]
+    R --> L["Stream LLM reply with rules"]
+    P -->|"No match or no rules"| N["Reply: Not sure + handoff"]
+    L --> UI["Test chat shows reply + sources"]
+```
+
+*Each question runs cache, fact lookup, and hybrid search in parallel, reranks top hits within 120 ms, and streams a grounded reply with source titles (or "not sure" if ungrounded or missing rules).*
+
 ### Why
 
 | Decision | Reason | Trade-off |
 |---|---|---|
-| | | |
+| Single-query hybrid search (`pgvector` + `pg_trgm` + RRF) | One Postgres round trip with `FORCE ROW LEVEL SECURITY` and Bangla trigram matching (`ADR-0010`) | RRF only reflects rank, so absolute cosine/trigram cutoffs wait on `#63` (`F11`) |
+| Parallel cache, fact lookup, and search with `asyncio` cancellation | Cache or fact hits skip embedding, reranking, and LLM calls (`ADR-0011`) | Cache keys still need a vertical-rules hash (`#84`) before enabling production caching |
+| Conditional reranker with 120 ms `asyncio.wait_for` timeout | Caps tail latency and falls back to RRF order on timeout or error (`ADR-0012`) | `wait_for` only bounds awaitable/threaded rerankers, not blocking CPU calls on the event loop |
 
 ### Where to look when it breaks
 
 | Symptom | Look in |
 |---|---|
-| | |
+| Agent replies "not sure" even when approved chunks exist | `backend/app/modules/answer_engine/engine.py` (`rules` guard, `DEFAULT_MIN_RRF_SCORE`) and `backend/app/modules/agents/service.py` (`live_agent_policy`) |
+| Wrong language or prompt-injection leak | `backend/app/modules/answer_engine/prompts/grounded.py` |
+| Hybrid search misses Bangla/English matches or fails RLS | `backend/app/modules/answer_engine/retrieval.sql` and `retrieval.py` |
+| High latency or missing Langfuse spans | `backend/app/core/tracing.py` and `backend/scripts/benchmark_latency.py` |
+| Reranker timeout or crash breaks/slows answers | `backend/app/modules/answer_engine/rerank.py` |
+| Test chat shows "Unknown source" or fails to stream | `frontend/src/components/ChatPanel.tsx` and `backend/app/modules/conversations/ws.py` |
 
 ### What to read
 
 | Order | Read (exact section) | Why | Minutes |
 |---|---|---|---|
-| 1 | | | |
+| 1 | [F04-answer-engine.md §6–§10](../04-design/F04-answer-engine.md#6-behaviour) | Shows the full hot-path flow, RLS isolation rules, and latency budget | 5 |
+| 2 | [engine.py](../../backend/app/modules/answer_engine/engine.py) (`GroundedAnswerEngine.stream_answer`) | Traces parallel tasks, fail-closed `rules` check, rerank, and streaming | 8 |
+| 3 | [retrieval.sql](../../backend/app/modules/answer_engine/retrieval.sql) | Shows how `pgvector` cosine, `pg_trgm`, RRF, and `release_version` work in one query | 5 |
+| 4 | [rerank.py](../../backend/app/modules/answer_engine/rerank.py) (`rerank_chunks`) | Explains clear-winner skipping, `heading_path` formatting, and timeout/error fallback | 4 |
+| 5 | [ChatPanel.tsx](../../frontend/src/components/ChatPanel.tsx) (`ChatPanel`) | Shows WebSocket streaming and one-time `/api/v1/sources` title mapping | 5 |
 
 ### Try it yourself
+
+1. In `backend/app/modules/answer_engine/rerank.py`, temporarily change `DEFAULT_CLEAR_WINNER_RATIO = 1.5` to `10.0` so almost no search result is skipped as a clear winner.
+2. Run `cd backend && .venv/Scripts/pytest.exe tests/test_reranker.py -v` and see `test_reranker_skips_when_single_or_clear_winner` fail because the reranker ran instead of skipping.
+3. Undo with `git checkout -- backend/app/modules/answer_engine/rerank.py` and re-run the test to see it pass again.
 
 ### Worth revisiting
 
 - Why batch chunk embedding runs in the `arq` `worker` instead of `api` (`AGENTS.md` §5.2).
 - Why the Answer Engine replies "not sure" + handoff instead of guessing when no approved content matches (`FR-4.07`).
 - Why `embed_chunks_job` skips already-embedded chunks when `force=False` (idempotency), and that PostgreSQL `chunks` persistence comes in `F4-2`.
+- How parallel exact-cache, fact-lookup, and search tasks cancel slower in-flight tasks on an early hit (`ADR-0011`, `engine.py`).
+- How the reranker falls back to RRF search order on a 120 ms timeout or unexpected exception so the customer still gets a grounded answer (`ADR-0012`, `rerank.py`).

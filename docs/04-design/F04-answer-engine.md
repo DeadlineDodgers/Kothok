@@ -39,7 +39,7 @@ The Answer Engine takes a customer question (from chat WebSocket or voice-agent)
 
 ## 4. API contract
 
-`AnswerEngine.stream_answer(request: AnswerRequest) -> AsyncIterator[AnswerChunk]` is an internal Python service interface (called in-process by `conversations/ws.py` and `voice.py`).
+`AnswerEngine.stream_answer(request: AnswerRequest) -> AsyncIterator[AnswerChunk]` is an internal Python service interface (called in-process by `conversations/ws.py` and `voice.py`). `AnswerRequest` carries the workspace's active vertical `rules` (`FR-5.06`); if `rules` is empty, `GroundedAnswerEngine` logs an error and returns the `"not sure"` reply.
 
 | Method / Channel | Path | Request | Response | Auth / role |
 |---|---|---|---|---|
@@ -112,8 +112,8 @@ flowchart TB
 
 ## 11. Dependencies and stubs
 
-- **Depends on:** `F0-10` (done), `Embedder`/`Reranker`/`LLM` interfaces (`F0-7`), `knowledge_chunk` table (`F2-5` creates it; `F4` adds `embedding vector(N)` + indexes after `F11-3`), `facts` (`F3-4` / seed facts for `F4-5`).
-- **Stub/seed data:** Until `F2-5` and `F11-3` land, `F4-1` and `F4-2` use the seed chunk fixture + `FakeEmbedder`.
+- **Depends on:** `F0-10` (done), `Embedder`/`Reranker`/`LLM` interfaces (`F0-7`), `knowledge_chunk` table (`F2-5`, done), `facts` (`F3` — `InMemoryFactLookup` used until `F3` lands).
+- **Stub/seed data:** Uses `FakeEmbedder`/`FakeLLM`/`FakeReranker` until `F11-3`/`F11-4`, and `InMemoryAnswerCache`/`InMemoryFactLookup` until Redis/F3 wiring.
 - **Provides to others:** `AnswerEngine.stream_answer()` for `F8` (widget), `F9` (voice), `F6` (verification), `F10` (conversations).
 
 ## 12. Test plan
