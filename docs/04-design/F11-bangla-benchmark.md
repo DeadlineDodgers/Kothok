@@ -38,8 +38,7 @@ flowchart TB
 ## 4. The data
 
 - `benchmark/dataset.jsonl` holds the questions and `benchmark/passages.jsonl` the made-up business texts. [benchmark/README.md](../../benchmark/README.md) explains every field.
-- **Size:** the first version has 27 questions, 3 for each language and vertical. It is a sample to agree on the format and to build the script.
-- **Proposed target before F11-3:** at least 10 for each language and vertical (90 in total). With only 3, one wrong answer moves a group by 33%, which is too coarse to compare providers.
+- **Size:** the set has 90 questions, 10 for each language and vertical, supported by 32 made-up passages. The first version had 27 questions to agree on the format; with only 3 per group, one wrong answer moved a group by 33%, which was too coarse to compare providers.
 - **Mix:** every group has at least one question the texts answer. The set also has questions the texts do not answer, cases for a human, and cases to refuse.
 - **No real customer data.** Everything is made up, so it may be sent to free-tier providers (AGENTS.md rule 15).
 
@@ -71,7 +70,7 @@ flowchart TB
 
 ## 8. Open questions
 
-- [ ] Team: agree on the target of 90 questions.
+- [ ] Team: review the expanded 90-question set before the live run.
 - [ ] Team: choose the candidate providers for each layer before the live run (F11-3).
 - [ ] A person with the right knowledge must check the Islamic texts and expected answers.
 - [ ] A Bangla speaker other than the author must read all questions and check that they sound natural.
