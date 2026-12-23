@@ -334,7 +334,9 @@ describe("AgentSettingsPage (F5-4)", () => {
     expect(screen.getAllByText("Retired")).toHaveLength(2);
     expect(screen.queryByRole("button", { name: "Publish" })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Restore" })[0]);
+    const [firstRestore] = screen.getAllByRole("button", { name: "Restore" });
+    if (!firstRestore) throw new Error("Expected Restore button");
+    fireEvent.click(firstRestore);
     await waitFor(() => {
       expect(postMock).toHaveBeenCalledWith(
         "/api/v1/agents/versions/{version_id}/restore",
