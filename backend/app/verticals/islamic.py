@@ -41,9 +41,11 @@ ISLAMIC_PACK = VerticalPack(
         ExpectedFact("about_site", "other", "What the site is about", "সাইটটি কী নিয়ে"),
         ExpectedFact("content_reviewers", "other", "Who checks the content", "কারা বিষয়বস্তু যাচাই করেন"),
         ExpectedFact("reference_policy", "policy", "How references are given", "সূত্র কীভাবে দেওয়া হয়"),
-        ExpectedFact("ask_a_scholar", "contact", "How to ask a scholar", "আলেমকে প্রশ্ন করার উপায়"),
-        ExpectedFact("contact_details", "contact", "Contact details", "যোগাযোগের ঠিকানা"),
-        ExpectedFact("opening_hours", "hours", "Office hours", "অফিসের সময়"),
+        ExpectedFact(
+            "ask_a_scholar", "contact", "How to ask a scholar a question", "আলেমকে প্রশ্ন করার উপায়"
+        ),
+        ExpectedFact("contact_email", "contact", "Office email address", "অফিসের ইমেইল ঠিকানা"),
+        ExpectedFact("office_hours", "hours", "Office hours", "অফিসের সময়"),
         ExpectedFact("office_address", "branch", "Office address", "অফিসের ঠিকানা"),
         ExpectedFact("donation_methods", "policy", "How to donate", "দান করার উপায়"),
     ),

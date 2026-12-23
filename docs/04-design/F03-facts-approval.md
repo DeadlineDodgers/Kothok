@@ -123,7 +123,7 @@ The worker sends one text part at a time to the model, with the vertical's list 
 
 So the model can miss a fact, but it cannot add a number that the source does not contain. The checks do not prove the meaning: the model can still pick the wrong number from the right sentence, or describe a rule badly. That is why a person approves every fact.
 
-**Missing:** each vertical pack lists its expected facts, for example `return_policy` for a shop. A key with no pending or approved fact is missing. **Conflict:** two facts have the same `fact_key` but different values, and neither is rejected. A fact and its own replacement are not a conflict. Both are worked out when the page loads, so they are never out of date.
+**Missing:** each vertical pack lists its expected facts, for example `return_policy` for a shop. A key with no pending or approved fact is missing. **One answer per key:** a key must have only one correct answer, because two values for one key are a conflict. So a bank has `cash_withdrawal_fee.atm` and `cash_withdrawal_fee.agent`, not one key for both. **Conflict:** two facts have the same `fact_key` but different values, and neither is rejected. A fact and its own replacement are not a conflict. Both are worked out when the page loads, so they are never out of date.
 
 **A new source repeats a fact we already know** (same `fact_key` and value). The new row gets the same decision at once: approved stays approved, and rejected stays rejected. So the API can always show one status for one fact, and a rejected price does not come back in next month's PDF. The new source's text still waits for its own approval. *Rejected:* a new `pending` row, because a person would decide the same thing again.
 
@@ -250,7 +250,8 @@ Text that is allowed again after it ended gets a new row, because an ended range
 ## 13. Open questions
 
 - [x] **ADR-0026:** proposed by Jamil, and accepted by Samidul and Rahatul on 2026-12-23.
-- [ ] **Rahatul:** each vertical pack now lists 8 expected facts (F3-2) as a proposal. Are these the right ones?
+- [x] **Expected facts:** 9 for a shop, 8 for a bank or MFS, 8 for an Islamic site, after Rahatul's review in PR #102.
+- [ ] **F3-3:** some expected facts do not fit every business, for example an office address for an online Q&A site. Proposal: the owner can answer "We don't have this", so it is not shown as missing.
 - [ ] **F3-3:** "60 BDT" and "60 Taka" are the same price. Compare `price_bdt` or the numbers before calling two values a conflict.
 - [x] **Fact lookup:** the shape is agreed (§10), and Samidul writes the F4 adapter.
 - [x] **Structured output:** F3-2 collects the stream and checks the JSON itself. F11-4 can add a method when we know what the chosen provider supports.
