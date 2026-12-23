@@ -54,9 +54,10 @@ ECOMMERCE_PACK = VerticalPack(
         ),
         ExpectedFact("delivery_time", "policy", "Delivery time", "ডেলিভারির সময়"),
         ExpectedFact("return_policy", "policy", "Return policy", "পণ্য ফেরতের নিয়ম"),
+        ExpectedFact("refund_policy", "policy", "Refund policy", "টাকা ফেরতের নিয়ম"),
         ExpectedFact("payment_methods", "policy", "Payment methods", "পেমেন্টের উপায়"),
-        ExpectedFact("opening_hours", "hours", "Opening hours", "খোলা থাকার সময়"),
+        ExpectedFact("business_hours", "hours", "Business hours", "কাজের সময়"),
         ExpectedFact("contact_phone", "contact", "Phone number", "ফোন নম্বর"),
-        ExpectedFact("shop_address", "branch", "Shop address", "দোকানের ঠিকানা"),
+        ExpectedFact("business_address", "branch", "Business address", "ব্যবসার ঠিকানা"),
     ),
 )

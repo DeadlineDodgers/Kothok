@@ -19,7 +19,7 @@ COMMON_HANDOFF_TRIGGERS = (
 
 @dataclass(frozen=True, slots=True)
 class ExpectedFact:
-    """A fact every business of a vertical should have (FR-3.01, FR-3.03)."""
+    """A fact most businesses of a vertical have; two values for one key are a conflict."""
 
     key: str
     kind: FactKind

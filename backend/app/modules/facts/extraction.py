@@ -33,11 +33,11 @@ MAX_QUOTE_SENTENCES = 3
 
 MAX_KEY_CHARS = 120
 _AMOUNT_KINDS = ("price", "charge")
-# 1,200 and 1,20,000 are one number; 10, 20 are two.
 # A table or CSV row ("Price: 450, Stock: 3") or a labelled line.
 _ROW_RE = re.compile(r"[^:,।.?!]{1,60}:\s")
 _LIST_ITEM_RE = re.compile(r"(?:[-*+•]|[0-9০-৯]+[.)])\s")
 _FACTS_START_RE = re.compile(r'"facts"\s*:\s*\[')
+# 1,200 and 1,20,000 are one number; 10, 20 are two.
 _NUMBER_RE = re.compile(r"\d{1,3}(?:,\d{2,3})*,\d{3}(?!\d)(?:\.\d+)?|\d+(?:\.\d+)?")
 
 

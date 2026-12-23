@@ -42,7 +42,8 @@ BANK_PACK = VerticalPack(
     expected_facts=(
         ExpectedFact("hotline", "contact", "Hotline", "হটলাইন"),
         ExpectedFact("lost_card_steps", "policy", "What to do if a card is lost", "কার্ড হারালে করণীয়"),
-        ExpectedFact("opening_hours", "hours", "Branch opening hours", "শাখা খোলা থাকার সময়"),
+        ExpectedFact("complaint_contact", "contact", "How to make a complaint", "অভিযোগ জানানোর উপায়"),
+        ExpectedFact("customer_service_hours", "hours", "Customer service hours", "গ্রাহক সেবার সময়"),
         ExpectedFact("head_office_address", "branch", "Head office address", "প্রধান কার্যালয়ের ঠিকানা"),
         ExpectedFact(
             "account_opening_documents",
@@ -51,11 +52,16 @@ BANK_PACK = VerticalPack(
             "অ্যাকাউন্ট খুলতে প্রয়োজনীয় কাগজপত্র",
         ),
         ExpectedFact(
-            "debit_card_annual_fee", "charge", "Debit card annual fee", "ডেবিট কার্ডের বার্ষিক ফি"
+            "cash_withdrawal_fee.atm",
+            "charge",
+            "Cash withdrawal fee at an ATM",
+            "এটিএম থেকে টাকা তোলার ফি",
         ),
         ExpectedFact(
-            "credit_card_annual_fee", "charge", "Credit card annual fee", "ক্রেডিট কার্ডের বার্ষিক ফি"
+            "cash_withdrawal_fee.agent",
+            "charge",
+            "Cash withdrawal fee at an agent",
+            "এজেন্ট থেকে টাকা তোলার ফি",
         ),
-        ExpectedFact("atm_withdrawal_fee", "charge", "ATM withdrawal fee", "এটিএম থেকে টাকা তোলার ফি"),
     ),
 )
