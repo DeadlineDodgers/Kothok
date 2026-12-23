@@ -113,7 +113,7 @@ flowchart TB
 ## 11. Dependencies and stubs
 
 - **Depends on:** `F0-10` (done), `Embedder`/`Reranker`/`LLM` interfaces (`F0-7`), `knowledge_chunk` table (`F2-5`, done), `facts` (`F3` — `InMemoryFactLookup` used until `F3` lands).
-- **Stub/seed data:** Uses `FakeEmbedder`/`FakeLLM`/`FakeReranker` until `F11-3`/`F11-4`, and `InMemoryAnswerCache`/`InMemoryFactLookup` until Redis/F3 wiring.
+- **Stub/seed data:** Uses `FakeEmbedder`/`FakeLLM`/`FakeReranker` until `F11-3`/`F11-4`. `InMemoryAnswerCache` and `InMemoryFactLookup` are built and tested, but switched off in the app (`NoOpAnswerCache` and `NoOpFactLookup`) until Redis, `#84`, and `F3-4`.
 - **Provides to others:** `AnswerEngine.stream_answer()` for `F8` (widget), `F9` (voice), `F6` (verification), `F10` (conversations).
 
 ## 12. Test plan

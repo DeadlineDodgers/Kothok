@@ -1,6 +1,6 @@
 # F4: Answer Engine and Test Chat, Walkthrough
 
-**Version:** 0.1 · **Date:** 2026-12-18 · **Owner:** Samidul Islam (B) · **Status:** Complete
+**Version:** 0.2 · **Date:** 2026-12-23 · **Owner:** Samidul Islam (B) · **Status:** Complete
 
 **Design:** [F04-answer-engine.md](../04-design/F04-answer-engine.md) · **Level:** Standard (F4-2 is Deep)
 
@@ -120,7 +120,7 @@ sequenceDiagram
 
 ### What happened
 
-The F4-1 skeleton only embedded two in-memory seed chunks in `jobs.py`. The finished Answer Engine runs real single-query hybrid search in Postgres, parallel cache and fact lookup, a 120 ms timeout-bounded reranker, vertical safety rules in the system prompt, Langfuse tracing, and a test chat UI that resolves source IDs to titles.
+The F4-1 skeleton only embedded two in-memory seed chunks in `jobs.py`. The finished Answer Engine runs real single-query hybrid search in Postgres, a 120 ms timeout-bounded reranker, vertical safety rules in the system prompt, Langfuse tracing, and a test chat UI that resolves source IDs to titles. Cache and fact lookup are built and tested, but switched off in the app (`NoOpAnswerCache` and `NoOpFactLookup`) until Redis, `#84`, and `F3-4`.
 
 ```mermaid
 flowchart TB
@@ -166,7 +166,7 @@ flowchart TB
 ### Try it yourself
 
 1. In `backend/app/modules/answer_engine/rerank.py`, temporarily change `DEFAULT_CLEAR_WINNER_RATIO = 1.5` to `10.0` so almost no search result is skipped as a clear winner.
-2. Run `cd backend && .venv/Scripts/pytest.exe tests/test_reranker.py -v` and see `test_reranker_skips_when_single_or_clear_winner` fail because the reranker ran instead of skipping.
+2. Run `docker compose run --rm --no-deps backend uv run pytest tests/test_reranker.py -v` and see `test_reranker_skips_when_single_or_clear_winner` fail because the reranker ran instead of skipping.
 3. Undo with `git checkout -- backend/app/modules/answer_engine/rerank.py` and re-run the test to see it pass again.
 
 ### Worth revisiting
