@@ -46,11 +46,43 @@ async def list_workspaces(user_id: uuid.UUID) -> list[WorkspaceRead]:
         return [_to_workspace_read(r) for r in rows]
 
 
-async def create_workspace(user_id: uuid.UUID, body: WorkspaceCreate) -> WorkspaceRead:
+async def create_workspace(
+    user_id: uuid.UUID,
+    body: WorkspaceCreate,
+    *,
+    dev_email: str | None = None,
+) -> WorkspaceRead:
     """Create a workspace and assign caller as owner atomically."""
     ws_id = uuid7()
     mem_id = uuid7()
     factory = get_session_factory()
+    effective_user_id = user_id
+    if dev_email:
+        async with user_session(user_id) as u_session:
+            exists = await u_session.scalar(
+                text("SELECT 1 FROM app_user WHERE id = :uid"),
+                {"uid": user_id},
+            )
+        if exists is None:
+            try:
+                async with factory() as session, session.begin():
+                    effective_user_id = (
+                        await session.execute(
+                            text("SELECT upsert_app_user(:uid, :sub, :email, :name)"),
+                            {
+                                "uid": user_id,
+                                "sub": f"dev:{dev_email}",
+                                "email": dev_email,
+                                "name": dev_email.split("@", 1)[0] or "Dev User",
+                            },
+                        )
+                    ).scalar_one()
+            except IntegrityError as exc:
+                raise ConflictError(
+                    "Email is already linked to another account",
+                    code="account_conflict",
+                ) from exc
+
     async with factory() as session, session.begin():
         await session.execute(
             text(
@@ -60,7 +92,7 @@ async def create_workspace(user_id: uuid.UUID, body: WorkspaceCreate) -> Workspa
             {
                 "wid": ws_id,
                 "mid": mem_id,
-                "uid": user_id,
+                "uid": effective_user_id,
                 "name": body.name,
                 "url": body.website_url,
                 "vertical": body.vertical,

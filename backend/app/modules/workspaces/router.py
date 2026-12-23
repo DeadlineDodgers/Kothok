@@ -4,6 +4,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, status
 
+from app.core.config import Settings, get_settings
 from app.core.errors import ForbiddenError
 from app.modules.auth.schemas import AuthUserResponse, WorkspaceUser
 from app.modules.auth.service import current_user, require_role
@@ -37,9 +38,13 @@ async def list_workspaces(
 async def create_workspace(
     body: WorkspaceCreate,
     user: AuthUserResponse = Depends(current_user),  # noqa: B008
+    settings: Settings = Depends(get_settings),  # noqa: B008
 ) -> WorkspaceRead:
     """Create a new workspace and assign caller as owner (FR-1.03)."""
-    return await service.create_workspace(user.user_id, body)
+    dev_login = settings.dev_login_enabled and settings.app_env != "production"
+    return await service.create_workspace(
+        user.user_id, body, dev_email=user.email if dev_login else None
+    )
 
 
 @router.get("/{workspace_id}", response_model=WorkspaceRead)
