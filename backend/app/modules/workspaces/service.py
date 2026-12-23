@@ -6,7 +6,6 @@ from typing import cast
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 
-from app.core.config import get_settings
 from app.core.db import get_session_factory, tenant_session, user_session, uuid7
 from app.core.errors import AppError, ConflictError, NotFoundError
 from app.modules.auth.models import AppUser
@@ -51,33 +50,38 @@ async def create_workspace(
     user_id: uuid.UUID,
     body: WorkspaceCreate,
     *,
-    email: str | None = None,
+    dev_email: str | None = None,
 ) -> WorkspaceRead:
     """Create a workspace and assign caller as owner atomically."""
     ws_id = uuid7()
     mem_id = uuid7()
     factory = get_session_factory()
     effective_user_id = user_id
-    settings = get_settings()
-    if email and settings.dev_login_enabled and settings.app_env != "production":
+    if dev_email:
         async with user_session(user_id) as u_session:
             exists = await u_session.scalar(
                 text("SELECT 1 FROM app_user WHERE id = :uid"),
                 {"uid": user_id},
             )
         if exists is None:
-            async with factory() as session, session.begin():
-                effective_user_id = (
-                    await session.execute(
-                        text("SELECT upsert_app_user(:uid, :sub, :email, :name)"),
-                        {
-                            "uid": user_id,
-                            "sub": f"dev:{email}",
-                            "email": email,
-                            "name": email.split("@", 1)[0] or "Dev User",
-                        },
-                    )
-                ).scalar_one()
+            try:
+                async with factory() as session, session.begin():
+                    effective_user_id = (
+                        await session.execute(
+                            text("SELECT upsert_app_user(:uid, :sub, :email, :name)"),
+                            {
+                                "uid": user_id,
+                                "sub": f"dev:{dev_email}",
+                                "email": dev_email,
+                                "name": dev_email.split("@", 1)[0] or "Dev User",
+                            },
+                        )
+                    ).scalar_one()
+            except IntegrityError as exc:
+                raise ConflictError(
+                    "Email is already linked to another account",
+                    code="account_conflict",
+                ) from exc
 
     async with factory() as session, session.begin():
         await session.execute(

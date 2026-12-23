@@ -195,7 +195,7 @@ async def test_dev_login_non_seeded_email_can_create_workspace(database_url: str
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         login = await client.post(
             "/api/v1/auth/dev-login",
-            json={"email": "me@example.com"},
+            json={"email": f"me-{uuid7()}@example.com"},
         )
         assert login.status_code == 200
         csrf = login.cookies[CSRF_COOKIE_NAME]
@@ -211,3 +211,34 @@ async def test_dev_login_non_seeded_email_can_create_workspace(database_url: str
         )
         assert created.status_code == 201
         assert created.json()["name"] == "Me Shop"
+
+
+async def test_dev_login_with_a_google_account_email_gets_409(database_url: str) -> None:
+    """Dev Login must not take over an email that a Google account already uses (#100)."""
+    email = f"google-{uuid7()}@example.com"
+    await upsert_app_user_and_create_session(
+        GoogleUserInfo(sub=f"sub-{uuid7()}", email=email, name="Google User")
+    )
+    app = create_app(
+        Settings(
+            app_env="local",
+            dev_login_enabled=True,
+            session_secret="test-secret",
+            database_url=database_url,
+        )
+    )
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        login = await client.post("/api/v1/auth/dev-login", json={"email": email})
+        assert login.status_code == 200
+        res = await client.post(
+            "/api/v1/workspaces",
+            headers={"X-CSRF-Token": login.cookies[CSRF_COOKIE_NAME]},
+            json={
+                "name": "Me Shop",
+                "website_url": "https://me.example",
+                "vertical": "ecommerce",
+                "languages": ["bn", "en"],
+            },
+        )
+    assert res.status_code == 409
+    assert res.json()["code"] == "account_conflict"
