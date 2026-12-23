@@ -180,3 +180,34 @@ async def test_workspace_crud_invites_roles_and_isolation(
         get_engine.cache_clear()
         get_session_factory.cache_clear()
         _ = uuid
+
+
+async def test_dev_login_non_seeded_email_can_create_workspace(database_url: str) -> None:
+    """Dev Login with a non-seeded email creates app_user on workspace creation (#100)."""
+    app = create_app(
+        Settings(
+            app_env="local",
+            dev_login_enabled=True,
+            session_secret="test-secret",
+            database_url=database_url,
+        )
+    )
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        login = await client.post(
+            "/api/v1/auth/dev-login",
+            json={"email": "me@example.com"},
+        )
+        assert login.status_code == 200
+        csrf = login.cookies[CSRF_COOKIE_NAME]
+        created = await client.post(
+            "/api/v1/workspaces",
+            headers={"X-CSRF-Token": csrf},
+            json={
+                "name": "Me Shop",
+                "website_url": "https://me.example",
+                "vertical": "ecommerce",
+                "languages": ["bn", "en"],
+            },
+        )
+        assert created.status_code == 201
+        assert created.json()["name"] == "Me Shop"

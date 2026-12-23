@@ -6,6 +6,7 @@ from typing import cast
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 
+from app.core.config import get_settings
 from app.core.db import get_session_factory, tenant_session, user_session, uuid7
 from app.core.errors import AppError, ConflictError, NotFoundError
 from app.modules.auth.models import AppUser
@@ -46,11 +47,38 @@ async def list_workspaces(user_id: uuid.UUID) -> list[WorkspaceRead]:
         return [_to_workspace_read(r) for r in rows]
 
 
-async def create_workspace(user_id: uuid.UUID, body: WorkspaceCreate) -> WorkspaceRead:
+async def create_workspace(
+    user_id: uuid.UUID,
+    body: WorkspaceCreate,
+    *,
+    email: str | None = None,
+) -> WorkspaceRead:
     """Create a workspace and assign caller as owner atomically."""
     ws_id = uuid7()
     mem_id = uuid7()
     factory = get_session_factory()
+    effective_user_id = user_id
+    settings = get_settings()
+    if email and settings.dev_login_enabled and settings.app_env != "production":
+        async with user_session(user_id) as u_session:
+            exists = await u_session.scalar(
+                text("SELECT 1 FROM app_user WHERE id = :uid"),
+                {"uid": user_id},
+            )
+        if exists is None:
+            async with factory() as session, session.begin():
+                effective_user_id = (
+                    await session.execute(
+                        text("SELECT upsert_app_user(:uid, :sub, :email, :name)"),
+                        {
+                            "uid": user_id,
+                            "sub": f"dev:{email}",
+                            "email": email,
+                            "name": email.split("@", 1)[0] or "Dev User",
+                        },
+                    )
+                ).scalar_one()
+
     async with factory() as session, session.begin():
         await session.execute(
             text(
@@ -60,7 +88,7 @@ async def create_workspace(user_id: uuid.UUID, body: WorkspaceCreate) -> Workspa
             {
                 "wid": ws_id,
                 "mid": mem_id,
-                "uid": user_id,
+                "uid": effective_user_id,
                 "name": body.name,
                 "url": body.website_url,
                 "vertical": body.vertical,

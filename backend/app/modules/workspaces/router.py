@@ -39,7 +39,7 @@ async def create_workspace(
     user: AuthUserResponse = Depends(current_user),  # noqa: B008
 ) -> WorkspaceRead:
     """Create a new workspace and assign caller as owner (FR-1.03)."""
-    return await service.create_workspace(user.user_id, body)
+    return await service.create_workspace(user.user_id, body, email=user.email)
 
 
 @router.get("/{workspace_id}", response_model=WorkspaceRead)
