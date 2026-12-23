@@ -17,7 +17,8 @@ Rules:
    if the value is one amount in taka, otherwise null.
 6. "key": a key from the expected list if the fact answers it, otherwise null.
 7. "kind": price, charge, hours, branch, stock, product, policy, contact, or other.
-8. "name" and "name_bn": what the fact is about, with the product or place if there is one.
+8. "name": what the fact is about, in English, with the product or place if there is one.
+   "name_bn": the same in Bangla, or null.
 9. Skip opinions, advertising, religious rulings, and data about private people.
 
 Answer with JSON only. If there are no facts, answer {"facts": []}.

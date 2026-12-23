@@ -103,8 +103,9 @@ flowchart TB
 - **What changed:** each vertical pack lists 8 expected facts, `verticals/extraction_prompt.py` holds the prompt, and `facts/extraction.py` asks the model and checks its answer. Nothing calls it yet; the job comes in part B.
 - **Why this way:** a model can invent a price, but simple code can compare a sentence and a number exactly. The checks work the same with any model.
 - **Rejected:** trusting the model's own quote (it can cut "160 BDT" to "60 BDT", so we save the whole sentence); dropping a fact when only an extra field is wrong (we leave that field empty).
+- **Changed after review:** the first version treated every line as a sentence, so a PDF line break could hide a condition: "Delivery is free / only above 2000 BDT". Now wrapped lines are joined for the saved sentence, but numbers are still checked on the quoted lines only.
 - **Not tested yet:** a real model. The tests use fixed answers until F11-4.
-- **Read this file:** [extraction.py](../../backend/app/modules/facts/extraction.py), from `_supporting_text` to `check_answer`
+- **Read this file:** [extraction.py](../../backend/app/modules/facts/extraction.py), from `_supporting_text` to `_check`
 
 ## 4. Debrief
 

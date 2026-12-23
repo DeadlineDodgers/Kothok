@@ -115,8 +115,9 @@ flowchart TB
 The worker sends one text part at a time to the model, with the vertical's list of expected facts. Our code then checks every fact before saving it:
 
 - The supporting sentence must exist in the text, word for word (only spaces and line breaks may differ). Otherwise the fact is dropped. We save the whole sentence, so a quote cut from "160 BDT" to "60 BDT" cannot pass. A quote may cover at most 3 sentences.
-- Every number in the value must be in that sentence (Bangla and English digits count as equal, and so do `1,200` and `1200`). Otherwise the fact is dropped.
-- A price or charge without digits ("Free") must be in that sentence word for word. Otherwise the fact is dropped.
+- Text from a PDF often breaks a sentence over several lines. We join such lines before saving the sentence, so a condition ("only for orders above 2000 BDT") is not lost. Headings, list items, table rows, and product lines without a full stop stay separate. Known limit: a wrapped Bangla sentence without `।` looks like separate lines.
+- Every number in the value must be in the quoted lines (Bangla and English digits count as equal, and so do `1,200` and `1200`). Otherwise the fact is dropped.
+- For a price or charge without digits, `value` ("Free") or `value_bn` ("ফ্রি") must be in the quoted lines as whole words. Otherwise the fact is dropped.
 - `value_bn` and `price_bdt` must agree with `value`. If one does not, only that field is left empty.
 - `fact_key` must be in the vertical's list, or our code builds it from the kind and name. The model never invents keys. A fact with an expected key gets its name from the pack, in both languages.
 
@@ -202,6 +203,7 @@ Text that is allowed again after it ended gets a new row, because an ended range
 | The model is down or too slow | arq tries 3 times, then `facts_status = failed`. The page offers "Try again". The text can still be approved |
 | The model returns broken JSON | One more try for that text part. Then the part keeps `facts_checked = false` and the source gets `facts_status = partial`. The Review page shows "Some parts could not be checked", marks them, and offers "Try again" for those parts only |
 | The same wrong price is in two parts | Both are held back (§6.3) |
+| The answer is cut off, for example for a long price list | One more try. If that is cut too, the finished facts are kept, but the part keeps `facts_checked = false` and the source gets `partial`, as above |
 | No facts found | `facts_status = done`; expected facts show as missing |
 | Two people decide on the same fact | The first one wins; the second gets `409` and sees the new state |
 | Approving one value of a conflict | `409 fact_conflict`, unless `replace_others = true`. That approves this value and rejects or replaces the others |
@@ -249,5 +251,6 @@ Text that is allowed again after it ended gets a new row, because an ended range
 
 - [x] **ADR-0026:** proposed by Jamil, and accepted by Samidul and Rahatul on 2026-12-23.
 - [ ] **Rahatul:** each vertical pack now lists 8 expected facts (F3-2) as a proposal. Are these the right ones?
+- [ ] **F3-3:** "60 BDT" and "60 Taka" are the same price. Compare `price_bdt` or the numbers before calling two values a conflict.
 - [x] **Fact lookup:** the shape is agreed (§10), and Samidul writes the F4 adapter.
 - [x] **Structured output:** F3-2 collects the stream and checks the JSON itself. F11-4 can add a method when we know what the chosen provider supports.
